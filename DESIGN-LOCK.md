@@ -1,0 +1,86 @@
+---
+lockVersion: 1
+date: 2026-12-01
+owner: James Hancock
+built: false
+---
+
+# OpenEndpoints design lock
+
+Decisions here change only with the owner's say-so. A change needs `lockVersion + 1`, a new
+change record with the owner's quoted instruction, and the guard tests kept. `built: false`
+means no guard exists yet; each decision's guard is the test the implementation must create with
+exactly that name.
+
+## Locked decisions
+
+### D1. The endpoint library is its own C# library
+
+- Decision: the typed endpoint library lives here as `OpenEndpoints`, C# only for now.
+- Owner words: "move MinimalEndpoints into its own library called OpenEndpoints, C# only for now" (relayed by the Orchestrator, 2026-11-30)
+- Date: 2026-11-30
+- Ports: none
+- Guard: `tests/OpenEndpoints.Tests/ArchitectureTests.cs::NoReferenceToAnyProductProject`
+- Status: LOCKED
+
+### D2. The OpenAPI document is generated at build time, never by a running service
+
+- Decision: the document is produced by the build of the project that defines the endpoints, by a generator that reads symbols and runs no user code.
+- Owner words: "It must SELF-GENERATE at BUILD time (without running the service ...) unlike today where the backend service must be running" (relayed, 2026-11-30)
+- Date: 2026-11-30
+- Ports: none
+- Guard: `tests/OpenEndpoints.Generator.Tests/BuildTimeGenerationTests.cs::DocumentIsProducedWithoutStartingAHost`
+- Status: LOCKED
+
+### D3. OpenAPI 3.2 is the floor, with full generics
+
+- Decision: documents are OpenAPI 3.2 only, in both directions; there is no down-conversion and no 3.0 or 3.1 input or output. Generic types are emitted as expanded closed schemas plus `$dynamicRef` templates plus a generic link, the same form as the OpenTransport repository.
+- Owner words: "OpenAPI 3.2 is the FLOOR everywhere: nothing below 3.2 is supported" (relayed, 2026-12-01)
+- Date: 2026-12-01
+- Ports: none
+- Guard: `tests/OpenEndpoints.Merge.Tests/VersionFloorTests.cs::DocumentsBelow32AreRefused`
+- Status: LOCKED
+
+### D4. The merge tool lives here and takes more than one document kind
+
+- Decision: the tool that merges the documents of many services behind one reverse proxy is hosted here. Its input is a list of sources with a kind (`OpenApi` or `OpenTransportApi`), a path, an optional service prefix and an optional mount. The dependency runs one way: `OpenEndpoints.Merge.OpenTransport` references `OpenTransport.Api`, never the reverse; `OpenEndpoints.Merge` itself references neither.
+- Owner words: "The tooling that MERGES the OpenAPI documents of many services behind one reverse proxy into a single document is hosted in OpenEndpoints" (relayed, 2026-11-30); "the dependency runs ONE way: OpenEndpoints.Merge -> OpenTransport.Api (never the reverse)" (relayed, 2026-12-01)
+- Date: 2026-12-01
+- Ports: none
+- Guard: `tests/OpenEndpoints.Merge.Tests/ArchitectureTests.cs::CoreMergeReferencesNoTransport`
+- Status: LOCKED
+
+### D5. The merged output feeds YARP and OpenProxy alike
+
+- Decision: besides the merged document, the tool writes a proxy-neutral route table with its own JSON Schema; YARP configuration is a renderer over it, and no proxy type appears in the model.
+- Owner words: "the OpenAPI merge tool's output must be consumable by it as well as by YARP" (relayed, 2026-12-01)
+- Date: 2026-12-01
+- Ports: none
+- Guard: `tests/OpenEndpoints.Merge.Tests/RouteTableTests.cs::RouteTableIsReadableWithoutProxyTypes`
+- Status: LOCKED
+
+### D6. The document can be embedded at compile time and served statically
+
+- Decision: the generator can embed the document in the assembly, and the merge can run at compile time from relative paths; the host then serves bytes, never generating at run time. This is a stretch goal: it never blocks the build-time generation.
+- Owner words: "the OpenAPI builder should ALSO be able to run at COMPILE time, if possible, taking relative paths and pulling the result into the final output at build time, so the OpenAPI document is then served STATICALLY" (relayed, 2026-12-01)
+- Date: 2026-12-01
+- Ports: none
+- Guard: `tests/OpenEndpoints.Contract.Tests/StaticServingTests.cs::EmbeddedDocumentIsServedWithoutGeneration`
+- Status: LOCKED
+
+### D7. MIT, private until the owner says public
+
+- Decision: MIT licence; the repository stays private and nothing is published until the owner says so.
+- Owner words: "licence MIT for all of these repos"; "Your repo stays PRIVATE until James says public" (relayed, 2026-11-30 and 2026-12-01)
+- Date: 2026-11-30
+- Ports: none
+- Guard: `Scripts/BannedTerms.cs::exists`
+- Status: LOCKED
+
+## Change records
+
+### C1. Initial lock
+
+- Date: 2026-12-01
+- Owner instruction: the instructions quoted in D1 to D7, relayed by the Orchestrator.
+- Evidence: none (pre-build)
