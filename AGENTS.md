@@ -73,6 +73,15 @@ dotnet Scripts/BannedTerms.cs
 Large builds and test runs on a shared machine go through that machine's slot runner; never run
 more than one heavy job per agent.
 
+## CI is paused (owner's instruction, 2026-12-01)
+
+GitHub Actions is disabled on this repository. Do not re-enable it, do not trigger or re-run a
+workflow, and disable Actions immediately on any new repository
+(`gh api -X PUT repos/Objective-Holdings-Inc/<repo>/actions/permissions -F enabled=false`).
+Keep writing workflow files and run every gate locally instead: the commands above, `actionlint`
+on `.github/workflows/*.yml`, and the AOT publish smoke test once it exists, through the host's
+slot scripts. The owner says when CI is switched back on.
+
 ## Review
 
 Internal and agent-driven: a quality review (`oe-review-quality`) and a security review
