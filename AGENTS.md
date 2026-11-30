@@ -27,34 +27,37 @@ proxy-neutral route table. Read `DESIGN-LOCK.md` first.
 ## Rules
 
 1. **OpenAPI 3.2 is the floor.** Nothing below 3.2 is read, written or converted.
-2. **No service is run to get a document.** The document is a build product of the project that
+2. **Native AOT and trimming.** Runtime packages set `IsAotCompatible`; trim and AOT warnings are
+   errors; no reflection-only path (`BannedSymbols.txt`, an architecture test, and the AOT publish
+   smoke test in CI). Use the generator, not reflection.
+3. **No service is run to get a document.** The document is a build product of the project that
    defines the endpoints. Anything that needs a started host to produce or merge documentation is
    a design error, not a mode.
-3. **Deterministic output.** The same inputs give the same bytes on every OS: ordinal ordering,
+4. **Deterministic output.** The same inputs give the same bytes on every OS: ordinal ordering,
    `\n` line endings, invariant culture, no clock, no machine path.
-4. **Conflicts are errors.** The merge tool never lets one document silently win; every
+5. **Conflicts are errors.** The merge tool never lets one document silently win; every
    non-default conflict policy is explicit configuration and is written to the merge report.
-5. **Anti-slop.** No filler layers, no helper whose only job is to forward a call with the same
+6. **Anti-slop.** No filler layers, no helper whose only job is to forward a call with the same
    signature, no speculative abstraction. Put `[EnumeratorCancellation]` on the public iterator.
-6. **Anti-complexity.** The smallest change that matches the existing pattern. Prefer deleting
+7. **Anti-complexity.** The smallest change that matches the existing pattern. Prefer deleting
    over adding an indirection.
-7. **Evidence first.** Prove behaviour with a test that fails without the change. A test run that
+8. **Evidence first.** Prove behaviour with a test that fails without the change. A test run that
    reports no test count is a failure.
-8. **Generator discipline.** A generator reads symbols and never runs user code; whatever it
+9. **Generator discipline.** A generator reads symbols and never runs user code; whatever it
    cannot analyze statically is a diagnostic with an `OE` id (listed in
    `AnalyzerReleases.*.md`), never a silent skip.
-9. **Public API visibility.** `PublicAPI.Shipped.txt` / `PublicAPI.Unshipped.txt` change in the
+10. **Public API visibility.** `PublicAPI.Shipped.txt` / `PublicAPI.Unshipped.txt` change in the
    same PR as the code that changes the surface.
-10. **Naming.** Microsoft C# naming: PascalCase types, members and `static readonly`; camelCase
+11. **Naming.** Microsoft C# naming: PascalCase types, members and `static readonly`; camelCase
     locals; `_camelCase` private instance fields; SCREAMING_SNAKE only for `const`.
-11. **Formatting.** CSharpier (pinned in `.config/dotnet-tools.json`), then `dotnet build` with
+12. **Formatting.** CSharpier (pinned in `.config/dotnet-tools.json`), then `dotnet build` with
     warnings as errors.
-12. **No product, tenant or personal names** in files, tests or commit messages
+13. **No product, tenant or personal names** in files, tests or commit messages
     (`dotnet Scripts/BannedTerms.cs`; the pattern comes from `OE_BANNED_TERMS`).
-13. **Commit identity.** Author and committer email is `noreply@objective.holdings` (name
+14. **Commit identity.** Author and committer email is `noreply@objective.holdings` (name
     unchanged), set repo-locally with `git config user.email noreply@objective.holdings` before
     the first commit. No personal address appears in a commit or a file.
-14. **No secrets** in the repository, ever. Registry keys live in repository secrets that the
+15. **No secrets** in the repository, ever. Registry keys live in repository secrets that the
     owner adds; agents never create registry accounts or keys.
 
 ## Commands

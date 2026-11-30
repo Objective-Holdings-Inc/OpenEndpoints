@@ -1,5 +1,5 @@
 ---
-lockVersion: 1
+lockVersion: 2
 date: 2026-12-01
 owner: James Hancock
 built: false
@@ -77,10 +77,34 @@ exactly that name.
 - Guard: `Scripts/BannedTerms.cs::exists`
 - Status: LOCKED
 
+### D8. Fully Native-AOT and trim compatible, no reflection-only paths
+
+- Decision: every runtime package is Native-AOT and trim compatible, with the trim and AOT analyzers on and warnings as errors, an AOT publish smoke test in CI on every supported OS, and no reflection-only path; source generators replace reflection. The generator project itself is a build-time component and is exempt.
+- Owner words: "they must be FULLY NATIVE-AOT compatible (trimming and AOT analyzers on, an AOT publish smoke test in CI, no reflection-only paths: use source generators)" (relayed by the Orchestrator, 2026-12-01)
+- Date: 2026-12-01
+- Ports: none
+- Guard: `tests/OpenEndpoints.AotSmoke/AotSmokeTests.cs::PublishedBinaryServesEveryEndpointKind`
+- Status: LOCKED
+
+### D9. A library that hosts add with extension methods
+
+- Decision: the libraries are built into other projects and spun up with simple extension methods in the style of `AddReverseProxy`; nothing requires scanning assemblies or a particular host builder.
+- Owner words: "usable as LIBRARIES built into other projects with simple extension-method tooling to spin up (like YARP's AddReverseProxy)" (relayed, 2026-12-01)
+- Date: 2026-12-01
+- Ports: none
+- Guard: `tests/OpenEndpoints.Contract.Tests/ExtensionSurfaceTests.cs::HostIsConfiguredByTwoExtensionMethods`
+- Status: LOCKED
+
 ## Change records
 
 ### C1. Initial lock
 
 - Date: 2026-12-01
 - Owner instruction: the instructions quoted in D1 to D7, relayed by the Orchestrator.
+- Evidence: none (pre-build)
+
+### C2. Native AOT and library shape
+
+- Date: 2026-12-01
+- Owner instruction: the instructions quoted in D8 and D9, relayed by the Orchestrator.
 - Evidence: none (pre-build)

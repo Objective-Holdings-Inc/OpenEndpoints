@@ -17,12 +17,13 @@ concrete failure scenario and the fix. Check, in order:
    hard-coded path or port.
 4. Anti-slop: no wrapper whose only job is to forward a call with the same signature; no
    speculative abstraction; the smallest change that matches the existing pattern.
-5. Determinism: ordinal ordering, `\n`, invariant culture, no clock, no machine path in any
+5. AOT: no new trim or AOT warning, no suppression without a written reason, no banned reflection API (`BannedSymbols.txt`), no serialisation without a `JsonTypeInfo`.
+6. Determinism: ordinal ordering, `\n`, invariant culture, no clock, no machine path in any
    generated or merged byte.
-6. Public surface: every public change appears in `PublicAPI.Unshipped.txt` and the docs; every
+7. Public surface: every public change appears in `PublicAPI.Unshipped.txt` and the docs; every
    new generator diagnostic is in `AnalyzerReleases.Unshipped.md`.
-7. No product, tenant or personal names anywhere in the diff (`dotnet Scripts/BannedTerms.cs`).
-8. Design lock: a change to a locked decision is a lock change (version bump, record, owner quote).
+8. No product, tenant or personal names anywhere in the diff (`dotnet Scripts/BannedTerms.cs`).
+9. Design lock: a change to a locked decision is a lock change (version bump, record, owner quote).
 
 Output: a ledger posted as one COMMENT review (never a GitHub review bot, never Copilot):
 APPROVE, or the numbered findings. Round 1 is full; round 2 re-checks the fixes only; after
