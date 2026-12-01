@@ -1,5 +1,5 @@
 ---
-lockVersion: 3
+lockVersion: 4
 date: 2026-12-01
 owner: James Hancock
 built: false
@@ -97,12 +97,12 @@ exactly that name.
 
 ### D10. JSON is generated from the endpoint graph; the user declares nothing
 
-- Decision: request and response serialization is emitted by the generator from the types of every endpoint (nested, generic, list, map, nullable, union and enum types included). The host declares no serializer context and tags nothing beyond the contract attributes its types already carry. The build fails with a diagnostic only for a type that cannot be handled. One generator and one set of codecs with the OpenTransport repositories (the OpenTransport serialization core), pending its owner's acceptance; OpenEndpoints depends on OpenTransport, never the reverse.
+- Decision: request and response serialization is emitted by the generator from the types of every endpoint (nested, generic, list, map, nullable, union and enum types included). The host declares no serializer context and tags nothing beyond the contract attributes its types already carry. The build fails with a diagnostic only for a type that cannot be handled. One generator and one set of codecs with the OpenTransport repositories: the generator core `OpenTransport.Serialization.Generator.Core` (compiled into this analyzer as source, entry `Emit(IEnumerable<ITypeSymbol> roots, ...)`) and the runtime `OpenTransport.Serialization`, accepted by the OpenTransport owner on 2026-12-01; REST-only types get the JSON codec and no catalog entry. OpenEndpoints depends on OpenTransport, never the reverse. The slot table is read from the OpenTransport spec at a pinned commit, never copied.
 - Owner words: "[the generator] does this automatically for users so that they don't have to tag ... endlessly" (relayed by the Orchestrator, 2026-12-01)
 - Date: 2026-12-01
 - Ports: none
 - Guard: `tests/OpenEndpoints.Generator.Tests/SerializationDiscoveryTests.cs::EveryEndpointTypeHasAGeneratedCodecWithoutDeclaration`
-- Status: LOCKED (the shared-core part is PENDING until the OpenTransport owner accepts)
+- Status: LOCKED
 
 ### D11. One named outcome per standard HTTP error status
 
@@ -132,3 +132,9 @@ exactly that name.
 - Date: 2026-12-01
 - Owner instruction: the instructions quoted in D10 and D11, relayed by the Orchestrator. D6 is unchanged; the static serving it describes replaces the runtime merge of the originating application (owner: "Q7 YES").
 - Evidence: none (pre-build)
+
+### C4. Shared serialization core accepted
+
+- Date: 2026-12-01
+- Owner instruction: the D10 ruling stands; the OpenTransport owner accepted the shared core with two amendments (REST-only types have no catalog entry; reads take a `ReadOnlySequence<byte>`, writes an `IBufferWriter<byte>`).
+- Evidence: none (design agreement; nothing built)
