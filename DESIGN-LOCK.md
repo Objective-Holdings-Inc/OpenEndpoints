@@ -1,5 +1,5 @@
 ---
-lockVersion: 2
+lockVersion: 3
 date: 2026-12-01
 owner: James Hancock
 built: false
@@ -95,6 +95,24 @@ exactly that name.
 - Guard: `tests/OpenEndpoints.Contract.Tests/ExtensionSurfaceTests.cs::HostIsConfiguredByTwoExtensionMethods`
 - Status: LOCKED
 
+### D10. JSON is generated from the endpoint graph; the user declares nothing
+
+- Decision: request and response serialization is emitted by the generator from the types of every endpoint (nested, generic, list, map, nullable, union and enum types included). The host declares no serializer context and tags nothing beyond the contract attributes its types already carry. The build fails with a diagnostic only for a type that cannot be handled. One generator and one set of codecs with the OpenTransport repositories (the OpenTransport serialization core), pending its owner's acceptance; OpenEndpoints depends on OpenTransport, never the reverse.
+- Owner words: "[the generator] does this automatically for users so that they don't have to tag ... endlessly" (relayed by the Orchestrator, 2026-12-01)
+- Date: 2026-12-01
+- Ports: none
+- Guard: `tests/OpenEndpoints.Generator.Tests/SerializationDiscoveryTests.cs::EveryEndpointTypeHasAGeneratedCodecWithoutDeclaration`
+- Status: LOCKED (the shared-core part is PENDING until the OpenTransport owner accepts)
+
+### D11. One named outcome per standard HTTP error status
+
+- Decision: the abstractions package replaces the originating repository's abstractions, and its outcome family has a named type for every standard 4xx and 5xx status (the table is in the extraction plan); the first release ships the ones in use, and the shape lets the rest be added without a breaking change.
+- Owner words: "eventually Outcome types that map to ALL standard HTTP error statuses ... each standard 4xx/5xx status has a named outcome type" (relayed, 2026-12-01)
+- Date: 2026-12-01
+- Ports: none
+- Guard: `tests/OpenEndpoints.Tests/OutcomeFamilyTests.cs::EveryOutcomeMapsItsStatusToAProblem`
+- Status: LOCKED
+
 ## Change records
 
 ### C1. Initial lock
@@ -107,4 +125,10 @@ exactly that name.
 
 - Date: 2026-12-01
 - Owner instruction: the instructions quoted in D8 and D9, relayed by the Orchestrator.
+- Evidence: none (pre-build)
+
+### C3. JSON generation and the outcome family
+
+- Date: 2026-12-01
+- Owner instruction: the instructions quoted in D10 and D11, relayed by the Orchestrator. D6 is unchanged; the static serving it describes replaces the runtime merge of the originating application (owner: "Q7 YES").
 - Evidence: none (pre-build)
