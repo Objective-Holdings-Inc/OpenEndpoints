@@ -12,7 +12,10 @@ repositories stay decoupled.
 2. After `CoreCompile`, `OpenEndpoints.Build` (`openendpoints-gen extract-document`) reads that
    constant from the built assembly with `System.Reflection.Metadata` and writes
    `OpenEndpointsDocumentOutput`, a path **relative to the project**. The default in the sample
-   is `wwwroot/help/v1/openapi.json`.
+   is `wwwroot/help/v1/openapi.json`. Catalog 1.0 `services` use the same channel:
+   `OpenEndpoints.Generated.OpenEndpointsCatalog.Json` and `extract-catalog` /
+   `OpenEndpointsCatalogOutput`. Types come from `WireGenerator.Generate`; this generator fills
+   `services`.
 3. Arguments go through a response file. Design-time builds do not run. A stamp in `obj`
    skips an unchanged assembly. `Inputs` include the output path so a path change rewrites.
    One TFM writes in a multi-targeting project. Absolute paths, `..` escapes, folders and

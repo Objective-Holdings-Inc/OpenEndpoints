@@ -19,13 +19,18 @@ internal static class DocumentExtractor
     private const string TypeName = "OpenEndpointsDocument";
     private const string FieldName = "Json";
 
-    internal static string? Read(string assemblyPath)
+    internal static string? Read(string assemblyPath) =>
+        Read(assemblyPath, Namespace, TypeName, FieldName);
+
+    internal static string? Read(string assemblyPath, string ns, string typeName, string fieldName)
     {
         using var stream = File.OpenRead(assemblyPath);
         try
         {
             using var reader = new PEReader(stream);
-            return reader.HasMetadata ? Find(reader.GetMetadataReader()) : null;
+            return reader.HasMetadata
+                ? Find(reader.GetMetadataReader(), ns, typeName, fieldName)
+                : null;
         }
         catch (Exception e)
             when (e is OverflowException or InvalidOperationException or ArgumentOutOfRangeException
@@ -35,14 +40,19 @@ internal static class DocumentExtractor
         }
     }
 
-    private static string? Find(MetadataReader metadata)
+    private static string? Find(
+        MetadataReader metadata,
+        string ns,
+        string typeName,
+        string fieldName
+    )
     {
         foreach (var handle in metadata.TypeDefinitions)
         {
             var type = metadata.GetTypeDefinition(handle);
             if (
-                metadata.GetString(type.Name) != TypeName
-                || metadata.GetString(type.Namespace) != Namespace
+                metadata.GetString(type.Name) != typeName
+                || metadata.GetString(type.Namespace) != ns
             )
             {
                 continue;
@@ -52,7 +62,7 @@ internal static class DocumentExtractor
             {
                 var field = metadata.GetFieldDefinition(fieldHandle);
                 if (
-                    metadata.GetString(field.Name) == FieldName
+                    metadata.GetString(field.Name) == fieldName
                     && field.Attributes.HasFlag(FieldAttributes.Literal)
                     && field.GetDefaultValue() is { IsNil: false } value
                     && metadata.GetConstant(value) is { TypeCode: ConstantTypeCode.String } constant

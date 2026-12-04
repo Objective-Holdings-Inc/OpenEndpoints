@@ -116,4 +116,27 @@ internal static class Snippets
             }
             {{extraGroups}}
             """;
+
+    internal static string ChatHub(
+        string hubId = "\"messages\"",
+        string transports = """["websocket", "webtransport"]""",
+        string method = "EndpointMethods.Get",
+        string problems = "[HttpStatusCode.Unauthorized, HttpStatusCode.NotFound]",
+        string shape = "OperationShapes.Duplex",
+        string hubIfaces = "IHub",
+        string extraTypes = "",
+        string extraOps = ""
+    ) =>
+        Usings
+        + ChatHubSnippet
+            .Body.Replace("HUB_ID", hubId, StringComparison.Ordinal)
+            .Replace("TRANSPORTS", transports, StringComparison.Ordinal)
+            .Replace("METHOD", method, StringComparison.Ordinal)
+            .Replace("PROBLEMS", problems, StringComparison.Ordinal)
+            .Replace("SHAPE", shape, StringComparison.Ordinal)
+            .Replace("HUB_IFACES", hubIfaces, StringComparison.Ordinal)
+            .Replace("EXTRA_TYPES", extraTypes, StringComparison.Ordinal)
+            .Replace("EXTRA_OPS", extraOps, StringComparison.Ordinal);
+
+    internal static string RecordHub() => Usings + RecordHubSnippet.Body;
 }

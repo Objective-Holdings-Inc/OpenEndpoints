@@ -13,6 +13,18 @@ internal sealed class DocumentOptions
         string? genericNaming,
         DocumentProfile profile
     )
+        : this(enabled, title, version, genericNaming, profile, false, title, "1.0") { }
+
+    internal DocumentOptions(
+        bool enabled,
+        string title,
+        string version,
+        string? genericNaming,
+        DocumentProfile profile,
+        bool catalogEnabled,
+        string catalogTitle,
+        string catalogVersion
+    )
     {
         Enabled = enabled;
         Title = title;
@@ -20,6 +32,9 @@ internal sealed class DocumentOptions
         Profile = profile;
         GenericNamingOverride = string.IsNullOrWhiteSpace(genericNaming) ? null : genericNaming;
         GenericNaming = GenericNamingOverride ?? profile.GenericNaming;
+        CatalogEnabled = catalogEnabled;
+        CatalogTitle = string.IsNullOrWhiteSpace(catalogTitle) ? title : catalogTitle;
+        CatalogVersion = string.IsNullOrWhiteSpace(catalogVersion) ? "1.0" : catalogVersion;
     }
 
     internal string? GenericNamingOverride { get; }
@@ -34,4 +49,10 @@ internal sealed class DocumentOptions
     internal string GenericNaming { get; }
 
     internal DocumentProfile Profile { get; }
+
+    internal bool CatalogEnabled { get; }
+
+    internal string CatalogTitle { get; }
+
+    internal string CatalogVersion { get; }
 }

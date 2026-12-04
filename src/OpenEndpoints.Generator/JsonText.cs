@@ -115,10 +115,41 @@ internal sealed class JsonText
 
     internal void Strings(IReadOnlyList<string> values)
     {
+        if (values.Count == 0)
+        {
+            EmptyArray();
+            return;
+        }
+
         BeginArray();
         for (var i = 0; i < values.Count; i++)
         {
             String(values[i]);
+        }
+
+        EndArray();
+    }
+
+    internal void EmptyArray()
+    {
+        CommaAndIndent();
+        WriteRaw("[]");
+        _needsComma = true;
+        _atLineStart = false;
+    }
+
+    internal void Numbers(IReadOnlyList<int> values)
+    {
+        if (values.Count == 0)
+        {
+            EmptyArray();
+            return;
+        }
+
+        BeginArray();
+        for (var i = 0; i < values.Count; i++)
+        {
+            Number(values[i]);
         }
 
         EndArray();

@@ -15,16 +15,34 @@
     <IsPackable>true</IsPackable>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
-    <NoWarn>$(NoWarn);NU5128;CA1014;CA1031;CA1812;CA1852;CA1716</NoWarn>
+    <NoWarn>$(NoWarn);NU5128;CA1014;CA1031;CA1812;CA1852;CA1716;CA1859</NoWarn>
     <IsRoslynComponent>true</IsRoslynComponent>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <DevelopmentDependency>true</DevelopmentDependency>
     <PackageId>OpenEndpoints.Generator</PackageId>
     <Description>
-      Roslyn incremental generator that writes the service OpenAPI 3.2 document at compile time.
+      Roslyn incremental generator that writes the service OpenAPI 3.2 document and OpenTransport
+      catalog 1.0 services at compile time.
     </Description>
   </PropertyGroup>
+  <PropertyGroup>
+    <OpenTransportNetRoot
+      Condition="'$(OpenTransportNetRoot)' == '' And Exists('$(MSBuildThisFileDirectory)../../../OpenTransport.NET/src/OpenTransport.Serialization.Generator.Core/WireGenerator.cs')"
+      >$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)../../../OpenTransport.NET'))</OpenTransportNetRoot>
+    <OpenTransportNetRoot
+      Condition="'$(OpenTransportNetRoot)' == '' And Exists('$(MSBuildThisFileDirectory)../../../../../OpenTransport.NET/src/OpenTransport.Serialization.Generator.Core/WireGenerator.cs')"
+      >$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)../../../../../OpenTransport.NET'))</OpenTransportNetRoot>
+    <OpenTransportNetRoot
+      Condition="'$(OpenTransportNetRoot)' == '' And Exists('/repos/OpenTransport.NET/src/OpenTransport.Serialization.Generator.Core/WireGenerator.cs')"
+      >/repos/OpenTransport.NET</OpenTransportNetRoot>
+  </PropertyGroup>
+  <Target Name="RequireOpenTransportNetRoot" BeforeTargets="CoreCompile">
+    <Error
+      Condition="'$(OpenTransportNetRoot)' == '' Or !Exists('$(OpenTransportNetRoot)/src/OpenTransport.Serialization.Generator.Core/WireGenerator.cs')"
+      Text="OpenTransport.Serialization.Generator.Core was not found. Set OpenTransportNetRoot to the OpenTransport.NET checkout that holds WireGenerator.cs."
+    />
+  </Target>
   <ItemGroup>
     <PackageReference
       Include="Microsoft.CodeAnalysis.CSharp"
@@ -35,6 +53,12 @@
       Include="Microsoft.CodeAnalysis.Analyzers"
       Version="3.11.0"
       PrivateAssets="all"
+    />
+    <Compile
+      Include="$(OpenTransportNetRoot)/src/OpenTransport.Serialization.Generator.Core/**/*.cs"
+      Exclude="$(OpenTransportNetRoot)/src/OpenTransport.Serialization.Generator.Core/obj/**;$(OpenTransportNetRoot)/src/OpenTransport.Serialization.Generator.Core/bin/**"
+      LinkBase="Core"
+      Condition="'$(OpenTransportNetRoot)' != ''"
     />
   </ItemGroup>
   <ItemGroup>

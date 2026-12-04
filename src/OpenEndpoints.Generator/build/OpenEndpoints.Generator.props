@@ -17,6 +17,13 @@
     <OpenEndpointsDocumentWrites
       Condition="'$(OpenEndpointsDocumentOutput)' != '' And '$(DesignTimeBuild)' != 'true' And '$(SkipCompilerExecution)' != 'true' And '$(BuildingProject)' != 'false' And ('$(OpenEndpointsDocumentTargetFramework)' == '' Or '$(OpenEndpointsDocumentTargetFramework)' == '$(TargetFramework)')"
       >true</OpenEndpointsDocumentWrites>
+    <OpenEndpointsCatalog
+      Condition="'$(OpenEndpointsCatalog)' == '' And '$(OpenEndpointsCatalogOutput)' != ''"
+      >true</OpenEndpointsCatalog>
+    <OpenEndpointsCatalogWrites>false</OpenEndpointsCatalogWrites>
+    <OpenEndpointsCatalogWrites
+      Condition="'$(OpenEndpointsCatalogOutput)' != '' And '$(DesignTimeBuild)' != 'true' And '$(SkipCompilerExecution)' != 'true' And '$(BuildingProject)' != 'false' And ('$(OpenEndpointsDocumentTargetFramework)' == '' Or '$(OpenEndpointsDocumentTargetFramework)' == '$(TargetFramework)')"
+      >true</OpenEndpointsCatalogWrites>
   </PropertyGroup>
   <ItemGroup>
     <CompilerVisibleProperty Include="OpenEndpointsDocument" />
@@ -24,6 +31,9 @@
     <CompilerVisibleProperty Include="OpenEndpointsDocumentVersion" />
     <CompilerVisibleProperty Include="OpenEndpointsGenericNaming" />
     <CompilerVisibleProperty Include="OpenEndpointsProfile" />
+    <CompilerVisibleProperty Include="OpenEndpointsCatalog" />
+    <CompilerVisibleProperty Include="OpenEndpointsCatalogTitle" />
+    <CompilerVisibleProperty Include="OpenEndpointsCatalogVersion" />
   </ItemGroup>
   <ItemGroup>
     <AdditionalFiles

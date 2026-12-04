@@ -20,6 +20,23 @@
       Include="../../samples/Sample.Orders/Sample.Orders.csproj"
       ReferenceOutputAssembly="false"
     />
+    <ProjectReference
+      Include="../../samples/Sample.Chat/Sample.Chat.csproj"
+      ReferenceOutputAssembly="false"
+    />
+  </ItemGroup>
+  <PropertyGroup>
+    <OpenTransportValidationProject
+      Condition="Exists('/home/user/.t3/worktrees/Repos/t3-2ca5d97e-a0b7d53216f00d7b/OpenTransport/src/OpenTransport.Validation/OpenTransport.Validation.csproj')"
+      >/home/user/.t3/worktrees/Repos/t3-2ca5d97e-a0b7d53216f00d7b/OpenTransport/src/OpenTransport.Validation/OpenTransport.Validation.csproj</OpenTransportValidationProject>
+    <OpenTransportValidationProject
+      Condition="'$(OpenTransportValidationProject)' == '' And Exists('$(MSBuildThisFileDirectory)../../../OpenTransport/src/OpenTransport.Validation/OpenTransport.Validation.csproj')"
+      >$(MSBuildThisFileDirectory)../../../OpenTransport/src/OpenTransport.Validation/OpenTransport.Validation.csproj</OpenTransportValidationProject>
+    <DefineConstants Condition="'$(OpenTransportValidationProject)' != ''"
+      >$(DefineConstants);OPEN_TRANSPORT_VALIDATION</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(OpenTransportValidationProject)' != ''">
+    <ProjectReference Include="$(OpenTransportValidationProject)" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Vendor/**" CopyToOutputDirectory="PreserveNewest" />

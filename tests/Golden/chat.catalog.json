@@ -1,0 +1,65 @@
+{
+  "format": "1.0",
+  "info": {
+    "title": "Chat",
+    "version": "1.0"
+  },
+  "types": [
+    {
+      "entry": "object",
+      "members": [
+        {
+          "name": "id",
+          "order": 0,
+          "position": 0,
+          "type": "uuid"
+        },
+        {
+          "name": "text",
+          "order": 1,
+          "position": 1,
+          "type": "string"
+        }
+      ],
+      "name": "Message"
+    }
+  ],
+  "services": [
+    {
+      "id": "chat",
+      "pattern": "v1",
+      "mount": "chat",
+      "hubs": [
+        {
+          "id": "messages",
+          "pattern": "messages",
+          "operations": [
+            {
+              "name": "Chat",
+              "pattern": "chat/{id}",
+              "shape": "duplex",
+              "method": "GET",
+              "transports": [
+                "websocket",
+                "webtransport"
+              ],
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": "uuid"
+                }
+              ],
+              "request": "Message",
+              "response": "Message",
+              "problems": [
+                401,
+                404
+              ]
+            }
+          ]
+        }
+      ],
+      "operations": []
+    }
+  ]
+}

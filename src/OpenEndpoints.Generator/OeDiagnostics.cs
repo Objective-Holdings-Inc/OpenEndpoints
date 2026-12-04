@@ -85,6 +85,30 @@ internal static class OeDiagnostics
         "{0}"
     );
 
+    internal static readonly DiagnosticDescriptor HubMetadataNotConstant = Create(
+        "OE0030",
+        "Hub metadata is not a constant",
+        "hub-metadata-not-constant: '{0}' {1} must be a constant"
+    );
+
+    internal static readonly DiagnosticDescriptor HubOperationMetadataNotConstant = Create(
+        "OE0031",
+        "Hub operation metadata is not a constant",
+        "hub-operation-metadata-not-constant: '{0}' {1} must be a constant"
+    );
+
+    internal static readonly DiagnosticDescriptor CatalogServiceMetadataNotConstant = Create(
+        "OE0032",
+        "Catalog service metadata is not a constant",
+        "catalog-service-metadata-not-constant: '{0}' {1} must be a constant"
+    );
+
+    internal static readonly DiagnosticDescriptor InvalidCatalogId = Create(
+        "OE0033",
+        "A catalog id is not lowercase words joined by hyphens",
+        "invalid-catalog-id: '{0}' id '{1}' is not lowercase words joined by hyphens"
+    );
+
     internal static IReadOnlyList<DiagnosticDescriptor> AllDescriptors => All;
 
     internal static Diagnostic Error(

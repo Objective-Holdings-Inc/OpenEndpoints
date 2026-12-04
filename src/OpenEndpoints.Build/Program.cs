@@ -22,19 +22,23 @@ internal static class ExtractCli
                 "openendpoints-gen extract-document --assembly <dll> --output <file> [--project-dir <dir>]"
             );
             output.WriteLine(
+                "openendpoints-gen extract-catalog --assembly <dll> --output <file> [--project-dir <dir>]"
+            );
+            output.WriteLine(
                 "openendpoints-gen @<file>  one argument per line (the MSBuild target passes paths this way)"
             );
             return Ok;
         }
 
-        if (args.Length == 0 || args[0] != "extract-document")
+        if (args.Length == 0 || args[0] is not ("extract-document" or "extract-catalog"))
         {
             error.WriteLine(
-                "error OE0110: unexpected command; extract-document is the only command"
+                "error OE0110: unexpected command; extract-document and extract-catalog are the commands"
             );
             return Usage;
         }
 
+        var catalog = args[0] == "extract-catalog";
         string? assembly = null;
         string? target = null;
         var projectDir = workingDirectory;
@@ -48,7 +52,9 @@ internal static class ExtractCli
                 error.WriteLine(
                     "error OE0110: unexpected argument '"
                         + (i < args.Length ? args[i] : "")
-                        + "'; extract-document takes --assembly, --output and optional --project-dir"
+                        + "'; "
+                        + args[0]
+                        + " takes --assembly, --output and optional --project-dir"
                 );
                 return Usage;
             }
@@ -70,7 +76,7 @@ internal static class ExtractCli
         if (assembly is null || target is null)
         {
             error.WriteLine(
-                "error OE0110: extract-document needs --assembly <dll> and --output <file>"
+                "error OE0110: " + args[0] + " needs --assembly <dll> and --output <file>"
             );
             return Usage;
         }
@@ -80,7 +86,9 @@ internal static class ExtractCli
             error.WriteLine(
                 "error OE0101: unsafe-output: "
                     + target
-                    + " is an absolute path; OpenEndpointsDocumentOutput must be relative to the project; nothing is written"
+                    + " is an absolute path; "
+                    + (catalog ? "OpenEndpointsCatalogOutput" : "OpenEndpointsDocumentOutput")
+                    + " must be relative to the project; nothing is written"
             );
             return Refused;
         }
@@ -109,7 +117,14 @@ internal static class ExtractCli
         string? document;
         try
         {
-            document = DocumentExtractor.Read(assembly);
+            document = catalog
+                ? DocumentExtractor.Read(
+                    assembly,
+                    "OpenEndpoints.Generated",
+                    "OpenEndpointsCatalog",
+                    "Json"
+                )
+                : DocumentExtractor.Read(assembly);
         }
         catch (BadImageFormatException e)
         {
@@ -122,7 +137,11 @@ internal static class ExtractCli
             error.WriteLine(
                 "error OE0102: no-document: "
                     + assembly
-                    + " holds no OpenEndpointsDocument.Json; set OpenEndpointsDocument to true"
+                    + (
+                        catalog
+                            ? " holds no OpenEndpointsCatalog.Json; set OpenEndpointsCatalog to true"
+                            : " holds no OpenEndpointsDocument.Json; set OpenEndpointsDocument to true"
+                    )
             );
             return Refused;
         }

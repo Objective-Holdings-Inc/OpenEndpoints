@@ -9,6 +9,9 @@ internal static class EndpointDiscovery
     internal const string EndpointInterface = "OpenEndpoints.Interfaces.IEndpoint";
     internal const string GroupInterface = "OpenEndpoints.Interfaces.IGroup";
     internal const string EndpointBase = "OpenEndpoints.Endpoints.EndpointBase";
+    internal const string CatalogServiceInterface = "OpenEndpoints.Interfaces.ICatalogService";
+    internal const string HubInterface = "OpenEndpoints.Interfaces.IHub";
+    internal const string HubOperationInterface = "OpenEndpoints.Interfaces.IHubOperation";
 
     internal static bool IsTypeDeclaration(SyntaxNode node) =>
         node is ClassDeclarationSyntax or RecordDeclarationSyntax or StructDeclarationSyntax;
@@ -45,6 +48,25 @@ internal static class EndpointDiscovery
         }
 
         return ImplementsGeneric(type, GroupInterface) ? type : null;
+    }
+
+    internal static INamedTypeSymbol? AsCatalogService(GeneratorSyntaxContext context)
+    {
+        if (context.Node is not TypeDeclarationSyntax syntax)
+        {
+            return null;
+        }
+
+        if (
+            context.SemanticModel.GetDeclaredSymbol(syntax) is not INamedTypeSymbol type
+            || type.IsAbstract
+            || type.IsGenericType
+        )
+        {
+            return null;
+        }
+
+        return Implements(type, CatalogServiceInterface) ? type : null;
     }
 
     internal static bool Implements(INamedTypeSymbol type, string metadataName)

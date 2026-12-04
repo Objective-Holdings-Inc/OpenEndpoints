@@ -115,4 +115,73 @@
       />
     </ItemGroup>
   </Target>
+
+  <Target
+    Name="OpenEndpointsCatalogOptions"
+    BeforeTargets="CoreCompile"
+    Condition="'$(OpenEndpointsCatalog)' == 'true'"
+  >
+    <Error
+      Code="OE0110"
+      Condition="'$(OpenEndpointsCatalogTitle)' != '' And ('$(OpenEndpointsCatalogTitle.Contains(`;`))' == 'True' Or '$(OpenEndpointsCatalogTitle.Contains(`#`))' == 'True' Or '$(OpenEndpointsCatalogTitle.Contains($([System.Char]::ConvertFromUtf32(10))))' == 'True' Or '$(OpenEndpointsCatalogTitle.Contains($([System.Char]::ConvertFromUtf32(13))))' == 'True' Or '$(OpenEndpointsCatalogTitle.Trim())' != '$(OpenEndpointsCatalogTitle)')"
+      Text="document-info: OpenEndpointsCatalogTitle holds ';', '#', a line break, or leading or trailing space, which the generator cannot read back from the build"
+    />
+    <Error
+      Code="OE0110"
+      Condition="'$(OpenEndpointsCatalogVersion)' != '' And ('$(OpenEndpointsCatalogVersion.Contains(`;`))' == 'True' Or '$(OpenEndpointsCatalogVersion.Contains(`#`))' == 'True' Or '$(OpenEndpointsCatalogVersion.Contains($([System.Char]::ConvertFromUtf32(10))))' == 'True' Or '$(OpenEndpointsCatalogVersion.Contains($([System.Char]::ConvertFromUtf32(13))))' == 'True' Or '$(OpenEndpointsCatalogVersion.Trim())' != '$(OpenEndpointsCatalogVersion)')"
+      Text="document-info: OpenEndpointsCatalogVersion holds ';', '#', a line break, or leading or trailing space"
+    />
+    <Error
+      Code="OE0101"
+      Condition="'$(OpenEndpointsCatalogOutput)' != '' And $([System.IO.Path]::IsPathRooted('$(OpenEndpointsCatalogOutput)'))"
+      Text="unsafe-output: OpenEndpointsCatalogOutput must be a path relative to the project; an absolute path is refused"
+    />
+  </Target>
+
+  <Target
+    Name="OpenEndpointsCatalogFileWrites"
+    BeforeTargets="_CleanGetCurrentAndPriorFileWrites"
+    Condition="'$(OpenEndpointsCatalogWrites)' == 'true'"
+  >
+    <ItemGroup>
+      <FileWrites Include="$(IntermediateOutputPath)openendpoints-catalog.stamp" />
+      <FileWrites Include="$(IntermediateOutputPath)openendpoints-catalog.rsp" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="OpenEndpointsCatalogStale" Condition="'$(OpenEndpointsCatalogWrites)' == 'true'">
+    <Delete
+      Files="$(IntermediateOutputPath)openendpoints-catalog.stamp"
+      Condition="!Exists('$(OpenEndpointsCatalogOutput)')"
+    />
+  </Target>
+
+  <Target
+    Name="OpenEndpointsExtractCatalog"
+    AfterTargets="CoreCompile"
+    DependsOnTargets="OpenEndpointsCatalogStale"
+    Condition="'$(OpenEndpointsCatalogWrites)' == 'true'"
+    Inputs="@(IntermediateAssembly);$(OpenEndpointsCatalogOutput)"
+    Outputs="$(IntermediateOutputPath)openendpoints-catalog.stamp"
+  >
+    <ItemGroup>
+      <_OpenEndpointsCatalogArgument Include="extract-catalog" />
+      <_OpenEndpointsCatalogArgument Include="--assembly" />
+      <_OpenEndpointsCatalogArgument Include="@(IntermediateAssembly->'%(FullPath)')" />
+      <_OpenEndpointsCatalogArgument Include="--output" />
+      <_OpenEndpointsCatalogArgument Include="$([MSBuild]::Escape('$(OpenEndpointsCatalogOutput)'))" />
+      <_OpenEndpointsCatalogArgument Include="--project-dir" />
+      <_OpenEndpointsCatalogArgument Include="$([MSBuild]::Escape('$(MSBuildProjectDirectory)'))" />
+    </ItemGroup>
+    <WriteLinesToFile
+      File="$(IntermediateOutputPath)openendpoints-catalog.rsp"
+      Lines="@(_OpenEndpointsCatalogArgument)"
+      Overwrite="true"
+    />
+    <Exec
+      Command="$(OpenEndpointsGenCommand) &quot;@$(IntermediateOutputPath)openendpoints-catalog.rsp&quot;"
+      WorkingDirectory="$(MSBuildProjectDirectory)"
+    />
+    <Touch Files="$(IntermediateOutputPath)openendpoints-catalog.stamp" AlwaysCreate="true" />
+  </Target>
 </Project>

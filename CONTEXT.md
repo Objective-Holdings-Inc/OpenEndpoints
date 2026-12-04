@@ -15,3 +15,8 @@
 - **Route table**: the proxy-neutral JSON the merge tool writes for a reverse proxy.
 - **Static serving**: the document is a constant in the assembly (or a file in the output) and
   the host serves bytes; nothing is generated at run time.
+- **Catalog service**: a class that implements `ICatalogService` and registers hubs. The generator
+  writes those hubs and operations into OpenTransport catalog format 1.0 `services`. Types still
+  come from the OpenTransport catalog writer (`WireGenerator`).
+- **Hub**: a class that implements `IHub` (optionally `IRecordHub<TRecord, TPatch>`) with nested
+  `IHubOperation` types. REST `IEndpoint` types still emit OpenAPI.

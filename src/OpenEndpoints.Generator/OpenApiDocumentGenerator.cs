@@ -42,6 +42,15 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
             .Select(static (type, _) => type!)
             .Collect();
 
+        var services = context
+            .SyntaxProvider.CreateSyntaxProvider(
+                static (node, _) => EndpointDiscovery.IsTypeDeclaration(node),
+                static (syntaxContext, _) => EndpointDiscovery.AsCatalogService(syntaxContext)
+            )
+            .Where(static type => type is not null)
+            .Select(static (type, _) => type!)
+            .Collect();
+
         var options = context.AnalyzerConfigOptionsProvider.Select(
             static (provider, _) => ReadOptions(provider.GlobalOptions)
         );
@@ -55,13 +64,15 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
             context
                 .CompilationProvider.Combine(endpoints)
                 .Combine(groups)
+                .Combine(services)
                 .Combine(options)
                 .Combine(profiles),
             static (output, input) =>
             {
-                var compilation = input.Left.Left.Left.Left;
-                var endpointSymbols = input.Left.Left.Left.Right;
-                var groupSymbols = input.Left.Left.Right;
+                var compilation = input.Left.Left.Left.Left.Left;
+                var endpointSymbols = input.Left.Left.Left.Left.Right;
+                var groupSymbols = input.Left.Left.Left.Right;
+                var serviceSymbols = input.Left.Left.Right;
                 var documentOptions = input.Left.Right;
                 var profileTexts = input.Right;
                 Generate(
@@ -69,6 +80,7 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
                     compilation,
                     endpointSymbols,
                     groupSymbols,
+                    serviceSymbols,
                     documentOptions,
                     profileTexts
                 );
@@ -93,12 +105,21 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
         options.TryGetValue("build_property.OpenEndpointsDocumentTitle", out var title);
         options.TryGetValue("build_property.OpenEndpointsDocumentVersion", out var version);
         options.TryGetValue("build_property.OpenEndpointsGenericNaming", out var naming);
+        options.TryGetValue("build_property.OpenEndpointsCatalog", out var catalog);
+        options.TryGetValue("build_property.OpenEndpointsCatalogTitle", out var catalogTitle);
+        options.TryGetValue("build_property.OpenEndpointsCatalogVersion", out var catalogVersion);
         var on = string.Equals(enabled?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+        var catalogOn = string.Equals(catalog?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+        var documentTitle = string.IsNullOrWhiteSpace(title) ? "API" : title!.Trim();
         return new DocumentOptions(
             on,
-            string.IsNullOrWhiteSpace(title) ? "API" : title!.Trim(),
+            documentTitle,
             string.IsNullOrWhiteSpace(version) ? "0.1.0" : version!.Trim(),
-            string.IsNullOrWhiteSpace(naming) ? null : naming!.Trim()
+            string.IsNullOrWhiteSpace(naming) ? null : naming!.Trim(),
+            DocumentProfile.Default,
+            catalogOn,
+            string.IsNullOrWhiteSpace(catalogTitle) ? documentTitle : catalogTitle!.Trim(),
+            string.IsNullOrWhiteSpace(catalogVersion) ? "1.0" : catalogVersion!.Trim()
         );
     }
 
@@ -107,6 +128,7 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
         Compilation compilation,
         ImmutableArray<INamedTypeSymbol> endpoints,
         ImmutableArray<INamedTypeSymbol> groups,
+        ImmutableArray<INamedTypeSymbol> services,
         DocumentOptions options,
         ImmutableArray<string> profileTexts
     )
@@ -140,25 +162,46 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
             options.Title,
             options.Version,
             options.GenericNamingOverride,
-            profile
+            profile,
+            options.CatalogEnabled,
+            options.CatalogTitle,
+            options.CatalogVersion
         );
-        var (json, composeDiagnostics) = DocumentComposer.Compose(
-            compilation,
-            endpoints,
-            groups,
-            options
-        );
-        diagnostics.AddRange(composeDiagnostics);
+        if (options.Enabled)
+        {
+            var (json, composeDiagnostics) = DocumentComposer.Compose(
+                compilation,
+                endpoints,
+                groups,
+                options
+            );
+            diagnostics.AddRange(composeDiagnostics);
+            if (json is not null)
+            {
+                output.AddSource(DocumentEmitter.HintName, DocumentEmitter.Source(json));
+            }
+        }
+
+        if (options.CatalogEnabled)
+        {
+            var (catalogJson, catalogDiagnostics) = CatalogComposer.Compose(
+                compilation,
+                services,
+                options
+            );
+            diagnostics.AddRange(catalogDiagnostics);
+            if (catalogJson is not null)
+            {
+                output.AddSource(
+                    CatalogDocumentEmitter.HintName,
+                    CatalogDocumentEmitter.Source(catalogJson)
+                );
+            }
+        }
+
         foreach (var diagnostic in diagnostics)
         {
             output.ReportDiagnostic(diagnostic);
         }
-
-        if (json is null)
-        {
-            return;
-        }
-
-        output.AddSource(DocumentEmitter.HintName, DocumentEmitter.Source(json));
     }
 }
