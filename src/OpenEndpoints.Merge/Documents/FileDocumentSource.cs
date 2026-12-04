@@ -1,0 +1,114 @@
+using OpenEndpoints.Merge.Diagnostics;
+using OpenEndpoints.Merge.Json;
+
+namespace OpenEndpoints.Merge.Documents;
+
+public sealed class FileDocumentSource : IApiDocumentSource
+{
+    private readonly IReadOnlyList<FileDocumentItem> _items;
+
+    public FileDocumentSource(IReadOnlyList<FileDocumentItem> items)
+    {
+        _items = items;
+    }
+
+    public IReadOnlyList<SourceDocument> Read(
+        MergeOptions options,
+        ICollection<MergeDiagnostic> diagnostics
+    )
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(diagnostics);
+        var results = new List<SourceDocument>(_items.Count);
+        foreach (var item in _items)
+        {
+            var resolved = Resolve(item.Path, options, diagnostics, item.ServiceId);
+            if (resolved is null)
+            {
+                continue;
+            }
+
+            byte[] bytes;
+            try
+            {
+                var info = new FileInfo(resolved);
+                if (info.Length > options.MaxDocumentBytes)
+                {
+                    diagnostics.Add(
+                        new MergeDiagnostic(
+                            OemCodes.DocumentTooLarge,
+                            MergeSeverity.Error,
+                            "/",
+                            $"File '{item.Path}' is {info.Length} bytes; the limit is {options.MaxDocumentBytes}.",
+                            item.ServiceId
+                        )
+                    );
+                    continue;
+                }
+
+                bytes = File.ReadAllBytes(resolved);
+            }
+            catch (IOException ex)
+            {
+                diagnostics.Add(
+                    new MergeDiagnostic(
+                        OemCodes.MissingFile,
+                        MergeSeverity.Error,
+                        "/",
+                        $"File '{item.Path}' could not be read: {ex.Message}.",
+                        item.ServiceId
+                    )
+                );
+                continue;
+            }
+
+            try
+            {
+                var node = StrictJsonParser.Parse(bytes, options, item.ServiceId);
+                results.Add(
+                    new SourceDocument
+                    {
+                        ServiceId = item.ServiceId,
+                        Kind = item.Kind,
+                        Root = node,
+                        Path = resolved,
+                        MountPrefix = item.MountPrefix,
+                        Destination = item.Destination,
+                        Order = item.Order,
+                        StripPrefix = item.StripPrefix,
+                    }
+                );
+            }
+            catch (MergeParseException ex)
+            {
+                diagnostics.Add(ex.Diagnostic);
+            }
+        }
+
+        return results;
+    }
+
+    internal static string? Resolve(
+        string path,
+        MergeOptions options,
+        ICollection<MergeDiagnostic> diagnostics,
+        string source
+    ) => PathScope.ResolveFile(path, options.AllowedRoots, diagnostics, source);
+}
+
+public sealed class FileDocumentItem
+{
+    public required string ServiceId { get; init; }
+
+    public required string Kind { get; init; }
+
+    public required string Path { get; init; }
+
+    public string? MountPrefix { get; init; }
+
+    public string? Destination { get; init; }
+
+    public int Order { get; init; }
+
+    public bool StripPrefix { get; init; } = true;
+}

@@ -1,6 +1,6 @@
 # Third-party notices
 
-## OpenAPI 3.2 JSON Schema
+## OpenAPI 3.2 JSON Schema (generator tests)
 
 - Files: `tests/OpenEndpoints.Generator.Tests/Vendor/oas-3.2-schema.json`
 - Source: <https://spec.openapis.org/oas/3.2/schema/2025-09-17>
@@ -14,3 +14,10 @@ You may obtain a copy of the License at
 
     http://www.apache.org/licenses/LICENSE-2.0
 ```
+
+## OpenAPI 3.2 JSON Schema (merge)
+
+- Path: `docs/schemas/openapi-3.2/schema-2025-11-23.json`
+- Source: <https://spec.openapis.org/oas/3.2/schema/2025-11-23>
+- Copyright: The OpenAPI Initiative
+- Licence: Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0>)

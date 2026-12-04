@@ -114,7 +114,7 @@ public sealed class AotBaselineTests
             "OpenEndpoints" => typeof(OpenEndpointsServiceCollectionExtensions).Assembly,
             "OpenEndpoints.FluentValidation" => typeof(FluentValidationRequestValidator<>).Assembly,
             "OpenEndpoints.AI" => typeof(AIExtensions).Assembly,
-            "OpenEndpoints.Merge" => typeof(OpenApiBuilder).Assembly,
+            "OpenEndpoints.Merge" => typeof(MergeEngine).Assembly,
             "OpenEndpoints.Generator" =>
                 typeof(OpenEndpoints.Generator.OpenApiDocumentGenerator).Assembly,
             "OpenEndpoints.Build" => typeof(OpenEndpoints.Build.DocumentExtractor).Assembly,

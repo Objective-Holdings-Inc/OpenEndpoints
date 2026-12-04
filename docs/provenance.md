@@ -10,9 +10,9 @@ not byte-identical.
 | --- | --- |
 | `Api/Libraries/MinimalEndpoints` | `src/OpenEndpoints` |
 | `Api/Libraries/Minimal.Abstractions` | `src/OpenEndpoints.Abstractions` |
-| `Api/Libraries/OpenApiBuilder` | `src/OpenEndpoints.Merge` (staging: the prototype the merge tool replaces) |
+| `Api/Libraries/OpenApiBuilder` | replaced in S7 by `src/OpenEndpoints.Merge` (no prototype remains) |
 | `Api/Tests/Libraries/MinimalEndpoints` | `tests/OpenEndpoints.Tests` |
-| `Api/Tests/UnitTests/OpenApiBuilder` | `tests/OpenEndpoints.Merge.Tests` (staging) |
+| `Api/Tests/UnitTests/OpenApiBuilder` | replaced in S7 by `tests/OpenEndpoints.Merge.Tests` |
 
 Project files are rewritten so the tree builds on its own: local project references, pinned
 package versions, `LangVersion` preview (C# `union` types), implicit usings, and

@@ -1,0 +1,83 @@
+# Merge rules
+
+This is the contract of `OpenEndpoints.Merge`. Conflicts are errors. The same inputs produce
+the same bytes: ordinal key order, `\n` line endings, invariant culture, no clock, no machine
+path.
+
+## Document kinds
+
+| Kind (canonical) | Also accepted | Floor |
+| --- | --- | --- |
+| `openapi` | `OpenApi` | OpenAPI `3.2.x` only (`OEM1001`, plan `MERGE0001`) |
+| `opentransport` | `OpenTransportApi`, `OpenTransport` | Catalog format `1.0` (`OEM1106`) |
+
+`OpenEndpoints.Merge` references neither `OpenTransport.Api` nor `Microsoft.OpenApi`. Catalog
+JSON is parsed as a document kind. A later `OpenEndpoints.Merge.OpenTransport` package may wrap
+`OpenTransport.Api` when that package exists.
+
+## Schema naming (plan 2.2)
+
+Until the generator and the OpenTransport OpenAPI projection agree on one file, this is the
+naming contract the merge tool uses:
+
+- OpenAPI component name = simple type name.
+- Closed generics: `Name_Arg_Arg` (`QueryResultDto_ContactDto_ContactFields`).
+- Catalog types keep catalog `name` (`Item`, `Page`). A catalog type and an OpenAPI schema of
+  the same simple name are one entity when their shapes match (see Cross-kind).
+- Two different shapes under one name are `OEM1102` / `OEM1110`, never a silent rename.
+- Option `onSchemaConflict: prefix` qualifies to `{Service}{Name}` (`orders` + `Item` →
+  `OrdersItem`) and rewrites every `$ref` of that source, including refs inside responses,
+  parameters, callbacks, discriminator mappings, `allOf` / `oneOf` / `anyOf`.
+
+## Conflict matrix
+
+| Element | Rule | Code |
+| --- | --- | --- |
+| `openapi` | 3.2.x only; output `3.2.0` | `OEM1001` |
+| `info`, `servers`, `$self`, `jsonSchemaDialect` | from merge configuration | — |
+| source `servers` | dropped (warning) unless a path or operation override is absolute | `OEM1115`, `OEM1112` |
+| `paths` | prefixed `/{serviceId}` (empty allowed); duplicate `path + method` is an error | `OEM1101` |
+| `components.*` except `securitySchemes` | structurally equal (canonical JSON) dedupes; different shape errors, or `prefix` | `OEM1102` (plan `MERGE0102`) |
+| `securitySchemes` | identical dedupes; different errors; no prefix | `OEM1103` |
+| root `security` | pushed onto operations that have none, then dropped | — |
+| `tags` | union by name; different description is a warning, first service (ordered id) wins; `groupByService` adds a parent tag per service | `OEM1113` |
+| `operationId` | unique, or `prefix` (`orders_GetItem`) | `OEM1104` |
+| `webhooks` | name `{service}.{name}`; duplicate errors | `OEM1105` |
+| root `x-` | kept only when identical in every source; else dropped with a warning. `x-opentransport` is included | `OEM1114` |
+| `$ref` | internal `#/components/...` only, including discriminator `mapping` values | `OEM1007` |
+| `$ref` cycle | error | `OEM1010` |
+| `$ref` missing target | error | `OEM1011` |
+| catalog `format` | `1.0` | `OEM1106` |
+| catalog types | deduped by `name`; different shape errors | `OEM1107` |
+| catalog services | unioned by `id`; different content errors | `OEM1108` |
+| catalog id grammar | `^[a-z][a-z0-9]*(-[a-z0-9]+)*$` | `OEM1109` |
+| JSON | duplicate keys refused; `__proto__`, `constructor`, `prototype`, and related keys refused | `OEM1005`, `OEM1006` |
+| size / depth | `MaxDocumentBytes` (32 MiB), `MaxNestingDepth` (256) | `OEM1008`, `OEM1009` |
+| path escape / missing file | canonicalize (symlinks); an allowed root is required | `OEM0001`, `OEM0002` |
+
+Provenance: every path item and operation gets `x-openendpoints-service`.
+
+## Cross-kind DTO dedupe
+
+A catalog type and an OpenAPI `components.schemas` entry with the same name are the same
+entity. Shapes are compared after mapping catalog kinds onto OpenAPI (`uuid` ↔
+`string`+`format=uuid`, `int32` ↔ `integer`, object members ↔ `properties`). Equal shapes
+produce one row in `x-openendpoints-entities` and in the merge report. Different shapes are
+`OEM1110`.
+
+## Associativity, commutativity, idempotence
+
+Sources are ordered by `order`, then service id (ordinal), then kind. Shuffled inputs of a
+disjoint set therefore produce identical bytes (commutative output ordering). A single document
+merged twice produces identical bytes (idempotent). Associativity holds for disjoint services
+under that ordering: `merge(merge(A,B),C)` is not a supported API (the engine always merges the
+original set); the property tests shuffle the original set instead.
+
+## Outputs
+
+1. Merged OpenAPI 3.2 document.
+2. Merged OpenTransport catalog (when any source is a catalog).
+3. Proxy-neutral route table v1 (`RouteTable`).
+4. Merge report: diagnostics (OEM codes + JSON pointers), entity links, applied policies.
+
+YAML sources are not read in this slice (AOT). JSON only.

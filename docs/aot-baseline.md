@@ -1,15 +1,15 @@
 # Native AOT baseline
 
-Measured against the runtime, abstractions, adapter, merge-prototype, generator and extract
-projects with `IsAotCompatible` on for Abstractions and the runtime, and off for
-FluentValidation, AI, Merge, Generator and Build. Trim/AOT/single-file analyzers follow the
+Measured against the runtime, abstractions, adapter, merge, generator and extract
+projects with `IsAotCompatible` on for Abstractions, the runtime and Merge, and off for
+FluentValidation, AI, Generator and Build. Trim/AOT/single-file analyzers follow the
 same split. New IL2026, IL3050 or IL2104 warnings outside this inventory fail the build
 (`TreatWarningsAsErrors`).
 
 The publish smoke (`tests/OpenEndpoints.AotSmoke`) in this slice reads the embedded document
 string under Native AOT. Serving every endpoint kind is a later slice (D8).
 
-## Package status (measured in slice S4)
+## Package status (measured in slices S4 and S7)
 
 | Package | Native AOT | Evidence |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ string under Native AOT. Serving every endpoint kind is a later slice (D8).
 | `OpenEndpoints` | compatible with annotated remainder | remaining sites A1, A4, A5, A6 |
 | `OpenEndpoints.FluentValidation` | **not compatible** | FluentValidation uses expression trees and reflection (A7). `IsAotCompatible` is false. Implement `IRequestValidator<T>` directly for AOT hosts |
 | `OpenEndpoints.AI` | **not compatible until generated factories** | `AIFunctionFactory.Create` reflects over the delegate (A8). Public surface is annotated `RequiresUnreferencedCode` / `RequiresDynamicCode` |
-| `OpenEndpoints.Merge` | staging, not compatible | A12–A14; rewrite is a later slice |
+| `OpenEndpoints.Merge` | compatible | rewrite on `System.Text.Json.Nodes`; A12–A14 removed |
 | `OpenEndpoints.Generator` | **not compatible** | compiler component (netstandard2.0). Exempt from host AOT; `IsAotCompatible` is false |
 | `OpenEndpoints.Build` | **not compatible** | extract CLI, not a runtime package. `IsAotCompatible` is false |
 
@@ -34,7 +34,7 @@ string under Native AOT. Serving every endpoint kind is a later slice (D8).
 | A7 | `OpenEndpoints.FluentValidation` | FluentValidation | consumer `IRequestValidator<T>` |
 | A8 | `OpenEndpoints.AI.AIExtensions.ToAIFunction` | `AIFunctionFactory.Create` | generated closed factories |
 | A9 | removed in S2 | `AddOpenApiOperationTransformer` | document is a build product |
-| A12–A14 | `OpenEndpoints.Merge` | configuration binder, `object` JSON, YamlDotNet | merge rewrite |
+| A12–A14 | removed in S7 | configuration binder, `object` JSON, YamlDotNet | `OpenEndpoints.Merge` rewrite |
 
 Each remaining site is annotated with `RequiresUnreferencedCode` /
 `RequiresDynamicCode` or `UnconditionalSuppressMessage` pointing here.
