@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>OpenEndpoints.AI.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="TUnit" Version="1.90.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/OpenEndpoints.AI/OpenEndpoints.AI.csproj" />
+  </ItemGroup>
+</Project>

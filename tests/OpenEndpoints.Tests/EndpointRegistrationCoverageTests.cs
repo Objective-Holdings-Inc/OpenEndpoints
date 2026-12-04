@@ -2,12 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Reflection;
 using System.Text;
-using FluentValidation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -447,55 +445,21 @@ public sealed class EndpointRegistrationCoverageTests
     }
 
     [Test]
-    public async Task ConfigureEndpoints_registers_scoped_endpoints_and_ai_function(
+    public async Task ConfigureEndpoints_registers_scoped_endpoints(
         CancellationToken cancellationToken = default
     )
     {
+        _ = cancellationToken;
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IHostEnvironment, TestHostEnvironment>();
         services.ConfigureEndpoints(typeof(EchoPostEndpoint).Assembly);
-        services.AddSingleton<IValidator<EchoRequest>, EchoRequestValidator>();
+        services.AddSingleton<IRequestValidator<EchoRequest>, EchoRequestValidator>();
         await using var provider = services.BuildServiceProvider();
 
         await using var scope = provider.CreateAsyncScope();
         var endpoint = scope.ServiceProvider.GetRequiredService<EchoPostEndpoint>();
         await Assert.That(endpoint).IsNotNull();
-
-        var ai = scope.ServiceProvider.GetRequiredKeyedService<AIFunction>(
-            typeof(EchoAiEndpoint).GetTypeInfo().Name
-        );
-        await Assert.That(ai.Name).IsEqualTo(EchoAiEndpoint.Name);
-
-        var result = await ai.InvokeAsync(
-            new AIFunctionArguments(StringComparer.OrdinalIgnoreCase)
-            {
-                ["request"] = new EchoRequest { Name = "bot" },
-            },
-            cancellationToken
-        );
-        await Assert.That(result).IsNotNull();
-    }
-
-    [Test]
-    public async Task Ai_extension_throws_on_error_arm(
-        CancellationToken cancellationToken = default
-    )
-    {
-        _ = cancellationToken;
-        var endpoint = new EchoAiEndpoint { ForceError = true };
-        var fn = endpoint.ToAIFunction<EchoAiEndpoint, EchoRequest, EchoResponse>();
-        await Assert
-            .That(async () =>
-                await fn.InvokeAsync(
-                    new AIFunctionArguments(StringComparer.OrdinalIgnoreCase)
-                    {
-                        ["request"] = new EchoRequest { Name = "x" },
-                    },
-                    cancellationToken
-                )
-            )
-            .Throws<Exception>();
     }
 
     [Test]
@@ -621,7 +585,7 @@ public sealed class EndpointRegistrationCoverageTests
         builder.Services.AddExceptionHandler<OpenEndpoints.Handlers.GlobalExceptionHandler>();
         builder.Services.AddSingleton<IHostEnvironment, TestHostEnvironment>();
         builder.Services.ConfigureEndpoints(assembly);
-        builder.Services.AddSingleton<IValidator<EchoRequest>, EchoRequestValidator>();
+        builder.Services.AddSingleton<IRequestValidator<EchoRequest>, EchoRequestValidator>();
 
         var app = builder.Build();
         app.UseExceptionHandler();
@@ -656,9 +620,26 @@ file sealed record EchoResponse
     public required string Name { get; init; }
 }
 
-file sealed class EchoRequestValidator : AbstractValidator<EchoRequest>
+file sealed class EchoRequestValidator : IRequestValidator<EchoRequest>
 {
-    public EchoRequestValidator() => RuleFor(x => x.Name).NotEmpty();
+    public ValueTask<IReadOnlyDictionary<string, string[]>?> ValidateAsync(
+        EchoRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        _ = cancellationToken;
+        if (string.IsNullOrEmpty(request.Name))
+        {
+            return ValueTask.FromResult<IReadOnlyDictionary<string, string[]>?>(
+                new Dictionary<string, string[]>(StringComparer.Ordinal)
+                {
+                    ["Name"] = ["Name is required."],
+                }
+            );
+        }
+
+        return ValueTask.FromResult<IReadOnlyDictionary<string, string[]>?>(null);
+    }
 }
 
 file sealed class HelloGetEndpoint : ResponseEndpoint<HelloGetEndpoint, EchoResponse>, IEndpoint
@@ -1168,44 +1149,4 @@ file sealed class EmptyDisplayNameGetEndpoint
     public override ValueTask<EndpointResult<EchoResponse>> HandleAsync(
         CancellationToken cancellationToken
     ) => ValueTask.FromResult<EndpointResult<EchoResponse>>(new EchoResponse { Name = "bare" });
-}
-
-file sealed class EchoAiEndpoint
-    : RequestResponseEndpoint<EchoAiEndpoint, EchoRequest, EchoResponse>,
-        IAIEndpoint<EchoAiEndpoint, EchoRequest, EchoResponse>,
-        IEndpoint
-{
-    public bool ForceError { get; init; }
-    public string AIUsageDescription => "echo for tools";
-
-    public static string Pattern => "/ai-echo";
-    public static EndpointMethods Method => EndpointMethods.Post;
-    public static string Name => nameof(EchoAiEndpoint);
-    public static string DisplayName => "AI Echo";
-    public static string Description => "ai";
-    public static IReadOnlyCollection<HttpStatusCode> Problems => [];
-    public static IReadOnlyCollection<Enum>? Roles => null;
-
-    public override ValueTask<EndpointResult<EchoResponse>> HandleAsync(
-        EchoRequest request,
-        CancellationToken cancellationToken
-    )
-    {
-        if (ForceError)
-        {
-            return ValueTask.FromResult<EndpointResult<EchoResponse>>(
-                new ValidationError(
-                    new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
-                    {
-                        ["Name"] = ["bad"],
-                    },
-                    "bad"
-                )
-            );
-        }
-
-        return ValueTask.FromResult<EndpointResult<EchoResponse>>(
-            new EchoResponse { Name = request.Name }
-        );
-    }
 }

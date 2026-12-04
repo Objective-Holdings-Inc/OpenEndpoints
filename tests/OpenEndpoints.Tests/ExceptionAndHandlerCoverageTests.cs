@@ -18,8 +18,6 @@ using OpenEndpoints.Handlers;
 using TUnit.Assertions;
 using TUnit.Core;
 using DataAnnotationsValidationResult = System.ComponentModel.DataAnnotations.ValidationResult;
-using FluentValidationException = FluentValidation.ValidationException;
-using FluentValidationFailure = FluentValidation.Results.ValidationFailure;
 using ValidationException = System.ComponentModel.DataAnnotations.ValidationException;
 
 namespace OpenEndpoints.Tests;
@@ -58,11 +56,6 @@ public sealed class ExceptionAndHandlerCoverageTests
         await Assert
             .That(await StatusOf(dataAnnotations))
             .IsEqualTo(StatusCodes.Status400BadRequest);
-
-        var fluent = new FluentValidationException([
-            new FluentValidationFailure("Name", "required"),
-        ]).ProcessException(detailed: false);
-        await Assert.That(await StatusOf(fluent)).IsEqualTo(StatusCodes.Status400BadRequest);
     }
 
     [Test]
@@ -92,11 +85,6 @@ public sealed class ExceptionAndHandlerCoverageTests
             new ValidationException(new DataAnnotationsValidationResult("v", ["A"]), null, null)
         ).ProcessException(detailed: true);
         await Assert.That(await StatusOf(aggDataAnn)).IsEqualTo(StatusCodes.Status400BadRequest);
-
-        var aggFluent = new AggregateException(
-            new FluentValidationException([new FluentValidationFailure("B", "req")])
-        ).ProcessException(detailed: true);
-        await Assert.That(await StatusOf(aggFluent)).IsEqualTo(StatusCodes.Status400BadRequest);
 
         var aggDefault = new AggregateException(new UnmappedException("z")).ProcessException(
             detailed: true
@@ -136,11 +124,6 @@ public sealed class ExceptionAndHandlerCoverageTests
         var handler = CreateHandler(detailed: true);
 
         await AssertHandled(handler, new ValidationException("ve"), cancellationToken);
-        await AssertHandled(
-            handler,
-            new FluentValidationException([new FluentValidationFailure("x", "y")]),
-            cancellationToken
-        );
         await AssertHandled(handler, new TimeoutException("t"), cancellationToken);
         await AssertHandled(handler, new UnauthorizedAccessException("u"), cancellationToken);
         await AssertHandled(handler, new SecurityException("s"), cancellationToken);

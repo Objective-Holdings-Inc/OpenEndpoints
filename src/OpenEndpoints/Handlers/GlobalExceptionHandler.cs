@@ -94,20 +94,6 @@ public sealed partial class GlobalExceptionHandler(
                     },
                 },
             },
-            FluentValidation.ValidationException ve => new ValidationProblemDetails
-            {
-                Status = StatusCodes.Status400BadRequest,
-                Type = type,
-                Title = "Validation Exception",
-                Detail = ve.Message,
-                Errors = ve
-                    .Errors.GroupBy(g => g.PropertyName, StringComparer.Ordinal)
-                    .ToDictionary(
-                        k => k.Key,
-                        v => v.Select(e => e.ErrorMessage).ToArray(),
-                        StringComparer.Ordinal
-                    ),
-            },
             // ASP.NET wraps a request body it cannot read (bad JSON, a missing required member)
             // in this exception with the status it chose (400); without this case it fell to 500.
             BadHttpRequestException bre => new ValidationProblemDetails

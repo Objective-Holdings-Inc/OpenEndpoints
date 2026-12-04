@@ -26,7 +26,6 @@ public sealed class ArchitectureTests
         name.StartsWith("System", StringComparison.Ordinal)
         || name.StartsWith("Microsoft", StringComparison.Ordinal)
         || name.StartsWith("OpenEndpoints", StringComparison.Ordinal)
-        || name.Equals("FluentValidation", StringComparison.Ordinal)
         || name.StartsWith("Raven", StringComparison.Ordinal)
         || name.Equals("Sparrow", StringComparison.Ordinal)
         || name.Equals("netstandard", StringComparison.Ordinal);

@@ -2,10 +2,16 @@
   <Folder Name="/src/">
     <Project Path="src/OpenEndpoints.Abstractions/OpenEndpoints.Abstractions.csproj" />
     <Project Path="src/OpenEndpoints/OpenEndpoints.csproj" />
+    <Project Path="src/OpenEndpoints.FluentValidation/OpenEndpoints.FluentValidation.csproj" />
+    <Project Path="src/OpenEndpoints.AI/OpenEndpoints.AI.csproj" />
     <Project Path="src/OpenEndpoints.Merge/OpenEndpoints.Merge.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/OpenEndpoints.Abstractions.Tests/OpenEndpoints.Abstractions.Tests.csproj" />
     <Project Path="tests/OpenEndpoints.Tests/OpenEndpoints.Tests.csproj" />
+    <Project Path="tests/OpenEndpoints.FluentValidation.Tests/OpenEndpoints.FluentValidation.Tests.csproj" />
+    <Project Path="tests/OpenEndpoints.AI.Tests/OpenEndpoints.AI.Tests.csproj" />
+    <Project Path="tests/OpenEndpoints.Packaging.Tests/OpenEndpoints.Packaging.Tests.csproj" />
     <Project Path="tests/OpenEndpoints.Merge.Tests/OpenEndpoints.Merge.Tests.csproj" />
   </Folder>
 </Solution>

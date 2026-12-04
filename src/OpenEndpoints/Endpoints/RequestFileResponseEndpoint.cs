@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using FluentValidation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -63,7 +62,7 @@ public abstract partial class RequestFileResponseEndpoint<TEndpoint, TRequest>
                 (
                     [AsParameters] TRequest request,
                     [FromServices] TEndpoint endpoint,
-                    [FromServices] IValidator<TRequest>? validator,
+                    [FromServices] IRequestValidator<TRequest>? validator,
                     [FromServices] IHttpContextAccessor httpContextAccessor,
                     [FromServices] ILogger<TEndpoint> logger,
                     CancellationToken cancellationToken
@@ -84,7 +83,7 @@ public abstract partial class RequestFileResponseEndpoint<TEndpoint, TRequest>
                     (
                         [FromForm] TRequest request,
                         [FromServices] TEndpoint endpoint,
-                        [FromServices] IValidator<TRequest>? validator,
+                        [FromServices] IRequestValidator<TRequest>? validator,
                         [FromServices] IHttpContextAccessor httpContextAccessor,
                         [FromServices] ILogger<TEndpoint> logger,
                         CancellationToken cancellationToken
@@ -107,7 +106,7 @@ public abstract partial class RequestFileResponseEndpoint<TEndpoint, TRequest>
                     (
                         [FromBody] TRequest request,
                         [FromServices] TEndpoint endpoint,
-                        [FromServices] IValidator<TRequest>? validator,
+                        [FromServices] IRequestValidator<TRequest>? validator,
                         [FromServices] IHttpContextAccessor httpContextAccessor,
                         [FromServices] ILogger<TEndpoint> logger,
                         CancellationToken cancellationToken
@@ -132,7 +131,7 @@ public abstract partial class RequestFileResponseEndpoint<TEndpoint, TRequest>
     private static async Task<IResult> HandleRequest(
         TRequest request,
         TEndpoint endpoint,
-        IValidator<TRequest>? validator,
+        IRequestValidator<TRequest>? validator,
         IHttpContextAccessor httpContextAccessor,
         ILogger<TEndpoint> logger,
         CancellationToken cancellationToken

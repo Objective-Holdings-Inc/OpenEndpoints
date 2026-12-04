@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OpenEndpoints.FluentValidation</RootNamespace>
+    <Description>
+      FluentValidation adapter for OpenEndpoints. Not Native AOT compatible: FluentValidation
+      builds rules from expression trees and reflection. For AOT hosts, implement
+      IRequestValidator&lt;T&gt; directly.
+    </Description>
+    <IsAotCompatible>false</IsAotCompatible>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>false</EnableAotAnalyzer>
+    <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../OpenEndpoints.Abstractions/OpenEndpoints.Abstractions.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" Version="12.2.0" />
+  </ItemGroup>
+</Project>

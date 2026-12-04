@@ -1,26 +1,36 @@
-# Native AOT baseline (slice S2)
+# Native AOT baseline
 
-Measured against the extracted runtime and merge-prototype projects with
-`IsAotCompatible` on and trim/AOT/single-file analyzers enabled. New IL2026,
-IL3050 or IL2104 warnings outside this inventory fail the build
-(`TreatWarningsAsErrors`).
+Measured against the runtime, abstractions, adapter and merge-prototype projects with
+`IsAotCompatible` on for Abstractions and the runtime, and off for FluentValidation, AI
+and Merge. Trim/AOT/single-file analyzers follow the same split. New IL2026, IL3050 or
+IL2104 warnings outside this inventory fail the build (`TreatWarningsAsErrors`).
 
-The publish smoke (`tests/OpenEndpoints.AotSmoke`) is a later slice. This file
-is the inventory that slice replaces.
+The publish smoke (`tests/OpenEndpoints.AotSmoke`) is a later slice. This file is the
+inventory that slice replaces.
+
+## Package status (measured in slice S3)
+
+| Package | Native AOT | Evidence |
+| --- | --- | --- |
+| `OpenEndpoints.Abstractions` | compatible | `IsAotCompatible`, no remaining IL2026/IL3050/IL2104 |
+| `OpenEndpoints` | compatible with annotated remainder | remaining sites A1, A4, A5, A6 |
+| `OpenEndpoints.FluentValidation` | **not compatible** | FluentValidation uses expression trees and reflection (A7). `IsAotCompatible` is false. Implement `IRequestValidator<T>` directly for AOT hosts |
+| `OpenEndpoints.AI` | **not compatible until generated factories** | `AIFunctionFactory.Create` reflects over the delegate (A8). Public surface is annotated `RequiresUnreferencedCode` / `RequiresDynamicCode` |
+| `OpenEndpoints.Merge` | staging, not compatible | A12–A14; rewrite is a later slice |
 
 ## Recorded paths
 
 | Id | Where | Why it remains | Replacement |
 | --- | --- | --- | --- |
 | A1 | `OpenEndpointsServiceCollectionExtensions.ConfigureEndpoints` | `Assembly.GetTypes` scan | generated `AddOpenEndpoints()` |
-| A2 | same, AI factory | `GetInterfaces` / `MakeGenericMethod` | generated closed `ToAIFunction` |
+| A2 | `OpenEndpointsAiServiceCollectionExtensions.AddOpenEndpointsAi` | `GetInterfaces` / `MakeGenericMethod` | generated closed `ToAIFunction` |
 | A3 | `CompileToAIFunctionFactory` | `Expression.Compile` | generated lambda |
 | A4 | `*Endpoint.MapMethod` | generic `MapMethods` falls back to `RequestDelegateFactory` | generated request delegates |
 | A5 | `EndpointResultMappingExtensions` | `Results.Ok` / `Results.Problem` serialize `object` | generated codecs |
 | A6 | `GlobalExceptionHandler` | `ProblemDetails.Extensions` of `object?` | typed extensions + generated codecs |
-| A7 | `RequestEndpoint` and siblings | FluentValidation | `IRequestValidator<T>` plus adapter package |
-| A8 | `AIExtensions.ToAIFunction` | `AIFunctionFactory.Create` | `OpenEndpoints.AI` |
-| A9 | removed in this slice | `AddOpenApiOperationTransformer` | document is a build product |
+| A7 | `OpenEndpoints.FluentValidation` | FluentValidation | consumer `IRequestValidator<T>` |
+| A8 | `OpenEndpoints.AI.AIExtensions.ToAIFunction` | `AIFunctionFactory.Create` | generated closed factories |
+| A9 | removed in S2 | `AddOpenApiOperationTransformer` | document is a build product |
 | A12–A14 | `OpenEndpoints.Merge` | configuration binder, `object` JSON, YamlDotNet | merge rewrite |
 
 Each remaining site is annotated with `RequiresUnreferencedCode` /

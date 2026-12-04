@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>OpenEndpoints</RootNamespace>
+    <Description>
+      Typed ASP.NET endpoint runtime. Native AOT compatible with the remaining annotated
+      assembly-scan and MapMethods sites listed in docs/aot-baseline.md.
+    </Description>
     <!-- Static Register on generic endpoint types is the library surface (D9). -->
     <NoWarn>$(NoWarn);CA1000</NoWarn>
   </PropertyGroup>
@@ -11,8 +15,6 @@
     <ProjectReference Include="../OpenEndpoints.Abstractions/OpenEndpoints.Abstractions.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="FluentValidation" Version="12.2.0" />
-    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="11.0.0" />
     <PackageReference Include="RavenDB.Client" Version="7.2.7" />
   </ItemGroup>
   <ItemGroup>

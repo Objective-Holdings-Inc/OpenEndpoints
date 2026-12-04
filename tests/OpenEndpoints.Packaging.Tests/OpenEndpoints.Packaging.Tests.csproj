@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>OpenEndpoints.Packaging.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="TUnit" Version="1.90.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/OpenEndpoints.Abstractions/OpenEndpoints.Abstractions.csproj" />
+    <ProjectReference Include="../../src/OpenEndpoints/OpenEndpoints.csproj" />
+    <ProjectReference Include="../../src/OpenEndpoints.FluentValidation/OpenEndpoints.FluentValidation.csproj" />
+    <ProjectReference Include="../../src/OpenEndpoints.AI/OpenEndpoints.AI.csproj" />
+    <ProjectReference Include="../../src/OpenEndpoints.Merge/OpenEndpoints.Merge.csproj" />
+  </ItemGroup>
+</Project>

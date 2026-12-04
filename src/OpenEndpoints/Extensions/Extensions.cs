@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Security;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using OpenEndpoints.Abstractions;
 using OpenEndpoints.Abstractions.Exceptions;
 
 namespace OpenEndpoints.Extensions;
@@ -10,7 +11,7 @@ namespace OpenEndpoints.Extensions;
 public static class OpenEndpointsExtensions
 {
     internal static async Task<IResult?> Validate<TRequest>(
-        this FluentValidation.IValidator<TRequest>? validator,
+        this IRequestValidator<TRequest>? validator,
         TRequest request,
         CancellationToken cancellationToken
     )
@@ -20,11 +21,12 @@ public static class OpenEndpointsExtensions
             return null;
         }
 
-        var validationResult = await validator.ValidateAsync(request, cancellationToken);
-        if (!validationResult.IsValid)
+        var errors = await validator.ValidateAsync(request, cancellationToken);
+        if (errors is { Count: > 0 })
         {
             return Results.ValidationProblem(
-                validationResult.ToDictionary(),
+                errors as IDictionary<string, string[]>
+                    ?? new Dictionary<string, string[]>(errors, StringComparer.Ordinal),
                 statusCode: StatusCodes.Status422UnprocessableEntity
             );
         }
@@ -114,22 +116,6 @@ public static class OpenEndpointsExtensions
                             )
                     );
                 }
-
-                if (ae.InnerExceptions.Any(e => e is FluentValidation.ValidationException))
-                {
-                    var validationErrors =
-                        ae.InnerExceptions.OfType<FluentValidation.ValidationException>();
-                    return Results.ValidationProblem(
-                        validationErrors
-                            .SelectMany(e => e.Errors)
-                            .GroupBy(g => g.PropertyName, StringComparer.Ordinal)
-                            .ToDictionary(
-                                k => k.Key,
-                                v => v.Select(e => e.ErrorMessage).ToArray(),
-                                StringComparer.Ordinal
-                            )
-                    );
-                }
                 return Results.Problem(
                     detailed ? exception.StackTrace : null,
                     statusCode: StatusCodes.Status400BadRequest,
@@ -145,16 +131,6 @@ public static class OpenEndpointsExtensions
                             new[] { ve.ValidationResult.ErrorMessage ?? ve.Message }
                         },
                     },
-                    ve.Message
-                );
-            case FluentValidation.ValidationException ve:
-                return Results.ValidationProblem(
-                    ve.Errors.GroupBy(g => g.PropertyName, StringComparer.Ordinal)
-                        .ToDictionary(
-                            k => k.Key,
-                            v => v.Select(e => e.ErrorMessage).ToArray(),
-                            StringComparer.Ordinal
-                        ),
                     ve.Message
                 );
 

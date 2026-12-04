@@ -8,8 +8,8 @@ using OpenEndpoints;
 using OpenEndpoints.Handlers;
 using TUnit.Assertions;
 using TUnit.Core;
-using FluentValidationException = FluentValidation.ValidationException;
-using FluentValidationFailure = FluentValidation.Results.ValidationFailure;
+using DataAnnotationsValidationResult = System.ComponentModel.DataAnnotations.ValidationResult;
+using ValidationException = System.ComponentModel.DataAnnotations.ValidationException;
 
 namespace OpenEndpoints.Tests;
 
@@ -88,9 +88,11 @@ public sealed class GlobalExceptionHandlerLeakTests
         CancellationToken cancellationToken
     )
     {
-        var exception = new FluentValidationException([
-            new FluentValidationFailure("Name", "Name is required."),
-        ]);
+        var exception = new ValidationException(
+            new DataAnnotationsValidationResult("Name is required.", ["Name"]),
+            null,
+            null
+        );
 
         var (status, body) = await HandleAsync(detailed: false, exception, cancellationToken);
 

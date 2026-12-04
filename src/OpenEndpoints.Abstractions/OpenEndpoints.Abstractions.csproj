@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>OpenEndpoints.Abstractions</RootNamespace>
+    <Description>
+      Outcome family and IRequestValidator&lt;T&gt; for OpenEndpoints. Native AOT compatible.
+    </Description>
   </PropertyGroup>
 </Project>

@@ -1,9 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
-using FluentValidation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using OpenEndpoints.Abstractions;
 using OpenEndpoints.Enums;
 using OpenEndpoints.Extensions;
 using OpenEndpoints.Interfaces;
@@ -58,7 +58,7 @@ public abstract class RequestEndpoint<TEndpoint, TRequest> : EndpointBase, IEndp
                 (
                     [AsParameters] TRequest request,
                     [FromServices] TEndpoint endpoint,
-                    [FromServices] IValidator<TRequest>? validator,
+                    [FromServices] IRequestValidator<TRequest>? validator,
                     CancellationToken cancellationToken
                 ) => HandleRequestAsync(request, endpoint, validator, cancellationToken)
             ),
@@ -69,7 +69,7 @@ public abstract class RequestEndpoint<TEndpoint, TRequest> : EndpointBase, IEndp
                     (
                         [FromForm] TRequest request,
                         [FromServices] TEndpoint endpoint,
-                        [FromServices] IValidator<TRequest>? validator,
+                        [FromServices] IRequestValidator<TRequest>? validator,
                         CancellationToken cancellationToken
                     ) => HandleRequestAsync(request, endpoint, validator, cancellationToken)
                 )
@@ -82,7 +82,7 @@ public abstract class RequestEndpoint<TEndpoint, TRequest> : EndpointBase, IEndp
                     (
                         [FromBody] TRequest request,
                         [FromServices] TEndpoint endpoint,
-                        [FromServices] IValidator<TRequest>? validator,
+                        [FromServices] IRequestValidator<TRequest>? validator,
                         CancellationToken cancellationToken
                     ) => HandleRequestAsync(request, endpoint, validator, cancellationToken)
                 )
@@ -102,7 +102,7 @@ public abstract class RequestEndpoint<TEndpoint, TRequest> : EndpointBase, IEndp
     private static async ValueTask<IResult> HandleRequestAsync(
         TRequest request,
         TEndpoint endpoint,
-        IValidator<TRequest>? validator,
+        IRequestValidator<TRequest>? validator,
         CancellationToken cancellationToken
     )
     {
