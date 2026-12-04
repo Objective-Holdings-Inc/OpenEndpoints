@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://objective.holdings/schemas/openendpoints.routes.v1.json",
+  "title": "Proxy-neutral route table v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "services", "routes"],
+  "properties": {
+    "version": { "type": "integer", "const": 1 },
+    "services": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/service" }
+    },
+    "routes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/route" }
+    }
+  },
+  "$defs": {
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["service", "prefix", "stripPrefix", "destination", "protocols"],
+      "properties": {
+        "service": { "type": "string", "minLength": 1 },
+        "prefix": { "type": "string", "minLength": 1 },
+        "stripPrefix": { "type": "boolean" },
+        "destination": { "type": "string", "minLength": 1 },
+        "protocols": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["http1", "http2", "http3"] },
+          "minItems": 1
+        },
+        "hosts": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "mounts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/mount" }
+        },
+        "timeouts": { "$ref": "#/$defs/timeouts" },
+        "limits": { "$ref": "#/$defs/limits" },
+        "policies": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "mount": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "path"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["webtransport", "websocket"] },
+        "path": { "type": "string", "minLength": 1 }
+      }
+    },
+    "timeouts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requestMicroseconds": { "type": "integer", "minimum": 1 },
+        "idleMicroseconds": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxRequestBodyBytes": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["service", "destination", "path", "methods", "shape"],
+      "properties": {
+        "service": { "type": "string", "minLength": 1 },
+        "destination": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "minLength": 1 },
+        "methods": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "minItems": 1
+        },
+        "operationId": { "type": "string", "minLength": 1 },
+        "roles": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "shape": {
+          "type": "string",
+          "enum": ["rest", "opentransport-hub", "websocket", "webtransport"]
+        },
+        "hosts": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "timeouts": { "$ref": "#/$defs/timeouts" }
+      }
+    }
+  }
+}

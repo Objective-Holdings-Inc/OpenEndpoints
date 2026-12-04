@@ -53,12 +53,30 @@ internal static class OpenApiMerger
         if (options.Servers.Count > 0)
         {
             var servers = new JsonArray();
-            foreach (var url in options.Servers)
+            for (var i = 0; i < options.Servers.Count; i++)
             {
-                JsonTree.Add(servers, new JsonObject { ["url"] = url });
+                var server = options.Servers[i];
+                if (InjectedServerAddress.IsForbidden(server))
+                {
+                    diagnostics.Add(
+                        new MergeDiagnostic(
+                            OemCodes.BakedLoopback,
+                            MergeSeverity.Error,
+                            "/servers/" + i.ToString(CultureInfo.InvariantCulture),
+                            "OpenAPI servers must be absolute http(s) and must not use localhost or a loopback address. Inject OT_BASE_ADDRESS or OpenTransport:BaseAddress, or omit servers.",
+                            server
+                        )
+                    );
+                    continue;
+                }
+
+                JsonTree.Add(servers, new JsonObject { ["url"] = server });
             }
 
-            merged["servers"] = servers;
+            if (servers.Count > 0)
+            {
+                merged["servers"] = servers;
+            }
         }
 
         var paths = new JsonObject();
@@ -205,6 +223,20 @@ internal static class OpenApiMerger
                 )
             )
             {
+                if (InjectedServerAddress.IsLoopback(url))
+                {
+                    diagnostics.Add(
+                        new MergeDiagnostic(
+                            OemCodes.BakedLoopback,
+                            MergeSeverity.Error,
+                            pointer,
+                            "Path or operation servers must not use localhost or a loopback address.",
+                            serviceId
+                        )
+                    );
+                    continue;
+                }
+
                 JsonTree.Add(kept, item.DeepClone());
                 diagnostics.Add(
                     new MergeDiagnostic(

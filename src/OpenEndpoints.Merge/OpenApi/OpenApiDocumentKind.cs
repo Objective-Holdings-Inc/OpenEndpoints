@@ -50,7 +50,6 @@ public sealed class OpenApiDocumentKind : IApiDocumentKind
         }
 
         var clone = (JsonObject)document.DeepClone();
-        var hints = source.RouteHints ?? source.RouteHintsFromDocument(clone);
         return new NormalizedDocument
         {
             ServiceId = source.ServiceId,
@@ -59,7 +58,7 @@ public sealed class OpenApiDocumentKind : IApiDocumentKind
             MountPrefix = source.MountPrefix ?? "/" + source.ServiceId,
             Destination = source.Destination ?? source.ServiceId,
             StripPrefix = source.StripPrefix,
-            RouteHints = hints,
+            RouteHints = RouteHints.FromDocument(clone),
             Diagnostics = diagnostics,
         };
     }
@@ -77,20 +76,4 @@ public sealed class OpenApiDocumentKind : IApiDocumentKind
             MountPrefix = source.MountPrefix ?? "/" + source.ServiceId,
             StripPrefix = source.StripPrefix,
         };
-}
-
-internal static class SourceRouteHints
-{
-    public static RouteHints? RouteHintsFromDocument(
-        this SourceDocument source,
-        JsonObject document
-    )
-    {
-        if (document.TryGetPropertyValue("x-openendpoints-route", out var ext))
-        {
-            return RouteHints.FromExtension(ext);
-        }
-
-        return null;
-    }
 }

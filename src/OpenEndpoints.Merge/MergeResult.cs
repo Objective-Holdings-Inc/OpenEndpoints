@@ -45,4 +45,6 @@ public sealed class MergeResult
 
         return DeterministicJson.Write(RouteTable.ToJson(), indented: true);
     }
+
+    public byte[] WriteReportUtf8() => DeterministicJson.Write(Report.ToJson(), indented: true);
 }

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Sample.Gateway</RootNamespace>
+    <OpenEndpointsMergeOutput>wwwroot</OpenEndpointsMergeOutput>
+    <OpenEndpointsMergeTitle>Platform API</OpenEndpointsMergeTitle>
+    <OpenEndpointsMergeVersion>1.0.0</OpenEndpointsMergeVersion>
+    <OpenEndpointsMergeServers>https://api.example.test</OpenEndpointsMergeServers>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference
+      Include="../../src/OpenEndpoints.Merge.Build/OpenEndpoints.Merge.Build.csproj"
+      ReferenceOutputAssembly="false"
+    />
+    <OpenEndpointsDocument
+      Include="documents/orders.openapi.json"
+      ServiceId="orders"
+      Kind="openapi"
+    />
+    <OpenEndpointsDocument
+      Include="documents/notes.catalog.json"
+      ServiceId="notes"
+      Kind="opentransport"
+    />
+  </ItemGroup>
+  <Import Project="../../src/OpenEndpoints.Merge.Build/build/OpenEndpoints.Merge.Build.targets" />
+</Project>

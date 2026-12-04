@@ -9,13 +9,24 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/OpenEndpoints.Merge/OpenEndpoints.Merge.csproj" />
+    <ProjectReference Include="../../src/OpenEndpoints.Merge.Yarp/OpenEndpoints.Merge.Yarp.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Golden/**/*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures/**/*" CopyToOutputDirectory="PreserveNewest" />
     <None
+      Include="../Golden/route-table/**/*"
+      Link="Golden/route-table/%(RecursiveDir)%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <None
       Include="../../docs/schemas/openapi-3.2/schema-2025-11-23.json"
       Link="Schemas/openapi-3.2.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <None
+      Include="../../docs/schemas/openendpoints.routes.v1.json"
+      Link="Schemas/openendpoints.routes.v1.json"
       CopyToOutputDirectory="PreserveNewest"
     />
   </ItemGroup>

@@ -15,5 +15,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="OpenEndpoints.Merge.Tests" />
     <InternalsVisibleTo Include="OpenEndpoints.Packaging.Tests" />
+    <InternalsVisibleTo Include="OpenEndpoints.Merge.Yarp" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,65 @@
+{
+  "routes": [
+    {
+      "destination": "notes",
+      "methods": [
+        "CONNECT"
+      ],
+      "path": "/notes/.well-known/ot",
+      "service": "notes",
+      "shape": "webtransport"
+    },
+    {
+      "destination": "notes",
+      "methods": [
+        "CONNECT"
+      ],
+      "path": "/notes/.well-known/ot-ws",
+      "service": "notes",
+      "shape": "websocket"
+    },
+    {
+      "destination": "orders",
+      "methods": [
+        "GET"
+      ],
+      "operationId": "GetItem",
+      "path": "/orders/items",
+      "service": "orders",
+      "shape": "rest"
+    }
+  ],
+  "services": [
+    {
+      "destination": "notes",
+      "mounts": [
+        {
+          "kind": "webtransport",
+          "path": "/notes/.well-known/ot"
+        },
+        {
+          "kind": "websocket",
+          "path": "/notes/.well-known/ot-ws"
+        }
+      ],
+      "prefix": "/notes",
+      "protocols": [
+        "http1",
+        "http2"
+      ],
+      "service": "notes",
+      "stripPrefix": true
+    },
+    {
+      "destination": "orders",
+      "prefix": "/orders",
+      "protocols": [
+        "http1",
+        "http2"
+      ],
+      "service": "orders",
+      "stripPrefix": true
+    }
+  ],
+  "version": 1
+}

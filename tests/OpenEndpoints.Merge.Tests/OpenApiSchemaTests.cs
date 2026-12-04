@@ -18,8 +18,7 @@ public sealed class OpenApiSchemaTests
             SampleDocuments.Catalog("notes", "Note"),
         ]);
         await Assert.That(result.Succeeded).IsTrue();
-        var schemaPath = Path.Combine(AppContext.BaseDirectory, "Schemas", "openapi-3.2.json");
-        var schema = JsonSchema.FromText(File.ReadAllText(schemaPath));
+        var schema = SchemaFiles.OpenApi32();
         using var document = JsonDocument.Parse(result.WriteOpenApiUtf8());
         var evaluation = schema.Evaluate(
             document.RootElement,

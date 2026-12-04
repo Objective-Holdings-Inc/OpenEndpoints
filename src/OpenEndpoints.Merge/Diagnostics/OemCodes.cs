@@ -8,6 +8,7 @@ public static class OemCodes
 {
     public const string PathEscape = "OEM0001";
     public const string MissingFile = "OEM0002";
+    public const string InvalidConfig = "OEM0003";
     public const string VersionFloor = "OEM1001";
     public const string NoSources = "OEM1002";
     public const string UnreachableSource = "OEM1003";
@@ -35,4 +36,5 @@ public static class OemCodes
     public const string RootExtensionDropped = "OEM1114";
     public const string SourceServersDropped = "OEM1115";
     public const string RouteHintConflict = "OEM1116";
+    public const string BakedLoopback = "OEM1117";
 }

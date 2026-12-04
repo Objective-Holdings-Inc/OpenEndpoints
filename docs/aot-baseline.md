@@ -21,6 +21,14 @@ string under Native AOT. Serving every endpoint kind is a later slice (D8).
 | `OpenEndpoints.Generator` | **not compatible** | compiler component (netstandard2.0). Exempt from host AOT; `IsAotCompatible` is false |
 | `OpenEndpoints.Build` | **not compatible** | extract CLI, not a runtime package. `IsAotCompatible` is false |
 
+Build-time and optional packages (not in the runtime table above):
+
+| Package | Native AOT | Evidence |
+| --- | --- | --- |
+| `OpenEndpoints.Merge.Tool` | compatible | console wrapper, `IsAotCompatible` |
+| `OpenEndpoints.Merge.Build` | **not compatible** | MSBuild task loaded by the build engine; D8 generator-style exemption |
+| `OpenEndpoints.Merge.Yarp` | compatible | JSON renderer, no YARP package reference |
+
 ## Recorded paths
 
 | Id | Where | Why it remains | Replacement |

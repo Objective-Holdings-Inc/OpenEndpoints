@@ -30,7 +30,15 @@ separate projects. The generator writes an OpenAPI 3.2 document at compile time 
 relative to the project (`OpenEndpointsDocumentOutput`, for example
 `wwwroot/help/v1/openapi.json`). Native AOT status of each package is in
 `docs/aot-baseline.md`. Schema naming shared with OpenTransport is in
-`docs/schema-conventions.md`. Merge rules are in `docs/merge-rules.md`.
+`docs/schema-conventions.md`. Merge rules are in `docs/merge-rules.md`. The proxy-neutral
+route table is in `docs/route-table.md`.
+
+Merge a set of documents at build time with no running service:
+
+```text
+dotnet build samples/Sample.Gateway
+openendpoints-merge --config samples/Sample.Gateway/merge.json --out wwwroot
+```
 
 ## Build
 

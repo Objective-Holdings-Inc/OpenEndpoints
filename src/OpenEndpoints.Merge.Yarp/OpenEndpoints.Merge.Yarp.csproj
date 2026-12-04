@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OpenEndpoints.Merge.Yarp</RootNamespace>
+    <Description>
+      Optional renderer that writes a YARP ReverseProxy JSON document from a proxy-neutral
+      OpenEndpoints route table. YARP types do not appear in the route table model.
+    </Description>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>true</EnableAotAnalyzer>
+    <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../OpenEndpoints.Merge/OpenEndpoints.Merge.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OpenEndpoints.Merge.Build</RootNamespace>
+    <Description>
+      MSBuild task and targets that run OpenEndpoints.Merge at build time from
+      OpenEndpointsDocument items into a relative wwwroot folder. Build-time component:
+      not Native AOT (loaded by MSBuild).
+    </Description>
+    <IsAotCompatible>false</IsAotCompatible>
+    <IsTrimmable>false</IsTrimmable>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>false</EnableAotAnalyzer>
+    <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CA1812;CA1031;CA1861;CA1819</NoWarn>
+    <DevelopmentDependency>true</DevelopmentDependency>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Build.Utilities.Core" Version="18.12.2">
+      <PrivateAssets>all</PrivateAssets>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../OpenEndpoints.Merge/OpenEndpoints.Merge.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="build/OpenEndpoints.Merge.Build.targets" Pack="true" PackagePath="build/" />
+  </ItemGroup>
+</Project>

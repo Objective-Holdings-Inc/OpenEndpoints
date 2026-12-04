@@ -5,6 +5,9 @@
     <Project Path="src/OpenEndpoints.FluentValidation/OpenEndpoints.FluentValidation.csproj" />
     <Project Path="src/OpenEndpoints.AI/OpenEndpoints.AI.csproj" />
     <Project Path="src/OpenEndpoints.Merge/OpenEndpoints.Merge.csproj" />
+    <Project Path="src/OpenEndpoints.Merge.Tool/OpenEndpoints.Merge.Tool.csproj" />
+    <Project Path="src/OpenEndpoints.Merge.Build/OpenEndpoints.Merge.Build.csproj" />
+    <Project Path="src/OpenEndpoints.Merge.Yarp/OpenEndpoints.Merge.Yarp.csproj" />
     <Project Path="src/OpenEndpoints.Generator/OpenEndpoints.Generator.csproj" />
     <Project Path="src/OpenEndpoints.Build/OpenEndpoints.Build.csproj" />
   </Folder>
@@ -20,5 +23,6 @@
   </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/Sample.Orders/Sample.Orders.csproj" />
+    <Project Path="samples/Sample.Gateway/Sample.Gateway.csproj" />
   </Folder>
 </Solution>

@@ -1,0 +1,29 @@
+{
+  "format": "1.0",
+  "info": {
+    "title": "notes",
+    "version": "1.0"
+  },
+  "types": [
+    {
+      "name": "Item",
+      "entry": "object",
+      "members": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "position": 0
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "id": "notes",
+      "pattern": "notes",
+      "hubs": [],
+      "operations": [],
+      "mount": "notes/.well-known/ot"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "title": "Platform API",
+  "version": "1.0.0",
+  "documents": [
+    {
+      "serviceId": "orders",
+      "kind": "openapi",
+      "path": "documents/orders.openapi.json"
+    },
+    {
+      "serviceId": "notes",
+      "kind": "opentransport",
+      "path": "documents/notes.catalog.json"
+    }
+  ]
+}

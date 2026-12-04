@@ -1,0 +1,51 @@
+<Project>
+  <PropertyGroup>
+    <OpenEndpointsMergeOutput Condition="'$(OpenEndpointsMergeOutput)' == ''"
+      >wwwroot</OpenEndpointsMergeOutput>
+    <OpenEndpointsMergeTitle Condition="'$(OpenEndpointsMergeTitle)' == ''"
+      >Merged API</OpenEndpointsMergeTitle>
+    <OpenEndpointsMergeVersion Condition="'$(OpenEndpointsMergeVersion)' == ''"
+      >$(Version)</OpenEndpointsMergeVersion>
+    <OpenEndpointsGroupByService Condition="'$(OpenEndpointsGroupByService)' == ''"
+      >true</OpenEndpointsGroupByService>
+    <_OpenEndpointsMergeTaskAssembly
+      Condition="'$(_OpenEndpointsMergeTaskAssembly)' == '' and Exists('$(MSBuildThisFileDirectory)..\tasks\net11.0\OpenEndpoints.Merge.Build.dll')"
+      >$(MSBuildThisFileDirectory)..\tasks\net11.0\OpenEndpoints.Merge.Build.dll</_OpenEndpointsMergeTaskAssembly>
+    <_OpenEndpointsMergeTaskAssembly Condition="'$(_OpenEndpointsMergeTaskAssembly)' == ''"
+      >$(MSBuildThisFileDirectory)..\bin\$(Configuration)\net11.0\OpenEndpoints.Merge.Build.dll</_OpenEndpointsMergeTaskAssembly>
+  </PropertyGroup>
+
+  <UsingTask
+    TaskName="OpenEndpoints.Merge.Build.MergeDocumentsTask"
+    AssemblyFile="$(_OpenEndpointsMergeTaskAssembly)"
+  />
+
+  <Target
+    Name="OpenEndpointsMergeDocuments"
+    AfterTargets="ResolveProjectReferences"
+    Condition="'@(OpenEndpointsDocument)' != ''"
+    Inputs="@(OpenEndpointsDocument)"
+    Outputs="$(MSBuildProjectDirectory)/$(OpenEndpointsMergeOutput)/openapi.json;$(MSBuildProjectDirectory)/$(OpenEndpointsMergeOutput)/openendpoints.routes.json;$(MSBuildProjectDirectory)/$(OpenEndpointsMergeOutput)/merge-report.json"
+  >
+    <MergeDocumentsTask
+      Documents="@(OpenEndpointsDocument)"
+      OutputDirectory="$(MSBuildProjectDirectory)/$(OpenEndpointsMergeOutput)"
+      ProjectDirectory="$(MSBuildProjectDirectory)"
+      Title="$(OpenEndpointsMergeTitle)"
+      Version="$(OpenEndpointsMergeVersion)"
+      Servers="$(OpenEndpointsMergeServers)"
+      AllowedRoots="$(OpenEndpointsAllowedRoots)"
+      OnSchemaConflict="$(OpenEndpointsOnSchemaConflict)"
+      OnOperationIdConflict="$(OpenEndpointsOnOperationIdConflict)"
+      Self="$(OpenEndpointsMergeSelf)"
+      GroupByService="$(OpenEndpointsGroupByService)"
+    />
+    <ItemGroup>
+      <Content
+        Include="$(MSBuildProjectDirectory)/$(OpenEndpointsMergeOutput)/**/*"
+        CopyToOutputDirectory="PreserveNewest"
+        CopyToPublishDirectory="PreserveNewest"
+      />
+    </ItemGroup>
+  </Target>
+</Project>

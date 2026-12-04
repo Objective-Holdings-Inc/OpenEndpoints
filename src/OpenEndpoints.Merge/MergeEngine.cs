@@ -115,22 +115,25 @@ public sealed class MergeEngine
 
             var result = kind.Normalize(document, _options);
             diagnostics.AddRange(result.Diagnostics);
-            if (document.RouteHints is not null)
+            var hints = RouteHints.Combine(
+                result.RouteHints,
+                document.RouteHints,
+                diagnostics,
+                document.ServiceId
+            );
+            result = new NormalizedDocument
             {
-                result = new NormalizedDocument
-                {
-                    ServiceId = result.ServiceId,
-                    Kind = result.Kind,
-                    OpenApi = result.OpenApi,
-                    Catalog = result.Catalog,
-                    MountPrefix = result.MountPrefix,
-                    Destination = result.Destination,
-                    StripPrefix = result.StripPrefix,
-                    Mounts = result.Mounts,
-                    RouteHints = document.RouteHints,
-                    Diagnostics = result.Diagnostics,
-                };
-            }
+                ServiceId = result.ServiceId,
+                Kind = result.Kind,
+                OpenApi = result.OpenApi,
+                Catalog = result.Catalog,
+                MountPrefix = result.MountPrefix,
+                Destination = result.Destination,
+                StripPrefix = result.StripPrefix,
+                Mounts = result.Mounts,
+                RouteHints = hints,
+                Diagnostics = result.Diagnostics,
+            };
 
             normalized.Add(result);
         }

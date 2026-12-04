@@ -34,7 +34,8 @@ naming contract the merge tool uses:
 | Element | Rule | Code |
 | --- | --- | --- |
 | `openapi` | 3.2.x only; output `3.2.0` | `OEM1001` |
-| `info`, `servers`, `$self`, `jsonSchemaDialect` | from merge configuration | — |
+| `info`, `$self`, `jsonSchemaDialect` | from merge configuration | — |
+| `servers` | merge.json / `OpenEndpointsMergeServers`, else `OT_BASE_ADDRESS` / `OpenTransport:BaseAddress` / `OpenTransport__BaseAddress`; omitted when unset. Non-absolute, loopback, trailing-dot localhost, scheme-relative, and path/operation loopback URLs are errors | `OEM1117` |
 | source `servers` | dropped (warning) unless a path or operation override is absolute | `OEM1115`, `OEM1112` |
 | `paths` | prefixed `/{serviceId}` (empty allowed); duplicate `path + method` is an error | `OEM1101` |
 | `components.*` except `securitySchemes` | structurally equal (canonical JSON) dedupes; different shape errors, or `prefix` | `OEM1102` (plan `MERGE0102`) |
@@ -79,5 +80,20 @@ original set); the property tests shuffle the original set instead.
 2. Merged OpenTransport catalog (when any source is a catalog).
 3. Proxy-neutral route table v1 (`RouteTable`).
 4. Merge report: diagnostics (OEM codes + JSON pointers), entity links, applied policies.
+
+## CLI and build
+
+`openendpoints-merge --config merge.json --out <folder>` writes `openapi.json`,
+`catalog.json` (when present), `openendpoints.routes.json` and `merge-report.json`.
+Exit `0` success, `1` merge errors, `2` usage, `3` missing or invalid config / IO.
+
+`OpenEndpoints.Merge.Build` runs the same library at build time from
+`OpenEndpointsDocument` items into `OpenEndpointsMergeOutput` (a relative wwwroot
+folder, checkout-relative). Path escape is `OEM0001`. A missing file is `OEM0002`.
+Invalid merge.json is `OEM0003`. Loopback `servers` is `OEM1117`. No service is
+started. No host or port is baked in.
+
+Route table contract: [`docs/route-table.md`](route-table.md). Goldens:
+`tests/Golden/route-table/`.
 
 YAML sources are not read in this slice (AOT). JSON only.

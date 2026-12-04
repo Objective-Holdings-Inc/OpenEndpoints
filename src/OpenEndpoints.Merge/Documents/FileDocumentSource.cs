@@ -76,6 +76,7 @@ public sealed class FileDocumentSource : IApiDocumentSource
                         Destination = item.Destination,
                         Order = item.Order,
                         StripPrefix = item.StripPrefix,
+                        RouteHints = item.RouteHints,
                     }
                 );
             }
@@ -111,4 +112,6 @@ public sealed class FileDocumentItem
     public int Order { get; init; }
 
     public bool StripPrefix { get; init; } = true;
+
+    public Routing.RouteHints? RouteHints { get; init; }
 }

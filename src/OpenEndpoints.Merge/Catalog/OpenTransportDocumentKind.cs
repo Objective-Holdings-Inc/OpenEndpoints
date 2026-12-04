@@ -126,7 +126,7 @@ public sealed partial class OpenTransportDocumentKind : IApiDocumentKind
             Destination = source.Destination ?? source.ServiceId,
             StripPrefix = source.StripPrefix,
             Mounts = mounts,
-            RouteHints = source.RouteHints,
+            RouteHints = RouteHints.FromDocument(document),
             Diagnostics = diagnostics,
         };
     }

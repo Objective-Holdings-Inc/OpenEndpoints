@@ -1,3 +1,7 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using OpenEndpoints.Merge.Diagnostics;
+
 namespace OpenEndpoints.Merge.Routing;
 
 public sealed class RouteHints
@@ -14,9 +18,76 @@ public sealed class RouteHints
 
     public IReadOnlyList<string>? Policies { get; init; }
 
-    public static RouteHints? FromExtension(System.Text.Json.Nodes.JsonNode? node)
+    public static RouteHints? FromDocument(JsonObject document)
     {
-        if (node is not System.Text.Json.Nodes.JsonObject obj)
+        ArgumentNullException.ThrowIfNull(document);
+        return document.TryGetPropertyValue("x-openendpoints-route", out var ext)
+            ? FromExtension(ext)
+            : null;
+    }
+
+    public static RouteHints? Combine(
+        RouteHints? document,
+        RouteHints? configuration,
+        ICollection<MergeDiagnostic> diagnostics,
+        string source
+    )
+    {
+        ArgumentNullException.ThrowIfNull(diagnostics);
+        if (document is null)
+        {
+            return configuration;
+        }
+
+        if (configuration is null)
+        {
+            return document;
+        }
+
+        return new RouteHints
+        {
+            Protocols = Pick(
+                document.Protocols,
+                configuration.Protocols,
+                "protocols",
+                diagnostics,
+                source
+            ),
+            Hosts = Pick(document.Hosts, configuration.Hosts, "hosts", diagnostics, source),
+            RequestMicroseconds = Pick(
+                document.RequestMicroseconds,
+                configuration.RequestMicroseconds,
+                "timeouts/requestMicroseconds",
+                diagnostics,
+                source
+            ),
+            IdleMicroseconds = Pick(
+                document.IdleMicroseconds,
+                configuration.IdleMicroseconds,
+                "timeouts/idleMicroseconds",
+                diagnostics,
+                source
+            ),
+            MaxRequestBodyBytes = Pick(
+                document.MaxRequestBodyBytes,
+                configuration.MaxRequestBodyBytes,
+                "limits/maxRequestBodyBytes",
+                diagnostics,
+                source
+            ),
+            Policies = Pick(
+                document.Policies,
+                configuration.Policies,
+                "policies",
+                diagnostics,
+                source
+            ),
+        };
+    }
+
+    public static RouteHints? FromExtension(JsonNode? node)
+    {
+        if (node is not JsonObject obj)
         {
             return null;
         }
@@ -32,12 +103,9 @@ public sealed class RouteHints
         };
     }
 
-    private static string[]? ReadStringArray(System.Text.Json.Nodes.JsonObject obj, string name)
+    private static string[]? ReadStringArray(JsonObject obj, string name)
     {
-        if (
-            !obj.TryGetPropertyValue(name, out var node)
-            || node is not System.Text.Json.Nodes.JsonArray array
-        )
+        if (!obj.TryGetPropertyValue(name, out var node) || node is not JsonArray array)
         {
             return null;
         }
@@ -45,25 +113,104 @@ public sealed class RouteHints
         return array.Select(static n => n?.GetValue<string>() ?? string.Empty).ToArray();
     }
 
-    private static long? ReadInt64(
-        System.Text.Json.Nodes.JsonObject obj,
-        string parent,
-        string name
-    )
+    private static long? ReadInt64(JsonObject obj, string parent, string name)
     {
         if (
             !obj.TryGetPropertyValue(parent, out var node)
-            || node is not System.Text.Json.Nodes.JsonObject nested
+            || node is not JsonObject nested
+            || !nested.TryGetPropertyValue(name, out var value)
+            || value is null
         )
         {
             return null;
         }
 
-        if (!nested.TryGetPropertyValue(name, out var value) || value is null)
+        if (value is not JsonValue jsonValue)
         {
             return null;
         }
 
-        return value.GetValue<long>();
+        if (jsonValue.TryGetValue<long>(out var number))
+        {
+            return number;
+        }
+
+        if (jsonValue.TryGetValue<JsonElement>(out var element) && element.TryGetInt64(out var raw))
+        {
+            return raw;
+        }
+
+        return null;
     }
+
+    private static IReadOnlyList<string>? Pick(
+        IReadOnlyList<string>? document,
+        IReadOnlyList<string>? configuration,
+        string field,
+        ICollection<MergeDiagnostic> diagnostics,
+        string source
+    )
+    {
+        if (configuration is null)
+        {
+            return document;
+        }
+
+        if (
+            document is null
+            || (
+                document.Count == configuration.Count
+                && document
+                    .OrderBy(static v => v, StringComparer.Ordinal)
+                    .SequenceEqual(
+                        configuration.OrderBy(static v => v, StringComparer.Ordinal),
+                        StringComparer.Ordinal
+                    )
+            )
+        )
+        {
+            return configuration;
+        }
+
+        Conflict(field, diagnostics, source);
+        return configuration;
+    }
+
+    private static long? Pick(
+        long? document,
+        long? configuration,
+        string field,
+        ICollection<MergeDiagnostic> diagnostics,
+        string source
+    )
+    {
+        if (configuration is null)
+        {
+            return document;
+        }
+
+        if (document is null || document == configuration)
+        {
+            return configuration;
+        }
+
+        Conflict(field, diagnostics, source);
+        return configuration;
+    }
+
+    private static void Conflict(
+        string field,
+        ICollection<MergeDiagnostic> diagnostics,
+        string source
+    ) =>
+        diagnostics.Add(
+            new MergeDiagnostic(
+                OemCodes.RouteHintConflict,
+                MergeSeverity.Error,
+                "/x-openendpoints-route/" + field,
+                $"Route hint '{field}' is set in both the document and the merge configuration with different values.",
+                source,
+                "merge.json"
+            )
+        );
 }
