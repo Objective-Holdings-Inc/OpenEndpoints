@@ -1,12 +1,18 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.AI;
-using Minimal.Abstractions.Errors;
-using MinimalEndpoints.Errors;
-using MinimalEndpoints.Interfaces;
+using OpenEndpoints.Abstractions;
+using OpenEndpoints.Interfaces;
 
-namespace MinimalEndpoints.Extensions;
+namespace OpenEndpoints.Extensions;
 
 public static class AIExtensions
 {
+    [RequiresUnreferencedCode(
+        "AIFunctionFactory reflects over the delegate. Move to OpenEndpoints.AI generated factories in a later slice. See docs/aot-baseline.md."
+    )]
+    [RequiresDynamicCode(
+        "AIFunctionFactory reflects over the delegate. Move to OpenEndpoints.AI generated factories in a later slice. See docs/aot-baseline.md."
+    )]
     public static AIFunction ToAIFunction<TEndpoint, TRequest, TResponse>(this TEndpoint endpoint)
         where TEndpoint : IAIEndpoint<TEndpoint, TRequest, TResponse>, IEndpoint
         where TResponse : notnull
@@ -17,12 +23,12 @@ public static class AIExtensions
         {
             var result = await endpoint.HandleAsync(request, CancellationToken.None);
 
-            if (result.Value is MinimalError error)
+            if (result.Value is Outcome outcome)
             {
-                throw error.MapException();
+                throw outcome.MapException();
             }
 
-            return (TResponse)result.Value;
+            return (TResponse)result.Value!;
         }
     }
 }

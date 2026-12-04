@@ -1,11 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <RootNamespace>Minimal.Abstractions</RootNamespace>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <LangVersion>preview</LangVersion>
-    <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <!-- Imported sources compiled with nullable-only warnings-as-errors. S2 raises the gate. -->
-    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-    <WarningsAsErrors>Nullable</WarningsAsErrors>
+    <RootNamespace>OpenEndpoints.Abstractions</RootNamespace>
   </PropertyGroup>
 </Project>

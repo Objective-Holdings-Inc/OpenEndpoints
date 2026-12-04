@@ -1,4 +1,4 @@
-﻿namespace MinimalEndpoints.Models;
+namespace OpenEndpoints.Models;
 
 public sealed record FileResponse
 {

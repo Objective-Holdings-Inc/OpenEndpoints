@@ -1,8 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <RootNamespace>OpenApiBuilder.Tests</RootNamespace>
-    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>OpenEndpoints.Merge.Tests</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="TUnit" Version="1.90.0" />

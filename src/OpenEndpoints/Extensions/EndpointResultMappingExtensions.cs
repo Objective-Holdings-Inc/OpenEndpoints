@@ -1,12 +1,12 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Minimal.Abstractions.Enums;
-using Minimal.Abstractions.Errors;
-using MinimalEndpoints.Enums;
-using MinimalEndpoints.Errors;
-using MinimalEndpoints.Interfaces;
+using OpenEndpoints.Abstractions;
+using OpenEndpoints.Abstractions.Enums;
+using OpenEndpoints.Enums;
+using OpenEndpoints.Interfaces;
 
-namespace MinimalEndpoints.Extensions;
+namespace OpenEndpoints.Extensions;
 
 /// <summary>
 /// Maps closed EndpointResult values to HTTP results.
@@ -18,9 +18,9 @@ public static class EndpointResultMappingExtensions
         where TEndpoint : IEndpoint
         where TSuccess : notnull
     {
-        if (result.Value is MinimalError error)
+        if (result.Value is Outcome outcome)
         {
-            return error.MapError();
+            return outcome.MapError();
         }
 
         if (result.Value is null)
@@ -29,44 +29,14 @@ public static class EndpointResultMappingExtensions
         }
 
         return MapSuccess<TEndpoint, TSuccess>((TSuccess)result.Value);
-    }
-
-    public static IResult ToHttpResult<TEndpoint, TSuccess>(
-        this EndpointResult<TSuccess, CommonHttpErrors> result
-    )
-        where TEndpoint : IEndpoint
-        where TSuccess : notnull
-    {
-        if (result.Value is MinimalError error)
-        {
-            return error.MapError();
-        }
-
-        if (result.Value is null)
-        {
-            return InvalidEndpointResult();
-        }
-
-        return MapSuccess<TEndpoint, TSuccess>((TSuccess)result.Value);
-    }
-
-    public static IResult ToHttpErrorResult<TEndpoint>(this EndpointErrorResult result)
-        where TEndpoint : IEndpoint
-    {
-        if (result.Value is MinimalError error)
-        {
-            return error.MapError();
-        }
-
-        throw new InvalidOperationException($"Unexpected result type: {result.GetType().Name}");
     }
 
     public static IResult ToHttpErrorResult<TEndpoint>(this EndpointSuccessResult result)
         where TEndpoint : IEndpoint
     {
-        if (result.Value is MinimalError error)
+        if (result.Value is Outcome outcome)
         {
-            return error.MapError();
+            return outcome.MapError();
         }
 
         if (result.Value is null)
@@ -77,46 +47,42 @@ public static class EndpointResultMappingExtensions
         return MapSuccess<TEndpoint, SuccessOutcome>((SuccessOutcome)result.Value);
     }
 
-    public static Exception MapException(this MinimalError error) =>
-        error switch
+    public static Exception MapException(this Outcome outcome) =>
+        outcome switch
         {
-            NotFoundError n => new KeyNotFoundException(n.Message),
-            ConflictError c => new InvalidOperationException(c.Message),
-            SecurityError s => new UnauthorizedAccessException(s.Message),
-            NotFoundOrSecurityError sn => new UnauthorizedAccessException(sn.Message),
-            ValidationError v => new ArgumentException(v.Message, nameof(error)),
-            BadRequestError b => new ArgumentException(b.Message, nameof(error)),
-            TimeoutError t => new TimeoutException(t.Message),
-            _ => throw new InvalidOperationException(
-                $"Unexpected error type: {error.GetType().Name}"
+            NotFound n => new KeyNotFoundException(n.Detail),
+            Conflict c => new InvalidOperationException(c.Detail),
+            Forbidden f => new UnauthorizedAccessException(f.Detail),
+            Unauthorized u => new UnauthorizedAccessException(u.Detail),
+            ValidationError v => new ArgumentException(v.Detail, nameof(outcome)),
+            BadRequest b => new ArgumentException(b.Detail, nameof(outcome)),
+            UnprocessableEntity e => new ArgumentException(e.Detail, nameof(outcome)),
+            RequestTimeout t => new TimeoutException(t.Detail),
+            TooManyRequests r => new TimeoutException(r.Detail),
+            InternalServerError i => new InvalidOperationException(i.Detail),
+            _ => new InvalidOperationException(
+                $"Unexpected outcome type: {outcome.GetType().Name}"
             ),
         };
 
     /// <summary>
-    /// The RFC 9457 problem for <paramref name="error"/> with the status
-    /// <see cref="MapError"/> gives it. Its code names the error, which is what
-    /// OpenTransport (WT, WSS, and the REST projection) carries as the title.
+    /// The RFC 9457 problem for <paramref name="outcome"/>. Its type is the outcome name,
+    /// which is what the transport layer carries as the problem title.
     /// </summary>
-    public static ProblemDetails ToProblemDetails(this MinimalError error)
+    public static ProblemDetails ToProblemDetails(this Outcome outcome)
     {
-        ArgumentNullException.ThrowIfNull(error);
-        var code = error.GetType().Name;
+        ArgumentNullException.ThrowIfNull(outcome);
+        var code = outcome.GetType().Name;
         var problem = new ProblemDetails
         {
             Title = code,
             Type = code,
-            Detail = error.Message ?? code,
-            Status = error switch
-            {
-                NotFoundError => StatusCodes.Status404NotFound,
-                ConflictError => StatusCodes.Status409Conflict,
-                SecurityError or NotFoundOrSecurityError => StatusCodes.Status403Forbidden,
-                ValidationError or BadRequestError => StatusCodes.Status400BadRequest,
-                TimeoutError => StatusCodes.Status408RequestTimeout,
-                _ => StatusCodes.Status500InternalServerError,
-            },
+            Detail = outcome is Conflict { FieldName: { Length: > 0 } fieldName }
+                ? fieldName
+                : outcome.Detail ?? code,
+            Status = outcome.Status,
         };
-        if (error is ValidationError validation)
+        if (outcome is ValidationError validation)
         {
             problem.Extensions["errors"] = validation.Errors;
         }
@@ -124,52 +90,38 @@ public static class EndpointResultMappingExtensions
         return problem;
     }
 
-    public static IResult MapError(this MinimalError error) =>
-        error switch
+    public static IResult MapError(this Outcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+        if (outcome is ValidationError validation)
         {
-            NotFoundError n => Results.Problem(
-                statusCode: StatusCodes.Status404NotFound,
-                title: n.Message ?? "Not found",
-                type: nameof(NotFoundError)
+            return ValidationProblem(validation);
+        }
+
+        return new OutcomeProblemResult(outcome);
+    }
+
+    [UnconditionalSuppressMessage(
+        "TrimAnalysis",
+        "IL2026",
+        Justification = "ValidationProblemDetails is a library-owned type; generated codecs replace this in a later slice. See docs/aot-baseline.md."
+    )]
+    [UnconditionalSuppressMessage(
+        "AotAnalysis",
+        "IL3050",
+        Justification = "ValidationProblemDetails is a library-owned type; generated codecs replace this in a later slice. See docs/aot-baseline.md."
+    )]
+    private static IResult ValidationProblem(ValidationError validation) =>
+        Results.ValidationProblem(
+            validation.Errors.ToDictionary(
+                static k => k.Key,
+                static k => k.Value,
+                StringComparer.Ordinal
             ),
-            ConflictError c => Results.Problem(
-                detail: c.FieldName,
-                statusCode: StatusCodes.Status409Conflict,
-                title: c.Message ?? "Conflict",
-                type: nameof(ConflictError)
-            ),
-            SecurityError s => Results.Problem(
-                statusCode: StatusCodes.Status403Forbidden,
-                title: s.Message ?? "Forbidden",
-                type: nameof(SecurityError)
-            ),
-            NotFoundOrSecurityError sn => Results.Problem(
-                statusCode: StatusCodes.Status403Forbidden,
-                title: sn.Message ?? "Forbidden",
-                type: nameof(NotFoundOrSecurityError)
-            ),
-            ValidationError v => Results.ValidationProblem(
-                v.Errors.ToDictionary(
-                    static k => k.Key,
-                    static k => k.Value,
-                    StringComparer.Ordinal
-                ),
-                title: v.Message
-            ),
-            BadRequestError b => Results.Problem(
-                statusCode: StatusCodes.Status400BadRequest,
-                title: b.Message ?? "Bad request",
-                type: nameof(BadRequestError)
-            ),
-            TimeoutError t => Results.Problem(
-                statusCode: StatusCodes.Status408RequestTimeout,
-                title: t.Message ?? "Request timeout",
-                type: nameof(TimeoutError)
-            ),
-            _ => throw new InvalidOperationException(
-                $"Unexpected error type: {error.GetType().Name}"
-            ),
-        };
+            title: validation.Detail,
+            type: nameof(ValidationError),
+            statusCode: ValidationError.StatusCode
+        );
 
     private static IResult InvalidEndpointResult() =>
         Results.Problem(
@@ -178,6 +130,16 @@ public static class EndpointResultMappingExtensions
             type: "InvalidEndpointResult"
         );
 
+    [UnconditionalSuppressMessage(
+        "TrimAnalysis",
+        "IL2026",
+        Justification = "ASP.NET Results.Ok/Accepted serialize object until generated codecs land. See docs/aot-baseline.md."
+    )]
+    [UnconditionalSuppressMessage(
+        "AotAnalysis",
+        "IL3050",
+        Justification = "ASP.NET Results.Ok/Accepted serialize object until generated codecs land. See docs/aot-baseline.md."
+    )]
     private static IResult MapSuccess<TEndpoint, TSuccess>(TSuccess value)
         where TEndpoint : IEndpoint
     {
@@ -189,5 +151,41 @@ public static class EndpointResultMappingExtensions
         return TEndpoint.Method == EndpointMethods.Get
             ? Results.Ok(value)
             : Results.Accepted(value: value);
+    }
+
+    private sealed class OutcomeProblemResult(Outcome outcome) : IResult
+    {
+        [UnconditionalSuppressMessage(
+            "TrimAnalysis",
+            "IL2026",
+            Justification = "ProblemDetails is a library-owned type; generated codecs replace this in a later slice. See docs/aot-baseline.md."
+        )]
+        [UnconditionalSuppressMessage(
+            "AotAnalysis",
+            "IL3050",
+            Justification = "ProblemDetails is a library-owned type; generated codecs replace this in a later slice. See docs/aot-baseline.md."
+        )]
+        public Task ExecuteAsync(HttpContext httpContext)
+        {
+            switch (outcome)
+            {
+                case Unauthorized { WwwAuthenticate: { Length: > 0 } scheme }:
+                    httpContext.Response.Headers.WWWAuthenticate = scheme;
+                    break;
+                case TooManyRequests { RetryAfter: { Length: > 0 } retry }:
+                    httpContext.Response.Headers.RetryAfter = retry;
+                    break;
+            }
+
+            var problem = outcome.ToProblemDetails();
+            return Results
+                .Problem(
+                    detail: problem.Detail,
+                    statusCode: problem.Status,
+                    title: problem.Title,
+                    type: problem.Type
+                )
+                .ExecuteAsync(httpContext);
+        }
     }
 }

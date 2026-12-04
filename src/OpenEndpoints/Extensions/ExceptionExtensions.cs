@@ -1,13 +1,11 @@
-using Microsoft.Extensions.Hosting;
-
-namespace MinimalEndpoints.Extensions;
+namespace OpenEndpoints.Extensions;
 
 public static class ExceptionExtensions
 {
     extension(Exception ex)
     {
         public string GetDescription(
-            IHostEnvironment environment,
+            bool detailed,
             bool multiLine = true,
             bool unwindException = true
         )
@@ -17,9 +15,7 @@ public static class ExceptionExtensions
                 ex = ex.GetBaseException();
             }
 
-            return environment.IsProduction()
-                ? ex.Message
-                : GetFullDescription(ex, multiLine, unwindException);
+            return detailed ? GetFullDescription(ex, multiLine, unwindException) : ex.Message;
         }
 
         public string GetFullDescription(bool multiLine = true, bool unwindException = true)

@@ -1,25 +1,31 @@
-using Minimal.Abstractions.Enums;
-using Minimal.Abstractions.Errors;
-using Minimal.Abstractions.Exceptions;
+using System.Security;
+using OpenEndpoints.Abstractions.Enums;
+using OpenEndpoints.Abstractions.Exceptions;
 
-namespace Minimal.Abstractions.Results;
+namespace OpenEndpoints.Abstractions.Results;
 
-public readonly union SuccessResult(SuccessOutcome, MinimalError)
+public readonly union SuccessResult(SuccessOutcome, Outcome)
 {
-    public static implicit operator SuccessResult(bool outcome) => outcome ? new SuccessResult(SuccessOutcome.Success) : throw new InvalidOperationException("Cannot convert false to SuccessResult.");
+    public static implicit operator SuccessResult(bool outcome) =>
+        outcome
+            ? new SuccessResult(SuccessOutcome.Success)
+            : throw new InvalidOperationException("Cannot convert false to SuccessResult.");
 
-    public bool Failure => Value is MinimalError;
+    public bool Failure => Value is Outcome;
 
-    public MinimalError Error => Value as MinimalError ?? throw new InvalidOperationException("Result does not contain an error value.");
+    public Outcome Error =>
+        Value as Outcome
+        ?? throw new InvalidOperationException("Result does not contain an error value.");
 
-    public static implicit operator SuccessResult(Exception exception) =>
-        exception switch
+    public static implicit operator SuccessResult(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return exception switch
         {
-            NotFoundOrSecurityException => new NotFoundOrSecurityError(exception.Message),
-            NotFoundException => new NotFoundError(exception.Message),
-            ConflictException => new ConflictError(string.Empty, exception.Message) { FieldName = string.Empty },
-            UnauthorizedAccessException or System.Security.SecurityException => new SecurityError(exception.Message),
-            NotImplementedException => new NotImplementedError(exception.Message),
-            _ => new InvalidOperationError(exception.Message),
+            NotFoundException => new NotFound(exception.Message),
+            ConflictException => new Conflict(detail: exception.Message),
+            UnauthorizedAccessException or SecurityException => new Forbidden(exception.Message),
+            _ => new InternalServerError(exception.Message),
         };
+    }
 }

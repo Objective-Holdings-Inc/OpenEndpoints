@@ -1,20 +1,21 @@
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 using System.Security;
 using System.Text.Json;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using MinimalEndpoints.Extensions;
+using Microsoft.Extensions.Options;
+using OpenEndpoints.Extensions;
 using Raven.Client.Exceptions;
 
-namespace MinimalEndpoints.Handlers;
+namespace OpenEndpoints.Handlers;
 
 public sealed partial class GlobalExceptionHandler(
     ILogger<GlobalExceptionHandler> logger,
-    IHostEnvironment environment,
+    IOptions<OpenEndpointsOptions> options,
     IProblemDetailsService problemDetailsService
 ) : IExceptionHandler
 {
@@ -24,6 +25,8 @@ public sealed partial class GlobalExceptionHandler(
         CancellationToken cancellationToken
     )
     {
+        ArgumentNullException.ThrowIfNull(httpContext);
+        ArgumentNullException.ThrowIfNull(exception);
         if (httpContext.RequestAborted.IsCancellationRequested)
         {
             return true;
@@ -43,7 +46,7 @@ public sealed partial class GlobalExceptionHandler(
             return false;
         }
 
-        var problemDetails = ToProblemDetails(exception, environment);
+        var problemDetails = ToProblemDetails(exception, options.Value.DetailedErrors);
         problemDetails.Instance = $"{httpContext.Request.Method} {httpContext.Request.Path}";
 
         problemDetails.Extensions.TryAdd("requestId", httpContext.TraceIdentifier);
@@ -62,17 +65,18 @@ public sealed partial class GlobalExceptionHandler(
     }
 
     /// <summary>
-    /// Development and Testing answer with the exception's own text and stack. Every other environment
-    /// answers a fixed text per status, with no exception type and no message, because exception text can
-    /// carry store keys, ids and personal data (#1401). The full exception is in the server log under the
-    /// request id the response carries.
+    /// When <paramref name="detailed"/> is true, the response carries the exception's own text
+    /// and type. Otherwise it answers a fixed text per status, with no exception type and no
+    /// message, because exception text can carry store keys, ids and personal data. The full
+    /// exception is in the server log under the request id the response carries.
     /// </summary>
-    private static ProblemDetails ToProblemDetails(
-        Exception exception,
-        IHostEnvironment environment
-    )
+    [UnconditionalSuppressMessage(
+        "TrimAnalysis",
+        "IL2026",
+        Justification = "ProblemDetails.Extensions values are string or string[]; generated codecs replace this in a later slice. See docs/aot-baseline.md."
+    )]
+    private static ProblemDetails ToProblemDetails(Exception exception, bool detailed)
     {
-        var detailed = Shared.Extensions.EnvironmentExtensions.AllowsDetailedErrors(environment);
         var type = detailed ? exception.GetType().Name : null;
         return exception switch
         {
@@ -104,16 +108,14 @@ public sealed partial class GlobalExceptionHandler(
                         StringComparer.Ordinal
                     ),
             },
-            // ASP.NET wraps a request body it cannot read (bad JSON, a missing required member) in this exception
-            // with the status it chose (400); without this case it fell to the 500 below (#2275).
+            // ASP.NET wraps a request body it cannot read (bad JSON, a missing required member)
+            // in this exception with the status it chose (400); without this case it fell to 500.
             BadHttpRequestException bre => new ValidationProblemDetails
             {
                 Status = bre.StatusCode,
                 Type = type,
                 Title = "Validation Exception",
-                Detail = detailed
-                    ? bre.GetDescription(environment)
-                    : "The request body is not valid.",
+                Detail = detailed ? bre.GetDescription(detailed) : "The request body is not valid.",
                 Errors =
                 {
                     {
@@ -136,8 +138,9 @@ public sealed partial class GlobalExceptionHandler(
                     },
                 },
             },
-            // The record changed between the read and the write (another request, a second device): the caller
-            // reads it again and repeats. Its own text names the store key and change vectors, so it is never sent.
+            // The record changed between the read and the write (another request, a second device):
+            // the caller reads it again and repeats. Its own text names store keys and change
+            // vectors, so it is never sent.
             ConcurrencyException => new ProblemDetails
             {
                 Status = StatusCodes.Status409Conflict,
@@ -150,23 +153,23 @@ public sealed partial class GlobalExceptionHandler(
                 Status = StatusCodes.Status408RequestTimeout,
                 Type = type,
                 Title = "A timeout occurred",
-                Detail = detailed ? te.GetDescription(environment) : "The request timed out.",
+                Detail = detailed ? te.GetDescription(detailed) : "The request timed out.",
             },
             UnauthorizedAccessException or SecurityException => new ProblemDetails
             {
                 Status = StatusCodes.Status403Forbidden,
                 Type = type,
                 Title = "Unauthorized",
-                Detail = detailed ? exception.GetDescription(environment) : "Access is denied.",
+                Detail = detailed ? exception.GetDescription(detailed) : "Access is denied.",
             },
-            // File/AI endpoint paths throw MapException() which uses KeyNotFoundException for NotFoundError.
+            // File and AI endpoint paths throw MapException(), which uses KeyNotFoundException for NotFound.
             KeyNotFoundException => new ProblemDetails
             {
                 Status = StatusCodes.Status404NotFound,
                 Type = type,
                 Title = "Not Found",
                 Detail = detailed
-                    ? exception.GetDescription(environment)
+                    ? exception.GetDescription(detailed)
                     : "The requested item was not found.",
             },
             InvalidOperationException or ArgumentException => //Note: Includes all other types of argument exception
@@ -176,7 +179,7 @@ public sealed partial class GlobalExceptionHandler(
                 Type = type,
                 Title = "Bad Request Data",
                 Detail = detailed
-                    ? exception.GetDescription(environment)
+                    ? exception.GetDescription(detailed)
                     : "The request could not be processed.",
             },
             _ => new()
@@ -185,7 +188,7 @@ public sealed partial class GlobalExceptionHandler(
                 Type = type,
                 Title = detailed ? exception.Message : "An unexpected error occurred",
                 Detail = detailed
-                    ? exception.GetDescription(environment)
+                    ? exception.GetDescription(detailed)
                     : "An unexpected error occurred. Quote the request id when reporting it.",
             },
         };

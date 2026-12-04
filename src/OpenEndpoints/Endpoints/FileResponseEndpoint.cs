@@ -1,17 +1,16 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Minimal.Abstractions.Errors;
-using MinimalEndpoints.Enums;
-using MinimalEndpoints.Errors;
-using MinimalEndpoints.Extensions;
-using MinimalEndpoints.Interfaces;
-using MinimalEndpoints.Models;
+using OpenEndpoints.Abstractions;
+using OpenEndpoints.Enums;
+using OpenEndpoints.Extensions;
+using OpenEndpoints.Interfaces;
+using OpenEndpoints.Models;
 
-namespace MinimalEndpoints.Endpoints;
+namespace OpenEndpoints.Endpoints;
 
 public abstract partial class FileResponseEndpoint<TEndpoint> : EndpointBase, IEndpointRegistration
     where TEndpoint : FileResponseEndpoint<TEndpoint>, IEndpoint
@@ -20,6 +19,12 @@ public abstract partial class FileResponseEndpoint<TEndpoint> : EndpointBase, IE
         CancellationToken cancellationToken
     );
 
+    [RequiresUnreferencedCode(
+        "Generic MapMethods uses RequestDelegateFactory. Generated handlers replace this in a later slice. See docs/aot-baseline.md."
+    )]
+    [RequiresDynamicCode(
+        "Generic MapMethods uses RequestDelegateFactory. Generated handlers replace this in a later slice. See docs/aot-baseline.md."
+    )]
     public static RouteHandlerBuilder Register(IEndpointRouteBuilder builder)
     {
         var handler = MapMethod(builder);
@@ -37,6 +42,12 @@ public abstract partial class FileResponseEndpoint<TEndpoint> : EndpointBase, IE
         return handler;
     }
 
+    [RequiresUnreferencedCode(
+        "Generic MapMethods uses RequestDelegateFactory. Generated handlers replace this in a later slice. See docs/aot-baseline.md."
+    )]
+    [RequiresDynamicCode(
+        "Generic MapMethods uses RequestDelegateFactory. Generated handlers replace this in a later slice. See docs/aot-baseline.md."
+    )]
     private static RouteHandlerBuilder MapMethod(IEndpointRouteBuilder builder) =>
         builder
             .MapMethods(
@@ -44,7 +55,6 @@ public abstract partial class FileResponseEndpoint<TEndpoint> : EndpointBase, IE
                 [TEndpoint.Method.ToHttpMethod().Method],
                 async (
                     [FromServices] TEndpoint endpoint,
-                    [FromServices] IHostEnvironment environment,
                     [FromServices] IHttpContextAccessor httpContextAccessor,
                     [FromServices] ILogger<TEndpoint> logger,
                     CancellationToken cancellationToken
@@ -52,12 +62,12 @@ public abstract partial class FileResponseEndpoint<TEndpoint> : EndpointBase, IE
                 {
                     var result = await endpoint.HandleAsync(cancellationToken);
 
-                    if (result.Value is MinimalError error)
+                    if (result.Value is Outcome outcome)
                     {
-                        throw error.MapException();
+                        throw outcome.MapException();
                     }
 
-                    var file = (FileResponse)result.Value;
+                    var file = (FileResponse)result.Value!;
                     httpContextAccessor.HttpContext!.Response.OnCompleted(async () =>
                     {
                         try
@@ -72,7 +82,7 @@ public abstract partial class FileResponseEndpoint<TEndpoint> : EndpointBase, IE
                                 await file.OnComplete(cancellationToken);
                             }
                         }
-                        catch (Exception ex)
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                         {
                             Log.TheTemporaryFileCouldNotDeleted(logger, ex);
                         }

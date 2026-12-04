@@ -1,13 +1,13 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.Hosting;
-using MinimalEndpoints.Enums;
-using MinimalEndpoints.Extensions;
-using MinimalEndpoints.Interfaces;
+using OpenEndpoints.Enums;
+using OpenEndpoints.Extensions;
+using OpenEndpoints.Interfaces;
 
-namespace MinimalEndpoints.Endpoints;
+namespace OpenEndpoints.Endpoints;
 
 public abstract class ResponseEndpoint<TEndpoint, TResponse> : EndpointBase, IEndpointRegistration
     where TEndpoint : ResponseEndpoint<TEndpoint, TResponse>, IEndpoint
@@ -17,6 +17,12 @@ public abstract class ResponseEndpoint<TEndpoint, TResponse> : EndpointBase, IEn
         CancellationToken cancellationToken
     );
 
+    [RequiresUnreferencedCode(
+        "Generic MapMethods uses RequestDelegateFactory. Generated handlers replace this in a later slice. See docs/aot-baseline.md."
+    )]
+    [RequiresDynamicCode(
+        "Generic MapMethods uses RequestDelegateFactory. Generated handlers replace this in a later slice. See docs/aot-baseline.md."
+    )]
     public static RouteHandlerBuilder Register(IEndpointRouteBuilder builder)
     {
         var handler = MapMethod(builder);
@@ -34,6 +40,12 @@ public abstract class ResponseEndpoint<TEndpoint, TResponse> : EndpointBase, IEn
         return handler;
     }
 
+    [RequiresUnreferencedCode(
+        "Generic MapMethods uses RequestDelegateFactory. Generated handlers replace this in a later slice. See docs/aot-baseline.md."
+    )]
+    [RequiresDynamicCode(
+        "Generic MapMethods uses RequestDelegateFactory. Generated handlers replace this in a later slice. See docs/aot-baseline.md."
+    )]
     private static RouteHandlerBuilder MapMethod(IEndpointRouteBuilder builder) =>
         builder
             .MapMethods(

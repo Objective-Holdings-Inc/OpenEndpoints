@@ -1,24 +1,30 @@
-using Minimal.Abstractions.Exceptions;
-using Minimal.Abstractions.Errors;
+using System.Security;
+using OpenEndpoints.Abstractions.Exceptions;
 
-namespace Minimal.Abstractions.Results;
+namespace OpenEndpoints.Abstractions.Results;
 
-public readonly union Result<TSuccess>(TSuccess, MinimalError)
+public readonly union Result<TSuccess>(TSuccess, Outcome)
 {
-    public TSuccess Success => Value is TSuccess success ? success : throw new InvalidOperationException("Result does not contain a success value.");
+    public TSuccess Success =>
+        Value is TSuccess success
+            ? success
+            : throw new InvalidOperationException("Result does not contain a success value.");
 
-    public bool Failure => Value is MinimalError;
+    public bool Failure => Value is Outcome;
 
-    public MinimalError Error => Value as MinimalError ?? throw new InvalidOperationException("Result does not contain an error value.");
+    public Outcome Error =>
+        Value as Outcome
+        ?? throw new InvalidOperationException("Result does not contain an error value.");
 
-    public static implicit operator Result<TSuccess>(Exception exception) =>
-        exception switch
+    public static implicit operator Result<TSuccess>(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return exception switch
         {
-            NotFoundOrSecurityException => new NotFoundOrSecurityError(exception.Message),
-            NotFoundException => new NotFoundError(exception.Message),
-            ConflictException => new ConflictError(string.Empty, exception.Message) { FieldName = string.Empty },
-            UnauthorizedAccessException or System.Security.SecurityException => new SecurityError(exception.Message),
-            NotImplementedException => new NotImplementedError(exception.Message),
-            _ => new InvalidOperationError(exception.Message),
+            NotFoundException => new NotFound(exception.Message),
+            ConflictException => new Conflict(detail: exception.Message),
+            UnauthorizedAccessException or SecurityException => new Forbidden(exception.Message),
+            _ => new InternalServerError(exception.Message),
         };
+    }
 }

@@ -1,4 +1,4 @@
-namespace MinimalEndpoints.Interfaces;
+namespace OpenEndpoints.Interfaces;
 
 public interface IRequestResponseEndpoint<in TEndpoint, in TRequest, TSuccess>
     where TEndpoint : IRequestResponseEndpoint<TEndpoint, TRequest, TSuccess>, IEndpoint

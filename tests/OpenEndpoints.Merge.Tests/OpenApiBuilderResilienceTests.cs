@@ -3,7 +3,7 @@ using System.Text;
 using TUnit.Assertions;
 using TUnit.Core;
 
-namespace UnitTests.OpenApiBuilder;
+namespace OpenEndpoints.Merge.Tests;
 
 public sealed class OpenApiBuilderResilienceTests
 {
@@ -22,7 +22,7 @@ public sealed class OpenApiBuilderResilienceTests
             }
         );
 
-        var merged = await global::OpenApiBuilder.OpenApiBuilder.BuildAsync(
+        var merged = await global::OpenEndpoints.Merge.OpenApiBuilder.BuildAsync(
             factory,
             [
                 ("health", "https://health/help/v1/openapi.json"),
@@ -50,7 +50,7 @@ public sealed class OpenApiBuilderResilienceTests
         );
 
         async Task Act() =>
-            await global::OpenApiBuilder.OpenApiBuilder.BuildAsync(
+            await global::OpenEndpoints.Merge.OpenApiBuilder.BuildAsync(
                 factory,
                 [("banking", "https://banking/help/v1/openapi.json")],
                 "Test API",

@@ -1,4 +1,4 @@
-namespace OpenApiBuilder.Configuration;
+namespace OpenEndpoints.Merge.Configuration;
 
 public record OpenApiConfiguration
 {
@@ -8,5 +8,5 @@ public record OpenApiConfiguration
     public required string Title { get; init; }
     public required string Version { get; init; }
     public required IEnumerable<string> ServerUrls { get; init; }
-    public static string SECTION => "OpenApi";
+    public static string Section => "OpenApi";
 }

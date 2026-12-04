@@ -1,4 +1,4 @@
-namespace MinimalEndpoints.Enums;
+namespace OpenEndpoints.Enums;
 
 public enum EndpointMethods
 {

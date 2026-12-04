@@ -1,8 +1,8 @@
-﻿using System.Net;
+using System.Net;
 using Microsoft.AspNetCore.Builder;
-using MinimalEndpoints.Enums;
+using OpenEndpoints.Enums;
 
-namespace MinimalEndpoints.Interfaces;
+namespace OpenEndpoints.Interfaces;
 
 public interface IEndpoint
 {

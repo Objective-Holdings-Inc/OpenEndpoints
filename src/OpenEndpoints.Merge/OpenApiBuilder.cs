@@ -1,35 +1,49 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
-using OpenApiBuilder.Configuration;
+using OpenEndpoints.Merge.Configuration;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
 
-namespace OpenApiBuilder;
+namespace OpenEndpoints.Merge;
 
 public static class OpenApiBuilder
 {
-    private static readonly JsonSerializerOptions JSON_OPTIONS = new()
+    private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DictionaryKeyPolicy = null, // Keep dictionary keys as-is
     };
 
+    [RequiresUnreferencedCode(
+        "Merge prototype binds configuration by reflection. Rewrite in a later slice. See docs/aot-baseline.md."
+    )]
+    [RequiresDynamicCode(
+        "Merge prototype binds configuration by reflection. Rewrite in a later slice. See docs/aot-baseline.md."
+    )]
     public static Task BuildAsync(IConfiguration configuration)
     {
-        var config =
-            configuration
-                .GetRequiredSection(OpenApiConfiguration.SECTION)
-                .Get<OpenApiConfiguration>()
+        ArgumentNullException.ThrowIfNull(configuration);
+        var config = configuration
+            .GetRequiredSection(OpenApiConfiguration.Section)
+            .Get<OpenApiConfiguration>()
             ?? throw new InvalidOperationException("The configuration section could not be bound.");
         return BuildAsync(config);
     }
 
+    [RequiresUnreferencedCode(
+        "Merge prototype deserializes YAML and object JSON. Rewrite in a later slice. See docs/aot-baseline.md."
+    )]
+    [RequiresDynamicCode(
+        "Merge prototype deserializes YAML and object JSON. Rewrite in a later slice. See docs/aot-baseline.md."
+    )]
     public static async Task BuildAsync(
         OpenApiConfiguration configuration,
         CancellationToken cancellationToken = default
     )
     {
+        ArgumentNullException.ThrowIfNull(configuration);
         // Load the files as JSON objects
         var jsonDocuments = await Task.WhenAll(
             configuration.Sources.Select(async s =>
@@ -100,6 +114,12 @@ public static class OpenApiBuilder
         }
     }
 
+    [RequiresUnreferencedCode(
+        "Merge prototype deserializes dynamic JSON. Rewrite in a later slice. See docs/aot-baseline.md."
+    )]
+    [RequiresDynamicCode(
+        "Merge prototype deserializes dynamic JSON. Rewrite in a later slice. See docs/aot-baseline.md."
+    )]
     public static async Task<string> BuildAsync(
         IHttpClientFactory httpClientFactory,
         IReadOnlyCollection<(string service, string serviceUrl)> sources,
@@ -109,10 +129,11 @@ public static class OpenApiBuilder
         CancellationToken cancellationToken = default
     )
     {
+        ArgumentNullException.ThrowIfNull(httpClientFactory);
+        ArgumentNullException.ThrowIfNull(sources);
         var httpClient = httpClientFactory.CreateClient("openapimerge");
 
-        // Lean Aspire stacks stop news/banking to save RAM. Fetch each source
-        // independently so Help can still merge the services that are up.
+        // Fetch each source independently so a merge still includes the services that are up.
         var fetched = await Task.WhenAll(
             sources.Select(
                 async Task<(string source, JsonDocument? document, string? error)> (s) =>
@@ -120,7 +141,7 @@ public static class OpenApiBuilder
                     try
                     {
                         var sDocument = await httpClient
-                            .GetStringAsync(s.serviceUrl, cancellationToken)
+                            .GetStringAsync(new Uri(s.serviceUrl), cancellationToken)
                             .ConfigureAwait(false);
 
                         JsonDocument jsonDoc;
@@ -188,6 +209,12 @@ public static class OpenApiBuilder
         }
     }
 
+    [RequiresUnreferencedCode(
+        "Merge prototype serializes Dictionary<string, object>. Rewrite in a later slice. See docs/aot-baseline.md."
+    )]
+    [RequiresDynamicCode(
+        "Merge prototype serializes Dictionary<string, object>. Rewrite in a later slice. See docs/aot-baseline.md."
+    )]
     private static string MergeJsonDocuments(
         IEnumerable<(string source, JsonDocument document)> documents,
         string title,
@@ -498,7 +525,7 @@ public static class OpenApiBuilder
             mergedDoc["security"] = allSecurity;
         }
 
-        return JsonSerializer.Serialize(mergedDoc, JSON_OPTIONS);
+        return JsonSerializer.Serialize(mergedDoc, JsonOptions);
     }
 
     private static object? JsonElementToObject(JsonElement element) =>

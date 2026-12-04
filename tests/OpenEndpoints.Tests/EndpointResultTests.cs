@@ -1,10 +1,10 @@
-using Minimal.Abstractions.Enums;
-using Minimal.Abstractions.Errors;
-using MinimalEndpoints.Errors;
+using OpenEndpoints;
+using OpenEndpoints.Abstractions;
+using OpenEndpoints.Abstractions.Enums;
 using TUnit.Assertions;
 using TUnit.Core;
 
-namespace MinimalEndpoints.Tests;
+namespace OpenEndpoints.Tests;
 
 public sealed class EndpointResultTests
 {
@@ -27,11 +27,11 @@ public sealed class EndpointResultTests
     public async Task Failure_constructs_error_arm(CancellationToken cancellationToken = default)
     {
         _ = cancellationToken;
-        EndpointResult<int> result = new NotFoundError("missing");
+        EndpointResult<int> result = new NotFound("missing");
 
         var message = result switch
         {
-            NotFoundError notFound => notFound.Message,
+            Outcome outcome => outcome.Detail,
             _ => null,
         };
 
@@ -39,36 +39,32 @@ public sealed class EndpointResultTests
     }
 
     [Test]
-    public async Task CommonHttpErrors_implicit_conversion_to_endpoint_result(
+    public async Task Named_outcomes_convert_to_endpoint_result(
         CancellationToken cancellationToken = default
     )
     {
         _ = cancellationToken;
-        CommonHttpErrors common = new ValidationError("bad");
-        EndpointResult<string> result = common;
-        await Assert.That(result.Value is ValidationError).IsTrue();
-    }
+        EndpointResult<string> fromConflict = new Conflict("id", "dup");
+        EndpointResult<string> fromNotFound = new NotFound("n");
+        EndpointResult<string> fromForbidden = new Forbidden("s");
+        EndpointResult<string> fromValidation = new ValidationError("v");
+        EndpointResult<string> fromBad = new BadRequest("b");
+        EndpointResult<string> fromTimeout = new RequestTimeout("t");
+        EndpointResult<string> fromUnauthorized = new Unauthorized("u");
+        EndpointResult<string> fromUnprocessable = new UnprocessableEntity("e");
+        EndpointResult<string> fromTooMany = new TooManyRequests("r");
+        EndpointResult<string> fromInternal = new InternalServerError("i");
 
-    [Test]
-    public async Task CommonHttpErrors_implicit_conversion_to_generic_endpoint_result(
-        CancellationToken cancellationToken = default
-    )
-    {
-        _ = cancellationToken;
-        CommonHttpErrors common = new ConflictError("id", "dup") { FieldName = "id" };
-        EndpointResult<string, CommonHttpErrors> result = common;
-        await Assert.That(result.Value is ConflictError).IsTrue();
-    }
-
-    [Test]
-    public async Task CommonHttpErrors_implicit_conversion_to_success_result(
-        CancellationToken cancellationToken = default
-    )
-    {
-        _ = cancellationToken;
-        CommonHttpErrors common = new TimeoutError("late");
-        EndpointSuccessResult result = common;
-        await Assert.That(result.Value is TimeoutError).IsTrue();
+        await Assert.That(fromConflict.Value is Conflict).IsTrue();
+        await Assert.That(fromNotFound.Value is NotFound).IsTrue();
+        await Assert.That(fromForbidden.Value is Forbidden).IsTrue();
+        await Assert.That(fromValidation.Value is ValidationError).IsTrue();
+        await Assert.That(fromBad.Value is BadRequest).IsTrue();
+        await Assert.That(fromTimeout.Value is RequestTimeout).IsTrue();
+        await Assert.That(fromUnauthorized.Value is Unauthorized).IsTrue();
+        await Assert.That(fromUnprocessable.Value is UnprocessableEntity).IsTrue();
+        await Assert.That(fromTooMany.Value is TooManyRequests).IsTrue();
+        await Assert.That(fromInternal.Value is InternalServerError).IsTrue();
     }
 
     [Test]
@@ -82,61 +78,10 @@ public sealed class EndpointResultTests
     }
 
     [Test]
-    public async Task EndpointErrorResult_error_arm(CancellationToken cancellationToken = default)
+    public async Task EndpointSuccessResult_error_arm(CancellationToken cancellationToken = default)
     {
         _ = cancellationToken;
-        EndpointErrorResult result = new BadRequestError("no");
-        await Assert.That(result.Value is BadRequestError).IsTrue();
-    }
-
-    [Test]
-    public async Task CommonHttpErrors_maps_every_arm_into_endpoint_result(
-        CancellationToken cancellationToken = default
-    )
-    {
-        _ = cancellationToken;
-        EndpointResult<string> fromConflict = (CommonHttpErrors)
-            new ConflictError("f", "c") { FieldName = "f" };
-        EndpointResult<string> fromNotFound = (CommonHttpErrors)new NotFoundError("n");
-        EndpointResult<string> fromNfs = (CommonHttpErrors)new NotFoundOrSecurityError("x");
-        EndpointResult<string> fromSecurity = (CommonHttpErrors)new SecurityError("s");
-        EndpointResult<string> fromValidation = (CommonHttpErrors)new ValidationError("v");
-        EndpointResult<string> fromBad = (CommonHttpErrors)new BadRequestError("b");
-        EndpointResult<string> fromTimeout = (CommonHttpErrors)new TimeoutError("t");
-
-        await Assert.That(fromConflict.Value is ConflictError).IsTrue();
-        await Assert.That(fromNotFound.Value is NotFoundError).IsTrue();
-        await Assert.That(fromNfs.Value is NotFoundOrSecurityError).IsTrue();
-        await Assert.That(fromSecurity.Value is SecurityError).IsTrue();
-        await Assert.That(fromValidation.Value is ValidationError).IsTrue();
-        await Assert.That(fromBad.Value is BadRequestError).IsTrue();
-        await Assert.That(fromTimeout.Value is TimeoutError).IsTrue();
-    }
-
-    [Test]
-    public async Task CommonHttpErrors_maps_every_arm_into_dual_and_success_results(
-        CancellationToken cancellationToken = default
-    )
-    {
-        _ = cancellationToken;
-        EndpointResult<string, CommonHttpErrors> dual = (CommonHttpErrors)new BadRequestError("b");
-        EndpointSuccessResult success = (CommonHttpErrors)new NotFoundError("n");
-        await Assert.That(dual.Value is BadRequestError).IsTrue();
-        await Assert.That(success.Value is NotFoundError).IsTrue();
-
-        dual = (CommonHttpErrors)new ConflictError("id", "dup") { FieldName = "id" };
-        success = (CommonHttpErrors)new SecurityError("s");
-        await Assert.That(dual.Value is ConflictError).IsTrue();
-        await Assert.That(success.Value is SecurityError).IsTrue();
-
-        dual = (CommonHttpErrors)new NotFoundOrSecurityError("x");
-        success = (CommonHttpErrors)new ValidationError("v");
-        await Assert.That(dual.Value is NotFoundOrSecurityError).IsTrue();
-        await Assert.That(success.Value is ValidationError).IsTrue();
-
-        dual = (CommonHttpErrors)new TimeoutError("t");
-        success = (CommonHttpErrors)new BadRequestError("b");
-        await Assert.That(dual.Value is TimeoutError).IsTrue();
-        await Assert.That(success.Value is BadRequestError).IsTrue();
+        EndpointSuccessResult result = new BadRequest("no");
+        await Assert.That(result.Value is BadRequest).IsTrue();
     }
 }

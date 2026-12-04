@@ -1,14 +1,13 @@
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 using System.Security;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Hosting;
-using Minimal.Abstractions.Exceptions;
-using MinimalEndpoints.Errors;
+using OpenEndpoints.Abstractions.Exceptions;
 
-namespace MinimalEndpoints.Extensions;
+namespace OpenEndpoints.Extensions;
 
-public static class MinimalEndpointsExtensions
+public static class OpenEndpointsExtensions
 {
     internal static async Task<IResult?> Validate<TRequest>(
         this FluentValidation.IValidator<TRequest>? validator,
@@ -24,7 +23,10 @@ public static class MinimalEndpointsExtensions
         var validationResult = await validator.ValidateAsync(request, cancellationToken);
         if (!validationResult.IsValid)
         {
-            return Results.ValidationProblem(validationResult.ToDictionary());
+            return Results.ValidationProblem(
+                validationResult.ToDictionary(),
+                statusCode: StatusCodes.Status422UnprocessableEntity
+            );
         }
 
         return null;
@@ -38,7 +40,17 @@ public static class MinimalEndpointsExtensions
     /// Maps unexpected infrastructure exceptions thrown outside closed EndpointResult arms.
     /// Domain failures must return EndpointResult error cases, not exceptions.
     /// </summary>
-    internal static IResult ProcessException(this Exception exception, IHostEnvironment environment)
+    [UnconditionalSuppressMessage(
+        "TrimAnalysis",
+        "IL2026",
+        Justification = "Results.Problem/ValidationProblem serialize object until generated codecs land. See docs/aot-baseline.md."
+    )]
+    [UnconditionalSuppressMessage(
+        "AotAnalysis",
+        "IL3050",
+        Justification = "Results.Problem/ValidationProblem serialize object until generated codecs land. See docs/aot-baseline.md."
+    )]
+    internal static IResult ProcessException(this Exception exception, bool detailed)
     {
         switch (exception)
         {
@@ -51,7 +63,7 @@ public static class MinimalEndpointsExtensions
                 )
                 {
                     return Results.Problem(
-                        environment.IsDevelopment() ? exception.StackTrace : null,
+                        detailed ? exception.StackTrace : null,
                         statusCode: StatusCodes.Status403Forbidden,
                         title: securityException.Message,
                         type: securityException.GetType().Name
@@ -64,7 +76,7 @@ public static class MinimalEndpointsExtensions
                 )
                 {
                     return Results.Problem(
-                        environment.IsDevelopment() ? exception.StackTrace : null,
+                        detailed ? exception.StackTrace : null,
                         statusCode: StatusCodes.Status404NotFound,
                         title: notFoundException.Message,
                         type: exception.GetType().Name
@@ -77,7 +89,7 @@ public static class MinimalEndpointsExtensions
                 )
                 {
                     return Results.Problem(
-                        environment.IsDevelopment() ? exception.StackTrace : null,
+                        detailed ? exception.StackTrace : null,
                         statusCode: StatusCodes.Status409Conflict,
                         title: conflictException.Message,
                         type: conflictException.GetType().Name
@@ -119,7 +131,7 @@ public static class MinimalEndpointsExtensions
                     );
                 }
                 return Results.Problem(
-                    environment.IsDevelopment() ? exception.StackTrace : null,
+                    detailed ? exception.StackTrace : null,
                     statusCode: StatusCodes.Status400BadRequest,
                     title: exception.Message,
                     type: exception.GetType().Name
@@ -149,7 +161,7 @@ public static class MinimalEndpointsExtensions
             case SecurityException
             or UnauthorizedAccessException:
                 return Results.Problem(
-                    environment.IsDevelopment() ? exception.StackTrace : null,
+                    detailed ? exception.StackTrace : null,
                     statusCode: StatusCodes.Status403Forbidden,
                     title: exception.Message,
                     type: exception.GetType().Name
@@ -157,14 +169,14 @@ public static class MinimalEndpointsExtensions
 
             case NotFoundException:
                 return Results.Problem(
-                    environment.IsDevelopment() ? exception.StackTrace : null,
+                    detailed ? exception.StackTrace : null,
                     statusCode: StatusCodes.Status404NotFound,
                     title: exception.Message,
                     type: exception.GetType().Name
                 );
             case ConflictException:
                 return Results.Problem(
-                    environment.IsDevelopment() ? exception.StackTrace : null,
+                    detailed ? exception.StackTrace : null,
                     statusCode: StatusCodes.Status409Conflict,
                     title: exception.Message,
                     type: exception.GetType().Name
@@ -172,7 +184,7 @@ public static class MinimalEndpointsExtensions
 
             default:
                 return Results.Problem(
-                    environment.IsDevelopment() ? exception.StackTrace : null,
+                    detailed ? exception.StackTrace : null,
                     statusCode: StatusCodes.Status400BadRequest,
                     title: exception.Message,
                     type: exception.GetType().Name

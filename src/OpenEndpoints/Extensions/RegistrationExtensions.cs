@@ -1,9 +1,9 @@
 using System.Net;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using MinimalEndpoints.Interfaces;
+using OpenEndpoints.Interfaces;
 
-namespace MinimalEndpoints.Extensions;
+namespace OpenEndpoints.Extensions;
 
 public static class RegistrationExtensions
 {
@@ -46,14 +46,12 @@ public static class RegistrationExtensions
             builder
                 .WithName(TEndpoint.Name)
                 .WithDescription(TEndpoint.Description)
-                .WithTags([.. TEndpoint.Tags])
-                .AddOpenApiOperationTransformer(
-                    (operation, _, _) =>
-                    {
-                        operation.Deprecated = TEndpoint.IsObsolete;
-                        return Task.CompletedTask;
-                    }
-                );
+                .WithTags([.. TEndpoint.Tags]);
+
+            if (TEndpoint.IsObsolete)
+            {
+                builder.WithMetadata(new ObsoleteAttribute());
+            }
 
             if (!string.IsNullOrWhiteSpace(TEndpoint.DisplayName))
             {

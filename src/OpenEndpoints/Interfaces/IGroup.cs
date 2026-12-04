@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 
-namespace MinimalEndpoints.Interfaces;
+namespace OpenEndpoints.Interfaces;
 
 public interface IGroup<TSelf>
     where TSelf : IGroup<TSelf>

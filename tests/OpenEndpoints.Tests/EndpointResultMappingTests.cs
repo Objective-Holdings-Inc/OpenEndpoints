@@ -1,16 +1,16 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using Minimal.Abstractions.Enums;
-using Minimal.Abstractions.Errors;
-using MinimalEndpoints.Enums;
-using MinimalEndpoints.Errors;
-using MinimalEndpoints.Extensions;
-using MinimalEndpoints.Interfaces;
+using OpenEndpoints;
+using OpenEndpoints.Abstractions;
+using OpenEndpoints.Abstractions.Enums;
+using OpenEndpoints.Enums;
+using OpenEndpoints.Extensions;
+using OpenEndpoints.Interfaces;
 using TUnit.Assertions;
 using TUnit.Core;
 
-namespace MinimalEndpoints.Tests;
+namespace OpenEndpoints.Tests;
 
 public sealed class EndpointResultMappingTests
 {
@@ -20,16 +20,16 @@ public sealed class EndpointResultMappingTests
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var cases = new (MinimalError Error, int Status)[]
+        var cases = new (Outcome Error, int Status)[]
         {
-            (new NotFoundError("gone"), StatusCodes.Status404NotFound),
-            (
-                new ConflictError("Field", "gone") { FieldName = "Field" },
-                StatusCodes.Status409Conflict
-            ),
-            (new SecurityError("gone"), StatusCodes.Status403Forbidden),
-            (new NotFoundOrSecurityError("gone"), StatusCodes.Status403Forbidden),
-            (new TimeoutError("gone"), StatusCodes.Status408RequestTimeout),
+            (new NotFound("gone"), StatusCodes.Status404NotFound),
+            (new Conflict(detail: "gone"), StatusCodes.Status409Conflict),
+            (new Forbidden("gone"), StatusCodes.Status403Forbidden),
+            (new Unauthorized("gone"), StatusCodes.Status401Unauthorized),
+            (new RequestTimeout("gone"), StatusCodes.Status408RequestTimeout),
+            (new TooManyRequests("gone"), StatusCodes.Status429TooManyRequests),
+            (new InternalServerError("gone"), StatusCodes.Status500InternalServerError),
+            (new UnprocessableEntity("gone"), StatusCodes.Status422UnprocessableEntity),
         };
         foreach (var (error, status) in cases)
         {
@@ -42,6 +42,35 @@ public sealed class EndpointResultMappingTests
     }
 
     [Test]
+    public async Task ToProblemDetails_Conflict_CarriesFieldNameAsDetail(
+        CancellationToken cancellationToken = default
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var withDetail = new Conflict("email", "duplicate").ToProblemDetails();
+        await Assert.That(withDetail.Status).IsEqualTo(StatusCodes.Status409Conflict);
+        await Assert.That(withDetail.Title).IsEqualTo(nameof(Conflict));
+        await Assert.That(withDetail.Type).IsEqualTo(nameof(Conflict));
+        await Assert.That(withDetail.Detail).IsEqualTo("email");
+
+        var fieldOnly = new Conflict("email").ToProblemDetails();
+        await Assert.That(fieldOnly.Detail).IsEqualTo("email");
+        var detailOnly = new Conflict(detail: "duplicate").ToProblemDetails();
+        await Assert.That(detailOnly.Detail).IsEqualTo("duplicate");
+
+        EndpointResult<int> result = new Conflict("email", "duplicate");
+        var response = await ExecuteAsync(
+            result.ToHttpResult<PostEndpoint, int>(),
+            cancellationToken
+        );
+        await Assert.That(response.StatusCode).IsEqualTo(StatusCodes.Status409Conflict);
+        await Assert.That(response.Body.GetProperty("detail").GetString()).IsEqualTo("email");
+        await Assert
+            .That(response.Body.GetProperty("title").GetString())
+            .IsEqualTo(nameof(Conflict));
+    }
+
+    [Test]
     public async Task ToProblemDetails_ValidationError_CarriesErrors(
         CancellationToken cancellationToken = default
     )
@@ -51,7 +80,7 @@ public sealed class EndpointResultMappingTests
             new Dictionary<string, string[]>(StringComparer.Ordinal) { ["id"] = ["required"] }
         ).ToProblemDetails();
 
-        await Assert.That(problem.Status).IsEqualTo(StatusCodes.Status400BadRequest);
+        await Assert.That(problem.Status).IsEqualTo(StatusCodes.Status422UnprocessableEntity);
         await Assert.That(problem.Title).IsEqualTo(nameof(ValidationError));
         await Assert.That(problem.Extensions).ContainsKey("errors");
     }
@@ -104,20 +133,11 @@ public sealed class EndpointResultMappingTests
         CancellationToken cancellationToken = default
     )
     {
-        var cases = new (MinimalError Error, int StatusCode, string Type)[]
+        var cases = new (Outcome Error, int StatusCode, string Type)[]
         {
-            (new NotFoundError("missing"), StatusCodes.Status404NotFound, nameof(NotFoundError)),
-            (
-                new ConflictError("name", "duplicate") { FieldName = "name" },
-                StatusCodes.Status409Conflict,
-                nameof(ConflictError)
-            ),
-            (new SecurityError("denied"), StatusCodes.Status403Forbidden, nameof(SecurityError)),
-            (
-                new NotFoundOrSecurityError("denied"),
-                StatusCodes.Status403Forbidden,
-                nameof(NotFoundOrSecurityError)
-            ),
+            (new NotFound("missing"), StatusCodes.Status404NotFound, nameof(NotFound)),
+            (new Conflict("name", "duplicate"), StatusCodes.Status409Conflict, nameof(Conflict)),
+            (new Forbidden("denied"), StatusCodes.Status403Forbidden, nameof(Forbidden)),
             (
                 new ValidationError(
                     new Dictionary<string, string[]>(StringComparer.Ordinal)
@@ -125,26 +145,20 @@ public sealed class EndpointResultMappingTests
                         ["name"] = ["required"],
                     }
                 ),
-                StatusCodes.Status400BadRequest,
+                StatusCodes.Status422UnprocessableEntity,
                 ""
             ),
-            (new TimeoutError("slow"), StatusCodes.Status408RequestTimeout, nameof(TimeoutError)),
-            (new BadRequestError("bad"), StatusCodes.Status400BadRequest, nameof(BadRequestError)),
+            (
+                new RequestTimeout("slow"),
+                StatusCodes.Status408RequestTimeout,
+                nameof(RequestTimeout)
+            ),
+            (new BadRequest("bad"), StatusCodes.Status400BadRequest, nameof(BadRequest)),
         };
 
         foreach (var testCase in cases)
         {
-            EndpointResult<int> result = testCase.Error switch
-            {
-                NotFoundError error => error,
-                ConflictError error => error,
-                SecurityError error => error,
-                NotFoundOrSecurityError error => error,
-                ValidationError error => error,
-                TimeoutError error => error,
-                BadRequestError error => error,
-                _ => throw new InvalidOperationException(),
-            };
+            EndpointResult<int> result = testCase.Error;
             var response = await ExecuteAsync(
                 result.ToHttpResult<PostEndpoint, int>(),
                 cancellationToken
@@ -168,44 +182,6 @@ public sealed class EndpointResultMappingTests
     }
 
     [Test]
-    public async Task CommonHttpErrors_generic_result_maps_errors(
-        CancellationToken cancellationToken = default
-    )
-    {
-        EndpointResult<int, CommonHttpErrors> result = new NotFoundError("gone");
-        var response = await ExecuteAsync(
-            result.ToHttpResult<GetEndpoint, int>(),
-            cancellationToken
-        );
-        await Assert.That(response.StatusCode).IsEqualTo(StatusCodes.Status404NotFound);
-    }
-
-    [Test]
-    public async Task CommonHttpErrors_generic_result_maps_success(
-        CancellationToken cancellationToken = default
-    )
-    {
-        EndpointResult<int, CommonHttpErrors> result = 42;
-        var response = await ExecuteAsync(
-            result.ToHttpResult<GetEndpoint, int>(),
-            cancellationToken
-        );
-        await Assert.That(response.StatusCode).IsEqualTo(StatusCodes.Status200OK);
-        await Assert.That(response.Body.GetInt32()).IsEqualTo(42);
-    }
-
-    [Test]
-    public async Task EndpointErrorResult_maps_error(CancellationToken cancellationToken = default)
-    {
-        EndpointErrorResult result = new NotFoundError("x");
-        var response = await ExecuteAsync(
-            result.ToHttpErrorResult<GetEndpoint>(),
-            cancellationToken
-        );
-        await Assert.That(response.StatusCode).IsEqualTo(StatusCodes.Status404NotFound);
-    }
-
-    [Test]
     public async Task EndpointSuccessResult_maps_success(
         CancellationToken cancellationToken = default
     )
@@ -223,7 +199,7 @@ public sealed class EndpointResultMappingTests
         CancellationToken cancellationToken = default
     )
     {
-        EndpointSuccessResult result = new SecurityError("nope");
+        EndpointSuccessResult result = new Forbidden("nope");
         var response = await ExecuteAsync(
             result.ToHttpErrorResult<GetEndpoint>(),
             cancellationToken
@@ -263,59 +239,42 @@ public sealed class EndpointResultMappingTests
     }
 
     [Test]
-    public async Task Default_common_errors_generic_maps_to_invalid(
-        CancellationToken cancellationToken = default
-    )
-    {
-        EndpointResult<int, CommonHttpErrors> result = default;
-        var response = await ExecuteAsync(
-            result.ToHttpResult<GetEndpoint, int>(),
-            cancellationToken
-        );
-        await Assert.That(response.StatusCode).IsEqualTo(StatusCodes.Status500InternalServerError);
-    }
-
-    [Test]
     public async Task MapException_maps_all_known_error_types(
         CancellationToken cancellationToken = default
     )
     {
         _ = cancellationToken;
-        await Assert.That(new NotFoundError("a").MapException()).IsTypeOf<KeyNotFoundException>();
+        await Assert.That(new NotFound("a").MapException()).IsTypeOf<KeyNotFoundException>();
         await Assert
-            .That(new ConflictError("f", "c") { FieldName = "f" }.MapException())
+            .That(new Conflict("f", "c").MapException())
             .IsTypeOf<InvalidOperationException>();
         await Assert
-            .That(new SecurityError("s").MapException())
+            .That(new Forbidden("s").MapException())
             .IsTypeOf<UnauthorizedAccessException>();
         await Assert
-            .That(new NotFoundOrSecurityError("n").MapException())
+            .That(new Unauthorized("u").MapException())
             .IsTypeOf<UnauthorizedAccessException>();
         await Assert.That(new ValidationError("v").MapException()).IsTypeOf<ArgumentException>();
-        await Assert.That(new BadRequestError("b").MapException()).IsTypeOf<ArgumentException>();
-        await Assert.That(new TimeoutError("t").MapException()).IsTypeOf<TimeoutException>();
+        await Assert.That(new BadRequest("b").MapException()).IsTypeOf<ArgumentException>();
+        await Assert
+            .That(new UnprocessableEntity("e").MapException())
+            .IsTypeOf<ArgumentException>();
+        await Assert.That(new RequestTimeout("t").MapException()).IsTypeOf<TimeoutException>();
+        await Assert.That(new TooManyRequests("r").MapException()).IsTypeOf<TimeoutException>();
+        await Assert
+            .That(new InternalServerError("i").MapException())
+            .IsTypeOf<InvalidOperationException>();
     }
 
     [Test]
-    public async Task MapException_rejects_unknown_minimal_error(
+    public async Task MapError_unknown_outcome_uses_its_status(
         CancellationToken cancellationToken = default
     )
     {
         _ = cancellationToken;
-        await Assert
-            .That(() => new UnknownMinimalError("x").MapException())
-            .Throws<InvalidOperationException>();
-    }
-
-    [Test]
-    public async Task MapError_rejects_unknown_minimal_error(
-        CancellationToken cancellationToken = default
-    )
-    {
-        _ = cancellationToken;
-        await Assert
-            .That(() => new UnknownMinimalError("x").MapError())
-            .Throws<InvalidOperationException>();
+        var result = new FutureOutcome().MapError();
+        var status = await ExecuteStatusAsync(result);
+        await Assert.That(status).IsEqualTo(418);
     }
 
     [Test]
@@ -323,28 +282,18 @@ public sealed class EndpointResultMappingTests
         CancellationToken cancellationToken = default
     )
     {
-        var cases = new MinimalError[]
+        var cases = new Outcome[]
         {
-            new NotFoundError(null),
-            new ConflictError("field", null!) { FieldName = "field" },
-            new SecurityError(null),
-            new NotFoundOrSecurityError(null),
-            new BadRequestError(null),
-            new TimeoutError(null),
+            new NotFound(null),
+            new Conflict("field", null),
+            new Forbidden(null),
+            new BadRequest(null),
+            new RequestTimeout(null),
         };
 
         foreach (var error in cases)
         {
-            EndpointResult<int> result = error switch
-            {
-                NotFoundError e => e,
-                ConflictError e => e,
-                SecurityError e => e,
-                NotFoundOrSecurityError e => e,
-                BadRequestError e => e,
-                TimeoutError e => e,
-                _ => throw new InvalidOperationException(),
-            };
+            EndpointResult<int> result = error;
             var response = await ExecuteAsync(
                 result.ToHttpResult<GetEndpoint, int>(),
                 cancellationToken
@@ -385,7 +334,10 @@ public sealed class EndpointResultMappingTests
 
     private sealed record ExecutedResponse(int StatusCode, JsonElement Body);
 
-    private sealed record UnknownMinimalError(string? Message) : MinimalError(Message);
+    private sealed record FutureOutcome : Outcome
+    {
+        public override int Status => 418;
+    }
 
     private sealed class GetEndpoint : IEndpoint
     {

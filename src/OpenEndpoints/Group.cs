@@ -1,8 +1,8 @@
-﻿using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
-using MinimalEndpoints.Interfaces;
+using OpenEndpoints.Interfaces;
 
-namespace MinimalEndpoints;
+namespace OpenEndpoints;
 
 public abstract class Group<TSelf>
     where TSelf : Group<TSelf>, IGroup<TSelf>

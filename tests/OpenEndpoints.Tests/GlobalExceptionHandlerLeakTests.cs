@@ -3,83 +3,78 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
-using MinimalEndpoints.Handlers;
+using Microsoft.Extensions.Options;
+using OpenEndpoints;
+using OpenEndpoints.Handlers;
 using TUnit.Assertions;
 using TUnit.Core;
 using FluentValidationException = FluentValidation.ValidationException;
 using FluentValidationFailure = FluentValidation.Results.ValidationFailure;
 
-namespace MinimalEndpoints.Tests;
+namespace OpenEndpoints.Tests;
 
-// #1401: GlobalExceptionHandler sent exception.Message and the exception type name to the client in Production.
 public sealed class GlobalExceptionHandlerLeakTests
 {
-    private const string STORE_KEY = "Documents/123-A";
+    private const string SENSITIVE_TOKEN = "record-123-A";
 
     private static readonly Func<Exception>[] Throwers =
     [
-        static () => new InvalidOperationException($"Document '{STORE_KEY}' is not valid."),
-        static () => new ArgumentException($"Bad id {STORE_KEY}."),
-        static () => new KeyNotFoundException($"No {STORE_KEY}."),
-        static () => new UnauthorizedAccessException($"Denied {STORE_KEY}."),
-        static () => new SecurityException($"Denied {STORE_KEY}."),
-        static () => new TimeoutException($"Timed out on {STORE_KEY}."),
-        static () => new NotSupportedException($"Cannot {STORE_KEY}."),
-        static () => new System.Text.Json.JsonException($"Bad value for {STORE_KEY}."),
+        static () => new InvalidOperationException($"Document '{SENSITIVE_TOKEN}' is not valid."),
+        static () => new ArgumentException($"Bad id {SENSITIVE_TOKEN}."),
+        static () => new KeyNotFoundException($"No {SENSITIVE_TOKEN}."),
+        static () => new UnauthorizedAccessException($"Denied {SENSITIVE_TOKEN}."),
+        static () => new SecurityException($"Denied {SENSITIVE_TOKEN}."),
+        static () => new TimeoutException($"Timed out on {SENSITIVE_TOKEN}."),
+        static () => new NotSupportedException($"Cannot {SENSITIVE_TOKEN}."),
+        static () => new JsonException($"Bad value for {SENSITIVE_TOKEN}."),
     ];
 
     [Test]
-    [Arguments("Production")]
-    [Arguments("Staging")]
-    public async Task OutsideDevelopmentAndTesting_NoExceptionTextOrTypeReachesClient(
-        string environmentName,
+    public async Task DetailedErrorsOff_NoExceptionTextOrTypeReachesClient(
         CancellationToken cancellationToken
     )
     {
         foreach (var thrower in Throwers)
         {
             var exception = thrower();
-            var (status, body) = await HandleAsync(environmentName, exception, cancellationToken);
+            var (status, body) = await HandleAsync(detailed: false, exception, cancellationToken);
 
             await Assert.That(status).IsGreaterThanOrEqualTo(400);
-            await Assert.That(body).DoesNotContain(STORE_KEY);
+            await Assert.That(body).DoesNotContain(SENSITIVE_TOKEN);
             await Assert.That(body).DoesNotContain(exception.GetType().Name);
             await Assert.That(body).DoesNotContain("StackTrace");
             await Assert.That(body).DoesNotContain("   at ");
         }
     }
 
-    // #2358: a write that lost to another write is a retryable 409 with fixed text, in every environment.
     [Test]
-    [Arguments("Production")]
-    [Arguments("Development")]
     public async Task AWriteThatLostARace_Answers409_WithNoStoreKeyOrChangeVector(
-        string environmentName,
         CancellationToken cancellationToken
     )
     {
         var exception = new Raven.Client.Exceptions.ConcurrencyException(
-            $"Document '{STORE_KEY}' has change vector A:1, but Put was attempted with change vector A:2"
+            $"Document '{SENSITIVE_TOKEN}' has change vector A:1, but Put was attempted with change vector A:2"
         );
 
-        var (status, body) = await HandleAsync(environmentName, exception, cancellationToken);
+        foreach (var detailed in new[] { false, true })
+        {
+            var (status, body) = await HandleAsync(detailed, exception, cancellationToken);
 
-        await Assert.That(status).IsEqualTo(StatusCodes.Status409Conflict);
-        await Assert.That(body).DoesNotContain(STORE_KEY);
-        await Assert.That(body).DoesNotContain("change vector");
-        await Assert.That(body).Contains("record-changed");
+            await Assert.That(status).IsEqualTo(StatusCodes.Status409Conflict);
+            await Assert.That(body).DoesNotContain(SENSITIVE_TOKEN);
+            await Assert.That(body).DoesNotContain("change vector");
+            await Assert.That(body).Contains("record-changed");
+        }
     }
 
     [Test]
-    public async Task Production_AnswerCarriesRequestIdToFindTheLoggedException(
+    public async Task DetailedErrorsOff_AnswerCarriesRequestIdToFindTheLoggedException(
         CancellationToken cancellationToken
     )
     {
         var (status, body) = await HandleAsync(
-            Environments.Production,
-            new InvalidOperationException(STORE_KEY),
+            detailed: false,
+            new InvalidOperationException(SENSITIVE_TOKEN),
             cancellationToken
         );
 
@@ -89,7 +84,7 @@ public sealed class GlobalExceptionHandlerLeakTests
     }
 
     [Test]
-    public async Task Production_ValidationMessagesWrittenByTheDeveloperStayVisible(
+    public async Task ValidationMessagesWrittenByTheDeveloperStayVisible(
         CancellationToken cancellationToken
     )
     {
@@ -97,50 +92,40 @@ public sealed class GlobalExceptionHandlerLeakTests
             new FluentValidationFailure("Name", "Name is required."),
         ]);
 
-        var (status, body) = await HandleAsync(
-            Environments.Production,
-            exception,
-            cancellationToken
-        );
+        var (status, body) = await HandleAsync(detailed: false, exception, cancellationToken);
 
         await Assert.That(status).IsEqualTo(StatusCodes.Status400BadRequest);
         await Assert.That(body).Contains("Name is required.");
     }
 
     [Test]
-    [Arguments("Development")]
-    [Arguments("Testing")]
-    public async Task DevelopmentAndTesting_KeepTheExceptionTextForDiagnosis(
-        string environmentName,
+    public async Task DetailedErrorsOn_KeepTheExceptionTextForDiagnosis(
         CancellationToken cancellationToken
     )
     {
         var (_, body) = await HandleAsync(
-            environmentName,
-            new InvalidOperationException($"Document '{STORE_KEY}' is not valid."),
+            detailed: true,
+            new InvalidOperationException($"Document '{SENSITIVE_TOKEN}' is not valid."),
             cancellationToken
         );
 
-        await Assert.That(body).Contains(STORE_KEY);
+        await Assert.That(body).Contains(SENSITIVE_TOKEN);
         await Assert.That(body).Contains(nameof(InvalidOperationException));
     }
 
     private static async Task<(int Status, string Body)> HandleAsync(
-        string environmentName,
+        bool detailed,
         Exception exception,
         CancellationToken cancellationToken
     )
     {
-        var environment = Host.CreateApplicationBuilder(
-            new HostApplicationBuilderSettings { EnvironmentName = environmentName }
-        ).Environment;
         var services = new ServiceCollection()
             .AddLogging()
             .AddProblemDetails()
             .BuildServiceProvider();
         var handler = new GlobalExceptionHandler(
-            NullLogger<GlobalExceptionHandler>.Instance,
-            environment,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<GlobalExceptionHandler>.Instance,
+            Options.Create(new OpenEndpointsOptions { DetailedErrors = detailed }),
             services.GetRequiredService<IProblemDetailsService>()
         );
         using var body = new MemoryStream();

@@ -1,8 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <RootNamespace>MinimalEndpoints.Tests</RootNamespace>
-    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>OpenEndpoints.Tests</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

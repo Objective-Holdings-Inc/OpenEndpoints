@@ -1,4 +1,4 @@
-namespace MinimalEndpoints.Interfaces;
+namespace OpenEndpoints.Interfaces;
 
 public interface IAIEndpoint<TEndpoint, TRequest, TResponse>
     : IRequestResponseEndpoint<TEndpoint, TRequest, TResponse>

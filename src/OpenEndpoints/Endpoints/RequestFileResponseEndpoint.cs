@@ -1,18 +1,17 @@
+using System.Diagnostics.CodeAnalysis;
 using FluentValidation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Minimal.Abstractions.Errors;
-using MinimalEndpoints.Enums;
-using MinimalEndpoints.Errors;
-using MinimalEndpoints.Extensions;
-using MinimalEndpoints.Interfaces;
-using MinimalEndpoints.Models;
+using OpenEndpoints.Abstractions;
+using OpenEndpoints.Enums;
+using OpenEndpoints.Extensions;
+using OpenEndpoints.Interfaces;
+using OpenEndpoints.Models;
 
-namespace MinimalEndpoints.Endpoints;
+namespace OpenEndpoints.Endpoints;
 
 public abstract partial class RequestFileResponseEndpoint<TEndpoint, TRequest>
     : EndpointBase,
@@ -25,6 +24,12 @@ public abstract partial class RequestFileResponseEndpoint<TEndpoint, TRequest>
         CancellationToken cancellationToken
     );
 
+    [RequiresUnreferencedCode(
+        "Generic MapMethods uses RequestDelegateFactory. Generated handlers replace this in a later slice. See docs/aot-baseline.md."
+    )]
+    [RequiresDynamicCode(
+        "Generic MapMethods uses RequestDelegateFactory. Generated handlers replace this in a later slice. See docs/aot-baseline.md."
+    )]
     public static RouteHandlerBuilder Register(IEndpointRouteBuilder builder)
     {
         var handler = MapMethod(builder);
@@ -42,6 +47,12 @@ public abstract partial class RequestFileResponseEndpoint<TEndpoint, TRequest>
         return handler;
     }
 
+    [RequiresUnreferencedCode(
+        "Generic MapMethods uses RequestDelegateFactory. Generated handlers replace this in a later slice. See docs/aot-baseline.md."
+    )]
+    [RequiresDynamicCode(
+        "Generic MapMethods uses RequestDelegateFactory. Generated handlers replace this in a later slice. See docs/aot-baseline.md."
+    )]
     private static RouteHandlerBuilder MapMethod(IEndpointRouteBuilder builder)
     {
         var handler = TEndpoint.Method.ToRequestLocation() switch
@@ -137,9 +148,9 @@ public abstract partial class RequestFileResponseEndpoint<TEndpoint, TRequest>
 
         var result = await endpoint.HandleAsync(request, cancellationToken);
 
-        if (result.Value is MinimalError error)
+        if (result.Value is Outcome outcome)
         {
-            throw error.MapException();
+            throw outcome.MapException();
         }
 
         var file = (FileResponse)result.Value!;
@@ -157,7 +168,7 @@ public abstract partial class RequestFileResponseEndpoint<TEndpoint, TRequest>
                     await file.OnComplete(cancellationToken);
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 Log.TheTemporaryFileCouldNotDeleted(logger, ex);
             }

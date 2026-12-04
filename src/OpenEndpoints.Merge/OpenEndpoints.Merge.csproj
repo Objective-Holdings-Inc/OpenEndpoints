@@ -1,11 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <RootNamespace>OpenApiBuilder</RootNamespace>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <!-- Imported sources compiled with nullable-only warnings-as-errors. S2 raises the gate. -->
-    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-    <WarningsAsErrors>Nullable</WarningsAsErrors>
+    <RootNamespace>OpenEndpoints.Merge</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="11.0.0" />

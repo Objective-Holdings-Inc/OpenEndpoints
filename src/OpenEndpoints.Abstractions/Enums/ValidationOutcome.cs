@@ -1,10 +1,13 @@
 using System.Runtime.Serialization;
 
-namespace Minimal.Abstractions.Enums;
+namespace OpenEndpoints.Abstractions.Enums;
 
 [DataContract]
 public enum ValidationOutcome
 {
+    [EnumMember]
+    None = 0,
+
     [EnumMember]
     Success = 1,
 }

@@ -1,83 +1,22 @@
 using System.Runtime.CompilerServices;
+using OpenEndpoints.Abstractions;
+using OpenEndpoints.Abstractions.Enums;
 
-using Minimal.Abstractions.Enums;
-using Minimal.Abstractions.Errors;
+namespace OpenEndpoints;
 
-using MinimalEndpoints.Errors;
+public interface IEndpointResponseUnion : IUnion { }
 
-namespace MinimalEndpoints;
-
-public interface IEndpointResponseUnion : IUnion
-{
-}
-
-
-public interface IEndpointResponseUnion<TSuccess> : IEndpointResponseUnion
-{
-}
-
-public readonly union EndpointErrorResult(ConflictError, NotFoundError, NotFoundOrSecurityError, SecurityError, ValidationError, BadRequestError, TimeoutError) : IEndpointResponseUnion
-{
-
-}
-
-public readonly union CommonHttpErrors(ConflictError, NotFoundError, NotFoundOrSecurityError, SecurityError, ValidationError, BadRequestError, TimeoutError) : IEndpointResponseUnion
-{
-}
+public interface IEndpointResponseUnion<TSuccess> : IEndpointResponseUnion { }
 
 /// <summary>
-/// Closed HTTP handler outcome. Map to ProblemDetails — never serialize this union to clients.
+/// Closed HTTP handler outcome: the success value or any named <see cref="Outcome"/>.
+/// Map to ProblemDetails — never serialize this union to clients.
 /// </summary>
-public readonly union EndpointResult<TSuccess>(TSuccess, ConflictError, NotFoundError, NotFoundOrSecurityError, SecurityError, ValidationError, BadRequestError, TimeoutError) : IEndpointResponseUnion<TSuccess>
-
-{
-	public static implicit operator EndpointResult<TSuccess>(CommonHttpErrors error) =>
-		error.Value switch
-		{
-			ConflictError value => value,
-			NotFoundError value => value,
-			NotFoundOrSecurityError value => value,
-			SecurityError value => value,
-			ValidationError value => value,
-			BadRequestError value => value,
-			TimeoutError value => value,
-			_ => throw new InvalidOperationException("Unexpected common HTTP error."),
-		};
-}
+public readonly union EndpointResult<TSuccess>(TSuccess, Outcome)
+    : IEndpointResponseUnion<TSuccess> { }
 
 /// <summary>
-/// Compatibility shape for endpoints that have not yet migrated from the legacy
-/// success/error generic result. New endpoints should use <see cref="EndpointSuccessResult"/>.
+/// Handler outcome for endpoints that return no payload on success.
 /// </summary>
-public readonly union EndpointResult<TSuccess, TError>(TSuccess, ConflictError, NotFoundError, NotFoundOrSecurityError, SecurityError, ValidationError, BadRequestError, TimeoutError) : IEndpointResponseUnion<TSuccess>
-{
-	public static implicit operator EndpointResult<TSuccess, TError>(CommonHttpErrors error) =>
-		error.Value switch
-		{
-			ConflictError value => value,
-			NotFoundError value => value,
-			NotFoundOrSecurityError value => value,
-			SecurityError value => value,
-			ValidationError value => value,
-			BadRequestError value => value,
-			TimeoutError value => value,
-			_ => throw new InvalidOperationException("Unexpected common HTTP error."),
-		};
-}
-
-public readonly union EndpointSuccessResult(SuccessOutcome, ConflictError, NotFoundError, NotFoundOrSecurityError, SecurityError, ValidationError, BadRequestError, TimeoutError) : IEndpointResponseUnion<SuccessOutcome>
-{
-	public static implicit operator EndpointSuccessResult(CommonHttpErrors error) =>
-		error.Value switch
-		{
-			ConflictError value => value,
-			NotFoundError value => value,
-			NotFoundOrSecurityError value => value,
-			SecurityError value => value,
-			ValidationError value => value,
-			BadRequestError value => value,
-			TimeoutError value => value,
-			_ => throw new InvalidOperationException("Unexpected common HTTP error."),
-		};
-}
-
+public readonly union EndpointSuccessResult(SuccessOutcome, Outcome)
+    : IEndpointResponseUnion<SuccessOutcome> { }

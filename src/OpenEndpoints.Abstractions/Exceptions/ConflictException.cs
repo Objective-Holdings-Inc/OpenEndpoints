@@ -1,3 +1,12 @@
-namespace Minimal.Abstractions.Exceptions;
+namespace OpenEndpoints.Abstractions.Exceptions;
 
-public sealed class ConflictException(string? message = null) : Exception(message) { }
+public sealed class ConflictException : Exception
+{
+    public ConflictException() { }
+
+    public ConflictException(string? message)
+        : base(message) { }
+
+    public ConflictException(string? message, Exception? innerException)
+        : base(message, innerException) { }
+}

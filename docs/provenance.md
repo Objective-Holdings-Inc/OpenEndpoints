@@ -3,7 +3,8 @@
 The first sources in this repository were imported once, as a fresh tree, from a private
 repository at source commit `9a10ef30eacd4b8ade186df774ecf7673d24a034`. No history was carried
 over. The import is mechanical and byte for byte for every non-project source file, apart from
-the exclusions below.
+the exclusions below. Later slices rename types and drop originating-host coupling; they are
+not byte-identical.
 
 | Source path | Path here |
 | --- | --- |
@@ -15,9 +16,7 @@ the exclusions below.
 
 Project files are rewritten so the tree builds on its own: local project references, pinned
 package versions, `LangVersion` preview (C# `union` types), implicit usings, and
-`InternalsVisibleTo` the new test assembly name. One added file,
-`src/OpenEndpoints/Host/EnvironmentExtensions.cs`, stands in for a single host helper the
-imported exception handler called.
+`InternalsVisibleTo` the new test assembly name.
 
 Excluded from the import:
 

@@ -1,0 +1,17 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <PropertyGroup>
+    <!-- Native AOT and trimming: analyzers on, warnings are errors (TreatWarningsAsErrors is on). -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>true</EnableAotAnalyzer>
+    <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
+    <IsPackable>true</IsPackable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>preview</LangVersion>
+    <!-- Public XML docs land with the public API baseline; CS1591 would fail every imported type. -->
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- Library code has no synchronization context. C# union types cannot override Equals. -->
+    <NoWarn>$(NoWarn);CA2007;CA1815;CA2225;CA1065</NoWarn>
+  </PropertyGroup>
+</Project>

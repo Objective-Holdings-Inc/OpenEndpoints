@@ -1,8 +1,5 @@
-using Minimal.Abstractions.Enums;
-using Minimal.Abstractions.Errors;
+using OpenEndpoints.Abstractions.Enums;
 
-namespace Minimal.Abstractions.Results;
+namespace OpenEndpoints.Abstractions.Results;
 
-public readonly union ValidationResult(ValidationOutcome, ValidationError)
-{
-}
+public readonly union ValidationResult(ValidationOutcome, ValidationError) { }

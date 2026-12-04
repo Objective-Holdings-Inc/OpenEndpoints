@@ -11,19 +11,19 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Minimal.Abstractions.Enums;
-using Minimal.Abstractions.Errors;
-using MinimalEndpoints.Endpoints;
-using MinimalEndpoints.Enums;
-using MinimalEndpoints.Errors;
-using MinimalEndpoints.Extensions;
-using MinimalEndpoints.Interfaces;
-using MinimalEndpoints.Models;
-using MinimalEndpoints.StartupExtensions;
+using OpenEndpoints;
+using OpenEndpoints.Abstractions;
+using OpenEndpoints.Abstractions.Enums;
+using OpenEndpoints.Endpoints;
+using OpenEndpoints.Enums;
+using OpenEndpoints.Extensions;
+using OpenEndpoints.Interfaces;
+using OpenEndpoints.Models;
+using OpenEndpoints.StartupExtensions;
 using TUnit.Assertions;
 using TUnit.Core;
 
-namespace MinimalEndpoints.Tests;
+namespace OpenEndpoints.Tests;
 
 public sealed class EndpointRegistrationCoverageTests
 {
@@ -76,7 +76,7 @@ public sealed class EndpointRegistrationCoverageTests
             new EchoRequest { Name = "" },
             cancellationToken
         );
-        await Assert.That((int)bad.StatusCode).IsEqualTo(StatusCodes.Status400BadRequest);
+        await Assert.That((int)bad.StatusCode).IsEqualTo(StatusCodes.Status422UnprocessableEntity);
     }
 
     [Test]
@@ -425,7 +425,7 @@ public sealed class EndpointRegistrationCoverageTests
             new EchoRequest { Name = "" },
             cancellationToken
         );
-        await Assert.That((int)bad.StatusCode).IsEqualTo(StatusCodes.Status400BadRequest);
+        await Assert.That((int)bad.StatusCode).IsEqualTo(StatusCodes.Status422UnprocessableEntity);
     }
 
     [Test]
@@ -567,20 +567,13 @@ public sealed class EndpointRegistrationCoverageTests
     }
 
     [Test]
-    public async Task Outcome_unit_and_endpoint_result_default_arms(
+    public async Task Endpoint_result_default_is_not_an_outcome(
         CancellationToken cancellationToken = default
     )
     {
         _ = cancellationToken;
-        await Assert.That(OutcomeCases.Unit.Value).IsEqualTo(default);
-
         EndpointResult<string> unset = default;
-        await Assert.That(unset.Value is not MinimalError).IsTrue();
-
-        EndpointResult<string, string> dual = "ok";
-        await Assert.That(dual.Value).IsEqualTo("ok");
-        dual = new NotFoundError("n");
-        await Assert.That(dual.Value is NotFoundError).IsTrue();
+        await Assert.That(unset.Value is not Outcome).IsTrue();
     }
 
     private static async Task AssertOctetStreamBytesProduces(WebApplication app, string route)
@@ -625,7 +618,7 @@ public sealed class EndpointRegistrationCoverageTests
         builder.Services.AddProblemDetails();
         builder.Services.AddAuthentication();
         builder.Services.AddAuthorization();
-        builder.Services.AddExceptionHandler<Handlers.GlobalExceptionHandler>();
+        builder.Services.AddExceptionHandler<OpenEndpoints.Handlers.GlobalExceptionHandler>();
         builder.Services.AddSingleton<IHostEnvironment, TestHostEnvironment>();
         builder.Services.ConfigureEndpoints(assembly);
         builder.Services.AddSingleton<IValidator<EchoRequest>, EchoRequestValidator>();
@@ -647,7 +640,7 @@ public sealed class EndpointRegistrationCoverageTests
 file sealed class TestHostEnvironment : IHostEnvironment
 {
     public string EnvironmentName { get; set; } = Environments.Development;
-    public string ApplicationName { get; set; } = "MinimalEndpoints.Tests";
+    public string ApplicationName { get; set; } = "OpenEndpoints.Tests";
     public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
     public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } =
         new Microsoft.Extensions.FileProviders.NullFileProvider();
@@ -742,7 +735,7 @@ file sealed class MarkPostEndpoint : RequestEndpoint<MarkPostEndpoint, EchoReque
     {
         if (request.Name == "missing")
         {
-            return ValueTask.FromResult<EndpointSuccessResult>(new NotFoundError("gone"));
+            return ValueTask.FromResult<EndpointSuccessResult>(new NotFound("gone"));
         }
 
         return ValueTask.FromResult<EndpointSuccessResult>(new SuccessOutcome());
@@ -856,7 +849,7 @@ file sealed class FileMissingEndpoint : FileResponseEndpoint<FileMissingEndpoint
 
     public override ValueTask<EndpointResult<FileResponse>> HandleAsync(
         CancellationToken cancellationToken
-    ) => ValueTask.FromResult<EndpointResult<FileResponse>>(new NotFoundError("no-file"));
+    ) => ValueTask.FromResult<EndpointResult<FileResponse>>(new NotFound("no-file"));
 }
 
 file sealed class FileFormEndpoint : FileResponseEndpoint<FileFormEndpoint>, IEndpoint
@@ -978,7 +971,7 @@ file static class DownloadHelpers
     {
         if (request.Name == "missing")
         {
-            return ValueTask.FromResult<EndpointResult<FileResponse>>(new NotFoundError("no"));
+            return ValueTask.FromResult<EndpointResult<FileResponse>>(new NotFound("no"));
         }
 
         var bytes = Encoding.UTF8.GetBytes("doc-content");

@@ -1,23 +1,35 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using System.Reflection;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
-using MinimalEndpoints.Endpoints;
-using MinimalEndpoints.Extensions;
-using MinimalEndpoints.Handlers;
-using MinimalEndpoints.Interfaces;
+using Microsoft.Extensions.Hosting;
+using OpenEndpoints.Endpoints;
+using OpenEndpoints.Extensions;
+using OpenEndpoints.Handlers;
+using OpenEndpoints.Interfaces;
 
-namespace MinimalEndpoints.StartupExtensions;
+namespace OpenEndpoints.StartupExtensions;
 
-public static class MinimalEndpointsStartupExtensions
+public static class OpenEndpointsServiceCollectionExtensions
 {
+    [RequiresUnreferencedCode(
+        "Scans assemblies for endpoint types. Generated AddOpenEndpoints() replaces this in a later slice. See docs/aot-baseline.md."
+    )]
+    [RequiresDynamicCode(
+        "Compiles a generic AI function factory per endpoint. Generated closed factories replace this in a later slice. See docs/aot-baseline.md."
+    )]
     public static IServiceCollection ConfigureEndpoints(
         this IServiceCollection services,
         params Assembly[] assemblies
     )
     {
-        //Perfect world this would be a source generator that was registering every one that it found
-        //but this executes once on startup and is very fast because there are very few of them.
+        services
+            .AddOptions<OpenEndpointsOptions>()
+            .Configure<IHostEnvironment>(
+                (options, environment) => options.DetailedErrors = environment.IsDevelopment()
+            );
+
         var endpoints = assemblies
             .SelectMany(a => a.GetTypes())
             .Where(x =>
@@ -56,9 +68,8 @@ public static class MinimalEndpointsStartupExtensions
                 .MakeGenericMethod(aiEndpointGenericArguments);
             var createAIFunction = CompileToAIFunctionFactory(toAIFunction, endpointType);
 
-            services.AddKeyedScoped(
-                endpointType.Name,
-                (sp, _) => createAIFunction(sp.GetRequiredService(endpointType))
+            services.AddKeyedScoped(endpointType.Name, (sp, _) =>
+                createAIFunction(sp.GetRequiredService(endpointType))
             );
         }
 
@@ -68,6 +79,9 @@ public static class MinimalEndpointsStartupExtensions
         return services;
     }
 
+    [RequiresDynamicCode(
+        "Expression.Compile of the AI function factory. Generated closed factories replace this in a later slice. See docs/aot-baseline.md."
+    )]
     private static Func<object, AIFunction> CompileToAIFunctionFactory(
         MethodInfo toAIFunctionMethod,
         Type endpointType

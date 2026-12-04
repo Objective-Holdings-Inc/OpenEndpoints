@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security;
+using System.Text.Json;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -8,10 +9,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
-using Minimal.Abstractions.Exceptions;
-using MinimalEndpoints.Enums;
-using MinimalEndpoints.Extensions;
-using MinimalEndpoints.Handlers;
+using Microsoft.Extensions.Options;
+using OpenEndpoints;
+using OpenEndpoints.Abstractions.Exceptions;
+using OpenEndpoints.Enums;
+using OpenEndpoints.Extensions;
+using OpenEndpoints.Handlers;
 using TUnit.Assertions;
 using TUnit.Core;
 using DataAnnotationsValidationResult = System.ComponentModel.DataAnnotations.ValidationResult;
@@ -19,7 +22,7 @@ using FluentValidationException = FluentValidation.ValidationException;
 using FluentValidationFailure = FluentValidation.Results.ValidationFailure;
 using ValidationException = System.ComponentModel.DataAnnotations.ValidationException;
 
-namespace MinimalEndpoints.Tests;
+namespace OpenEndpoints.Tests;
 
 public sealed class ExceptionAndHandlerCoverageTests
 {
@@ -29,15 +32,14 @@ public sealed class ExceptionAndHandlerCoverageTests
     )
     {
         _ = cancellationToken;
-        var env = new TestHostEnvironment { EnvironmentName = Environments.Development };
 
-        var security = new UnauthorizedAccessException("no").ProcessException(env);
+        var security = new UnauthorizedAccessException("no").ProcessException(detailed: true);
         await Assert.That(await StatusOf(security)).IsEqualTo(StatusCodes.Status403Forbidden);
 
-        var notFound = new NotFoundException("missing").ProcessException(env);
+        var notFound = new NotFoundException("missing").ProcessException(detailed: true);
         await Assert.That(await StatusOf(notFound)).IsEqualTo(StatusCodes.Status404NotFound);
 
-        var conflict = new ConflictException("dup").ProcessException(env);
+        var conflict = new ConflictException("dup").ProcessException(detailed: true);
         await Assert.That(await StatusOf(conflict)).IsEqualTo(StatusCodes.Status409Conflict);
     }
 
@@ -47,20 +49,19 @@ public sealed class ExceptionAndHandlerCoverageTests
     )
     {
         _ = cancellationToken;
-        var env = new TestHostEnvironment { EnvironmentName = Environments.Production };
 
         var dataAnnotations = new ValidationException(
             new DataAnnotationsValidationResult("bad", ["Name"]),
             null,
             null
-        ).ProcessException(env);
+        ).ProcessException(detailed: false);
         await Assert
             .That(await StatusOf(dataAnnotations))
             .IsEqualTo(StatusCodes.Status400BadRequest);
 
         var fluent = new FluentValidationException([
             new FluentValidationFailure("Name", "required"),
-        ]).ProcessException(env);
+        ]).ProcessException(detailed: false);
         await Assert.That(await StatusOf(fluent)).IsEqualTo(StatusCodes.Status400BadRequest);
     }
 
@@ -70,31 +71,36 @@ public sealed class ExceptionAndHandlerCoverageTests
     )
     {
         _ = cancellationToken;
-        var env = new TestHostEnvironment { EnvironmentName = Environments.Development };
 
         var aggSecurity = new AggregateException(
             new InvalidOperationException("x"),
             new SecurityException("sec")
-        ).ProcessException(env);
+        ).ProcessException(detailed: true);
         await Assert.That(await StatusOf(aggSecurity)).IsEqualTo(StatusCodes.Status403Forbidden);
 
-        var aggNotFound = new AggregateException(new NotFoundException("n")).ProcessException(env);
+        var aggNotFound = new AggregateException(new NotFoundException("n")).ProcessException(
+            detailed: true
+        );
         await Assert.That(await StatusOf(aggNotFound)).IsEqualTo(StatusCodes.Status404NotFound);
 
-        var aggConflict = new AggregateException(new ConflictException("c")).ProcessException(env);
+        var aggConflict = new AggregateException(new ConflictException("c")).ProcessException(
+            detailed: true
+        );
         await Assert.That(await StatusOf(aggConflict)).IsEqualTo(StatusCodes.Status409Conflict);
 
         var aggDataAnn = new AggregateException(
             new ValidationException(new DataAnnotationsValidationResult("v", ["A"]), null, null)
-        ).ProcessException(env);
+        ).ProcessException(detailed: true);
         await Assert.That(await StatusOf(aggDataAnn)).IsEqualTo(StatusCodes.Status400BadRequest);
 
         var aggFluent = new AggregateException(
             new FluentValidationException([new FluentValidationFailure("B", "req")])
-        ).ProcessException(env);
+        ).ProcessException(detailed: true);
         await Assert.That(await StatusOf(aggFluent)).IsEqualTo(StatusCodes.Status400BadRequest);
 
-        var aggDefault = new AggregateException(new UnmappedException("z")).ProcessException(env);
+        var aggDefault = new AggregateException(new UnmappedException("z")).ProcessException(
+            detailed: true
+        );
         await Assert.That(await StatusOf(aggDefault)).IsEqualTo(StatusCodes.Status400BadRequest);
     }
 
@@ -104,23 +110,20 @@ public sealed class ExceptionAndHandlerCoverageTests
     )
     {
         _ = cancellationToken;
-        var env = new TestHostEnvironment { EnvironmentName = Environments.Production };
-        var result = new UnmappedException("boom").ProcessException(env);
+        var result = new UnmappedException("boom").ProcessException(detailed: false);
         await Assert.That(await StatusOf(result)).IsEqualTo(StatusCodes.Status400BadRequest);
     }
 
     [Test]
-    public async Task ExceptionExtensions_description_varies_by_environment(
+    public async Task ExceptionExtensions_description_varies_by_detail_flag(
         CancellationToken cancellationToken = default
     )
     {
         _ = cancellationToken;
         var ex = new InvalidOperationException("msg");
-        var prod = new TestHostEnvironment { EnvironmentName = Environments.Production };
-        var dev = new TestHostEnvironment { EnvironmentName = Environments.Development };
 
-        await Assert.That(ex.GetDescription(prod)).IsEqualTo("msg");
-        await Assert.That(ex.GetDescription(dev)).Contains("Message:");
+        await Assert.That(ex.GetDescription(detailed: false)).IsEqualTo("msg");
+        await Assert.That(ex.GetDescription(detailed: true)).Contains("Message:");
         await Assert.That(ex.GetFullDescription(multiLine: false)).Contains("msg");
         await Assert.That(ex.GetFullDescription(multiLine: true)).Contains("Stack Trace:");
     }
@@ -130,12 +133,7 @@ public sealed class ExceptionAndHandlerCoverageTests
         CancellationToken cancellationToken = default
     )
     {
-        var env = new TestHostEnvironment { EnvironmentName = Environments.Development };
-        var handler = new GlobalExceptionHandler(
-            NullLogger<GlobalExceptionHandler>.Instance,
-            env,
-            new CapturingProblemDetailsService()
-        );
+        var handler = CreateHandler(detailed: true);
 
         await AssertHandled(handler, new ValidationException("ve"), cancellationToken);
         await AssertHandled(
@@ -155,7 +153,7 @@ public sealed class ExceptionAndHandlerCoverageTests
         await AssertHandled(handler, new UnmappedException("e"), cancellationToken);
         await AssertHandled(
             handler,
-            new System.Text.Json.JsonException(
+            new JsonException(
                 "JSON deserialization for type 'ResetPasswordDto' was missing required properties including: 'UserName'."
             ),
             cancellationToken
@@ -167,21 +165,16 @@ public sealed class ExceptionAndHandlerCoverageTests
         CancellationToken cancellationToken = default
     )
     {
-        var env = new TestHostEnvironment { EnvironmentName = Environments.Development };
-        var handler = new GlobalExceptionHandler(
-            NullLogger<GlobalExceptionHandler>.Instance,
-            env,
-            new CapturingProblemDetailsService()
-        );
+        var handler = CreateHandler(detailed: true);
         var context = new DefaultHttpContext
         {
             RequestServices = new ServiceCollection().AddLogging().BuildServiceProvider(),
         };
         context.Request.Method = "POST";
-        context.Request.Path = "/contacts/v1/ResetPassword";
+        context.Request.Path = "/accounts/v1/ResetPassword";
         var handled = await handler.TryHandleAsync(
             context,
-            new System.Text.Json.JsonException(
+            new JsonException(
                 "JSON deserialization for type 'ResetPasswordDto' was missing required properties including: 'UserName'."
             ),
             cancellationToken
@@ -195,23 +188,18 @@ public sealed class ExceptionAndHandlerCoverageTests
         CancellationToken cancellationToken = default
     )
     {
-        var env = new TestHostEnvironment { EnvironmentName = Environments.Production };
-        var handler = new GlobalExceptionHandler(
-            NullLogger<GlobalExceptionHandler>.Instance,
-            env,
-            new CapturingProblemDetailsService()
-        );
+        var handler = CreateHandler(detailed: false);
         var context = new DefaultHttpContext
         {
             RequestServices = new ServiceCollection().AddLogging().BuildServiceProvider(),
         };
         context.Request.Method = "POST";
         context.Request.Path = "/contacts/v1/CallLogs/upsert";
-        // What ASP.NET throws when the body is JSON that is missing a required member (#2275).
+        // ASP.NET throws this when the body is JSON that is missing a required member.
         var exception = new BadHttpRequestException(
             "Failed to read parameter \"CallLogDto request\" from the request body as JSON.",
             StatusCodes.Status400BadRequest,
-            new System.Text.Json.JsonException(
+            new JsonException(
                 "JSON deserialization for type 'CallLogDto' was missing required properties including: 'durationMicroseconds'."
             )
         );
@@ -227,12 +215,7 @@ public sealed class ExceptionAndHandlerCoverageTests
         CancellationToken cancellationToken = default
     )
     {
-        var env = new TestHostEnvironment();
-        var handler = new GlobalExceptionHandler(
-            NullLogger<GlobalExceptionHandler>.Instance,
-            env,
-            new CapturingProblemDetailsService()
-        );
+        var handler = CreateHandler(detailed: false);
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
         var context = new DefaultHttpContext { RequestAborted = cts.Token };
@@ -249,14 +232,8 @@ public sealed class ExceptionAndHandlerCoverageTests
         CancellationToken cancellationToken = default
     )
     {
-        var env = new TestHostEnvironment();
-        var handler = new GlobalExceptionHandler(
-            NullLogger<GlobalExceptionHandler>.Instance,
-            env,
-            new CapturingProblemDetailsService()
-        );
+        var handler = CreateHandler(detailed: false);
         var context = new DefaultHttpContext();
-        // DefaultHttpContext only flips HasStarted after the first write.
         context.Features.Set<IHttpResponseFeature>(new StartedHttpResponseFeature());
         await Assert.That(context.Response.HasStarted).IsTrue();
         var handled = await handler.TryHandleAsync(
@@ -304,6 +281,13 @@ public sealed class ExceptionAndHandlerCoverageTests
             .That(() => ((EndpointMethods)999).ToRequestLocation())
             .Throws<ArgumentOutOfRangeException>();
     }
+
+    private static GlobalExceptionHandler CreateHandler(bool detailed) =>
+        new(
+            NullLogger<GlobalExceptionHandler>.Instance,
+            Options.Create(new OpenEndpointsOptions { DetailedErrors = detailed }),
+            new CapturingProblemDetailsService()
+        );
 
     private static async Task AssertHandled(
         GlobalExceptionHandler handler,
@@ -354,8 +338,8 @@ public sealed class ExceptionAndHandlerCoverageTests
 
         public ValueTask<bool> TryWriteAsync(ProblemDetailsContext context)
         {
-            context.HttpContext.Response.StatusCode =
-                context.ProblemDetails.Status ?? StatusCodes.Status500InternalServerError;
+            context.HttpContext.Response.StatusCode = context.ProblemDetails.Status
+                ?? StatusCodes.Status500InternalServerError;
             return ValueTask.FromResult(true);
         }
     }
@@ -364,13 +348,5 @@ public sealed class ExceptionAndHandlerCoverageTests
     {
         public System.Diagnostics.Activity Activity { get; set; } =
             new System.Diagnostics.Activity("test");
-    }
-
-    private sealed class TestHostEnvironment : IHostEnvironment
-    {
-        public string EnvironmentName { get; set; } = Environments.Development;
-        public string ApplicationName { get; set; } = nameof(Tests);
-        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
-        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
 }
