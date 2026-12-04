@@ -59,6 +59,10 @@ public sealed class DocumentShapeTests
         await Assert.That(json.Contains("\"500\"", StringComparison.Ordinal)).IsTrue();
         await Assert.That(json.Contains("ThingDto", StringComparison.Ordinal)).IsTrue();
         await Assert.That(json.Contains("\"bearer\"", StringComparison.Ordinal)).IsTrue();
+        using var document = JsonDocument.Parse(json);
+        await Assert.That(document.RootElement.TryGetProperty("servers", out _)).IsFalse();
+        await Assert.That(json.Contains("localhost", StringComparison.OrdinalIgnoreCase)).IsFalse();
+        await Assert.That(json.Contains("127.0.0.1", StringComparison.Ordinal)).IsFalse();
     }
 
     [Test]

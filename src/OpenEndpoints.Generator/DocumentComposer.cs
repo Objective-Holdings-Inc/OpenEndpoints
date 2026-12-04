@@ -40,7 +40,7 @@ internal static class DocumentComposer
             groups[symbol] = GroupGraph.Read(symbol, compilation, diagnostics);
         }
 
-        var schemas = new SchemaWalker(diagnostics, options.GenericNaming);
+        var schemas = new SchemaWalker(diagnostics, options);
         var operations = new List<OperationModel>();
         var seen = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
         var registeredAsSub = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
@@ -102,6 +102,12 @@ internal static class DocumentComposer
                 return byPath != 0 ? byPath : string.CompareOrdinal(a.HttpMethod, b.HttpMethod);
             }
         );
+
+        IncludeMarkedTypes(compilation.Assembly.GlobalNamespace, schemas);
+        foreach (var pair in options.Profile.ExtraSchemas)
+        {
+            schemas.TryReserveExtra(pair.Key, "profile extraSchemas." + pair.Key, Location.None);
+        }
 
         if (diagnostics.Count > 0)
         {
@@ -168,6 +174,42 @@ internal static class DocumentComposer
             }
 
             WalkGroup(sub, composed, groups, endpoints, schemas, operations, seen, diagnostics);
+        }
+    }
+
+    private static void IncludeMarkedTypes(INamespaceSymbol ns, SchemaWalker schemas)
+    {
+        foreach (var type in ns.GetTypeMembers())
+        {
+            IncludeMarked(type, schemas);
+        }
+
+        foreach (var child in ns.GetNamespaceMembers())
+        {
+            IncludeMarkedTypes(child, schemas);
+        }
+    }
+
+    private static void IncludeMarked(INamedTypeSymbol type, SchemaWalker schemas)
+    {
+        foreach (var attribute in type.GetAttributes())
+        {
+            var name = attribute.AttributeClass?.ToDisplayString();
+            if (
+                name
+                is "OpenEndpoints.Abstractions.IncludeInOpenApiAttribute"
+                    or "OpenEndpoints.IncludeInOpenApiAttribute"
+            )
+            {
+                var location = type.Locations.Length == 0 ? Location.None : type.Locations[0];
+                schemas.Include(type, location);
+                break;
+            }
+        }
+
+        foreach (var nested in type.GetTypeMembers())
+        {
+            IncludeMarked(nested, schemas);
         }
     }
 

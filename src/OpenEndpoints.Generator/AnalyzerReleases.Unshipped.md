@@ -15,3 +15,5 @@ OE0007 | OpenEndpoints.OpenApi | Error | roles-not-constant
 OE0008 | OpenEndpoints.OpenApi | Error | tags-or-obsolete-not-constant
 OE0009 | OpenEndpoints.OpenApi | Error | type-not-describable
 OE0010 | OpenEndpoints.OpenApi | Error | registration-not-static
+OE0020 | OpenEndpoints.OpenApi | Error | schema-name-collision
+OE0021 | OpenEndpoints.OpenApi | Error | profile-invalid

@@ -19,24 +19,62 @@ internal static class OpenApiDocumentBuilder
         json.Name("info");
         json.BeginObject();
         json.Name("title");
-        json.String(options.Title);
+        json.String(options.Profile.Title ?? options.Title);
+        if (!string.IsNullOrEmpty(options.Profile.Description))
+        {
+            json.Name("description");
+            json.String(options.Profile.Description!);
+        }
+
         json.Name("version");
-        json.String(options.Version);
+        json.String(options.Profile.Version ?? options.Version);
         json.EndObject();
         json.Name("jsonSchemaDialect");
         json.String("https://spec.openapis.org/oas/3.2/dialect/2025-09-17");
-        WritePaths(json, operations);
+        WriteServers(json, options.Profile);
+        WritePaths(json, operations, options);
         json.Name("components");
         json.BeginObject();
-        WriteSchemas(json, schemas);
+        WriteSchemas(json, schemas, operations, options);
         WriteResponses(json);
-        WriteSecuritySchemes(json);
+        WriteSecuritySchemes(json, options.Profile);
         json.EndObject();
         json.EndObject();
         return json.ToString() + "\n";
     }
 
-    private static void WritePaths(JsonText json, IReadOnlyList<OperationModel> operations)
+    private static void WriteServers(JsonText json, DocumentProfile profile)
+    {
+        // Omit servers unless the profile supplies them. Never bake localhost or a port.
+        if (profile.Servers.Count == 0)
+        {
+            return;
+        }
+
+        json.Name("servers");
+        json.BeginArray();
+        foreach (var server in profile.Servers)
+        {
+            json.BeginObject();
+            json.Name("url");
+            json.String(server.Url);
+            if (!string.IsNullOrEmpty(server.Description))
+            {
+                json.Name("description");
+                json.String(server.Description!);
+            }
+
+            json.EndObject();
+        }
+
+        json.EndArray();
+    }
+
+    private static void WritePaths(
+        JsonText json,
+        IReadOnlyList<OperationModel> operations,
+        DocumentOptions options
+    )
     {
         var byPath = new SortedDictionary<string, List<OperationModel>>(StringComparer.Ordinal);
         foreach (var operation in operations)
@@ -60,7 +98,7 @@ internal static class OpenApiDocumentBuilder
             foreach (var operation in pair.Value)
             {
                 json.Name(operation.HttpMethod);
-                WriteOperation(json, operation);
+                WriteOperation(json, operation, options);
             }
 
             json.EndObject();
@@ -69,7 +107,11 @@ internal static class OpenApiDocumentBuilder
         json.EndObject();
     }
 
-    private static void WriteOperation(JsonText json, OperationModel operation)
+    private static void WriteOperation(
+        JsonText json,
+        OperationModel operation,
+        DocumentOptions options
+    )
     {
         json.BeginObject();
         json.Name("operationId");
@@ -106,7 +148,7 @@ internal static class OpenApiDocumentBuilder
                 json.Name("required");
                 json.Boolean(parameter.Required);
                 json.Name("schema");
-                WriteSchemaRef(json, parameter.Schema);
+                WriteSchemaRef(json, parameter.Schema, options);
                 json.EndObject();
             }
 
@@ -124,7 +166,7 @@ internal static class OpenApiDocumentBuilder
             json.Name(operation.BodyMediaType);
             json.BeginObject();
             json.Name("schema");
-            WriteSchemaRef(json, operation.Body);
+            WriteSchemaRef(json, operation.Body, options);
             json.EndObject();
             json.EndObject();
             json.EndObject();
@@ -143,7 +185,7 @@ internal static class OpenApiDocumentBuilder
         json.Name("schema");
         if (operation.Success is not null)
         {
-            WriteSchemaRef(json, operation.Success);
+            WriteSchemaRef(json, operation.Success, options);
         }
         else
         {
@@ -185,7 +227,7 @@ internal static class OpenApiDocumentBuilder
         if (!operation.Endpoint.IsAnonymous)
         {
             json.BeginObject();
-            json.Name("bearer");
+            json.Name(options.Profile.SecuritySchemeName);
             json.BeginArray();
             json.EndArray();
             json.EndObject();
@@ -203,35 +245,62 @@ internal static class OpenApiDocumentBuilder
         json.EndObject();
     }
 
-    private static void WriteSchemas(JsonText json, SchemaWalker schemas)
+    private static void WriteSchemas(
+        JsonText json,
+        SchemaWalker schemas,
+        IReadOnlyList<OperationModel> operations,
+        DocumentOptions options
+    )
     {
         json.Name("schemas");
         json.BeginObject();
-        WriteProblemDetails(json);
+        WriteProblemDetails(json, operations);
         WriteValidationProblemDetails(json);
         var names = new List<string>(schemas.Schemas.Keys);
         names.Sort(StringComparer.Ordinal);
         foreach (var name in names)
         {
             json.Name(name);
-            WriteSchemaObject(json, schemas.Schemas[name]);
+            WriteSchemaObject(json, schemas.Schemas[name], options);
+        }
+
+        var extra = new List<string>(options.Profile.ExtraSchemas.Keys);
+        extra.Sort(StringComparer.Ordinal);
+        foreach (var name in extra)
+        {
+            json.Name(name);
+            options.Profile.ExtraSchemas[name].WriteTo(json);
         }
 
         json.EndObject();
     }
 
-    private static void WriteSchemaObject(JsonText json, SchemaObject schema)
+    private static void WriteSchemaObject(
+        JsonText json,
+        SchemaObject schema,
+        DocumentOptions options
+    )
     {
         json.BeginObject();
         if (schema.Kind == "enum")
         {
             json.Name("type");
-            json.String("integer");
+            json.String(schema.EnumAsString ? "string" : "integer");
             json.Name("enum");
             json.BeginArray();
-            foreach (var value in schema.EnumValues)
+            if (schema.EnumAsString)
             {
-                json.Number(value);
+                foreach (var name in schema.EnumNames)
+                {
+                    json.String(name);
+                }
+            }
+            else
+            {
+                foreach (var value in schema.EnumValues)
+                {
+                    json.Number(value);
+                }
             }
 
             json.EndArray();
@@ -241,14 +310,111 @@ internal static class OpenApiDocumentBuilder
             return;
         }
 
+        if (schema.Kind == "oneOf")
+        {
+            json.Name("oneOf");
+            json.BeginArray();
+            foreach (var item in schema.OneOf)
+            {
+                WriteSchemaRef(json, item, options);
+            }
+
+            json.EndArray();
+            if (schema.IsUnion)
+            {
+                json.Name("x-union");
+                json.Boolean(true);
+            }
+
+            if (schema.DiscriminatorProperty is not null)
+            {
+                json.Name("discriminator");
+                json.BeginObject();
+                json.Name("propertyName");
+                json.String(schema.DiscriminatorProperty);
+                json.Name("mapping");
+                json.BeginObject();
+                foreach (var mapping in schema.DiscriminatorMapping)
+                {
+                    json.Name(mapping.Key);
+                    json.String("#/components/schemas/" + mapping.SchemaName);
+                }
+
+                json.EndObject();
+                if (schema.DefaultMapping is not null)
+                {
+                    json.Name("defaultMapping");
+                    json.String("#/components/schemas/" + schema.DefaultMapping);
+                }
+
+                json.EndObject();
+            }
+
+            json.EndObject();
+            return;
+        }
+
+        if (schema.Kind == "template")
+        {
+            json.Name("type");
+            json.String("object");
+            json.Name("x-openendpoints-generic-template");
+            json.BeginObject();
+            json.Name("parameters");
+            json.Strings(schema.TemplateParameters);
+            json.EndObject();
+            json.Name("$defs");
+            json.BeginObject();
+            foreach (var parameter in schema.TemplateParameters)
+            {
+                json.Name(parameter);
+                json.BeginObject();
+                json.Name("$dynamicAnchor");
+                json.String(parameter);
+                json.EndObject();
+            }
+
+            json.EndObject();
+            WriteObjectShape(json, schema, options);
+            json.EndObject();
+            return;
+        }
+
         json.Name("type");
         json.String("object");
+        WriteObjectShape(json, schema, options);
+        if (schema.GenericTemplate is not null)
+        {
+            json.Name("x-openendpoints-generic");
+            json.BeginObject();
+            json.Name("template");
+            json.String(schema.GenericTemplate);
+            json.Name("args");
+            json.BeginArray();
+            foreach (var arg in schema.GenericArgs)
+            {
+                WriteSchemaRef(json, arg, options);
+            }
+
+            json.EndArray();
+            json.EndObject();
+        }
+
+        json.EndObject();
+    }
+
+    private static void WriteObjectShape(
+        JsonText json,
+        SchemaObject schema,
+        DocumentOptions options
+    )
+    {
         json.Name("properties");
         json.BeginObject();
         foreach (var property in schema.Properties)
         {
             json.Name(property.Name);
-            WriteSchemaRef(json, property.Schema);
+            WriteSchemaRef(json, property.Schema, options);
         }
 
         json.EndObject();
@@ -257,13 +423,60 @@ internal static class OpenApiDocumentBuilder
             json.Name("required");
             json.Strings(schema.Required);
         }
-
-        json.EndObject();
     }
 
-    private static void WriteSchemaRef(JsonText json, SchemaRef schema)
+    private static void WriteSchemaRef(JsonText json, SchemaRef schema, DocumentOptions options)
     {
+        if (schema.Kind == "literal" && schema.Literal is not null)
+        {
+            WriteLiteral(json, schema.Literal, schema.Nullable, options);
+            return;
+        }
+
         json.BeginObject();
+        if (schema.Kind == "dynamicRef" && schema.DynamicAnchor is not null)
+        {
+            if (schema.Nullable)
+            {
+                json.Name("anyOf");
+                json.BeginArray();
+                json.BeginObject();
+                json.Name("$dynamicRef");
+                json.String("#" + schema.DynamicAnchor);
+                json.EndObject();
+                json.BeginObject();
+                json.Name("type");
+                json.String("null");
+                json.EndObject();
+                json.EndArray();
+                WriteNullableExtras(json, true, options);
+            }
+            else
+            {
+                json.Name("$dynamicRef");
+                json.String("#" + schema.DynamicAnchor);
+            }
+
+            json.EndObject();
+            return;
+        }
+
+        if (schema.Kind == "oneOf" && schema.OneOf is not null)
+        {
+            json.Name("oneOf");
+            json.BeginArray();
+            foreach (var item in schema.OneOf)
+            {
+                WriteSchemaRef(json, item, options);
+            }
+
+            json.EndArray();
+            json.Name("x-union");
+            json.Boolean(true);
+            json.EndObject();
+            return;
+        }
+
         if (schema.Kind == "ref" && schema.ComponentName is not null)
         {
             if (schema.Nullable)
@@ -271,19 +484,18 @@ internal static class OpenApiDocumentBuilder
                 json.Name("anyOf");
                 json.BeginArray();
                 json.BeginObject();
-                json.Name("$ref");
-                json.String("#/components/schemas/" + schema.ComponentName);
+                WriteComponentRef(json, schema, options);
                 json.EndObject();
                 json.BeginObject();
                 json.Name("type");
                 json.String("null");
                 json.EndObject();
                 json.EndArray();
+                WriteNullableExtras(json, true, options);
             }
             else
             {
-                json.Name("$ref");
-                json.String("#/components/schemas/" + schema.ComponentName);
+                WriteComponentRef(json, schema, options);
             }
 
             json.EndObject();
@@ -292,11 +504,11 @@ internal static class OpenApiDocumentBuilder
 
         if (schema.Kind == "array")
         {
-            WriteType(json, "array", schema.Nullable);
+            WriteType(json, "array", schema.Nullable, options);
             json.Name("items");
             if (schema.Item is not null)
             {
-                WriteSchemaRef(json, schema.Item);
+                WriteSchemaRef(json, schema.Item, options);
             }
             else
             {
@@ -316,11 +528,11 @@ internal static class OpenApiDocumentBuilder
 
         if (schema.Kind == "map")
         {
-            WriteType(json, "object", schema.Nullable);
+            WriteType(json, "object", schema.Nullable, options);
             json.Name("additionalProperties");
             if (schema.Additional is not null)
             {
-                WriteSchemaRef(json, schema.Additional);
+                WriteSchemaRef(json, schema.Additional, options);
             }
             else
             {
@@ -332,9 +544,52 @@ internal static class OpenApiDocumentBuilder
             return;
         }
 
+        if (schema.Kind == "object")
+        {
+            WriteType(json, "object", schema.Nullable, options);
+            if (schema.Properties is not null)
+            {
+                json.Name("properties");
+                json.BeginObject();
+                foreach (var property in schema.Properties)
+                {
+                    json.Name(property.Name);
+                    WriteSchemaRef(json, property.Schema, options);
+                }
+
+                json.EndObject();
+            }
+
+            if (schema.ObjectRequired is { Count: > 0 })
+            {
+                json.Name("required");
+                json.Strings(schema.ObjectRequired);
+            }
+
+            if (schema.GenericArgs is { Count: > 0 } && schema.GenericTemplate is not null)
+            {
+                json.Name("x-openendpoints-generic");
+                json.BeginObject();
+                json.Name("template");
+                json.String(schema.GenericTemplate);
+                json.Name("args");
+                json.BeginArray();
+                foreach (var arg in schema.GenericArgs)
+                {
+                    WriteSchemaRef(json, arg, options);
+                }
+
+                json.EndArray();
+                json.EndObject();
+            }
+
+            json.EndObject();
+            return;
+        }
+
         if (schema.Type is not null)
         {
-            WriteType(json, schema.Type, schema.Nullable);
+            WriteType(json, schema.Type, schema.Nullable, options);
         }
 
         if (schema.Format is not null)
@@ -343,10 +598,83 @@ internal static class OpenApiDocumentBuilder
             json.String(schema.Format);
         }
 
+        if (schema.Const is not null)
+        {
+            json.Name("const");
+            json.String(schema.Const);
+        }
+
         json.EndObject();
     }
 
-    private static void WriteType(JsonText json, string type, bool nullable)
+    private static void WriteComponentRef(JsonText json, SchemaRef schema, DocumentOptions options)
+    {
+        var name = schema.ComponentName;
+        if (name is null)
+        {
+            return;
+        }
+
+        json.Name("$ref");
+        json.String("#/components/schemas/" + name);
+        if (schema.GenericArgs is null || schema.GenericArgs.Count == 0)
+        {
+            return;
+        }
+
+        json.Name("x-openendpoints-generic");
+        json.BeginObject();
+        json.Name("template");
+        json.String(name);
+        json.Name("args");
+        json.BeginArray();
+        foreach (var arg in schema.GenericArgs)
+        {
+            WriteSchemaRef(json, arg, options);
+        }
+
+        json.EndArray();
+        json.EndObject();
+    }
+
+    private static void WriteLiteral(
+        JsonText json,
+        JsonValue literal,
+        bool nullable,
+        DocumentOptions options
+    )
+    {
+        if (literal.Kind != JsonKind.Object || literal.Object is null)
+        {
+            literal.WriteTo(json);
+            return;
+        }
+
+        json.BeginObject();
+        foreach (var pair in literal.Object)
+        {
+            json.Name(pair.Key);
+            pair.Value.WriteTo(json);
+        }
+
+        if (nullable && !literal.Object.ContainsKey("type"))
+        {
+            WriteType(json, "object", true, options);
+        }
+        else if (nullable)
+        {
+            WriteNullableExtras(json, true, options);
+        }
+
+        json.EndObject();
+    }
+
+    private static void WriteType(
+        JsonText json,
+        string type,
+        bool nullable,
+        DocumentOptions options
+    )
     {
         json.Name("type");
         if (nullable)
@@ -355,6 +683,7 @@ internal static class OpenApiDocumentBuilder
             json.String(type);
             json.String("null");
             json.EndArray();
+            WriteNullableExtras(json, true, options);
         }
         else
         {
@@ -362,7 +691,16 @@ internal static class OpenApiDocumentBuilder
         }
     }
 
-    private static void WriteProblemDetails(JsonText json)
+    private static void WriteNullableExtras(JsonText json, bool nullable, DocumentOptions options)
+    {
+        if (nullable && options.Profile.LegacyNullableExtension)
+        {
+            json.Name("nullable");
+            json.Boolean(true);
+        }
+    }
+
+    private static void WriteProblemDetails(JsonText json, IReadOnlyList<OperationModel> operations)
     {
         json.Name("ProblemDetails");
         json.BeginObject();
@@ -383,9 +721,54 @@ internal static class OpenApiDocumentBuilder
         WriteStringProperty(json, "instance");
         json.EndObject();
         json.Name("x-problem-types");
-        json.BeginArray();
-        json.EndArray();
+        var names = ProblemTypeNames(operations);
+        json.Strings(names);
         json.EndObject();
+    }
+
+    private static List<string> ProblemTypeNames(IReadOnlyList<OperationModel> operations)
+    {
+        var names = new SortedSet<string>(StringComparer.Ordinal)
+        {
+            "ValidationError",
+            "InternalServerError",
+        };
+        foreach (var operation in operations)
+        {
+            foreach (var code in operation.Endpoint.Problems)
+            {
+                names.Add(OutcomeName(code));
+            }
+        }
+
+        return new List<string>(names);
+    }
+
+    private static string OutcomeName(int status)
+    {
+        switch (status)
+        {
+            case 400:
+                return "BadRequest";
+            case 401:
+                return "Unauthorized";
+            case 403:
+                return "Forbidden";
+            case 404:
+                return "NotFound";
+            case 408:
+                return "RequestTimeout";
+            case 409:
+                return "Conflict";
+            case 422:
+                return "UnprocessableEntity";
+            case 429:
+                return "TooManyRequests";
+            case 500:
+                return "InternalServerError";
+            default:
+                return "Status" + status.ToString(CultureInfo.InvariantCulture);
+        }
     }
 
     private static void WriteValidationProblemDetails(JsonText json)
@@ -470,17 +853,31 @@ internal static class OpenApiDocumentBuilder
         json.EndObject();
     }
 
-    private static void WriteSecuritySchemes(JsonText json)
+    private static void WriteSecuritySchemes(JsonText json, DocumentProfile profile)
     {
         json.Name("securitySchemes");
         json.BeginObject();
-        json.Name("bearer");
-        json.BeginObject();
-        json.Name("type");
-        json.String("http");
-        json.Name("scheme");
-        json.String("bearer");
-        json.EndObject();
+        if (profile.SecuritySchemes.Count == 0)
+        {
+            json.Name("bearer");
+            json.BeginObject();
+            json.Name("type");
+            json.String("http");
+            json.Name("scheme");
+            json.String("bearer");
+            json.EndObject();
+        }
+        else
+        {
+            var names = new List<string>(profile.SecuritySchemes.Keys);
+            names.Sort(StringComparer.Ordinal);
+            foreach (var name in names)
+            {
+                json.Name(name);
+                profile.SecuritySchemes[name].WriteTo(json);
+            }
+        }
+
         json.EndObject();
     }
 }

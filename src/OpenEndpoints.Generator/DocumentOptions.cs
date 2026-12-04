@@ -4,12 +4,25 @@ namespace OpenEndpoints.Generator;
 internal sealed class DocumentOptions
 {
     internal DocumentOptions(bool enabled, string title, string version, string? genericNaming)
+        : this(enabled, title, version, genericNaming, DocumentProfile.Default) { }
+
+    internal DocumentOptions(
+        bool enabled,
+        string title,
+        string version,
+        string? genericNaming,
+        DocumentProfile profile
+    )
     {
         Enabled = enabled;
         Title = title;
         Version = version;
-        GenericNaming = genericNaming ?? SchemaNames.Underscore;
+        Profile = profile;
+        GenericNamingOverride = string.IsNullOrWhiteSpace(genericNaming) ? null : genericNaming;
+        GenericNaming = GenericNamingOverride ?? profile.GenericNaming;
     }
+
+    internal string? GenericNamingOverride { get; }
 
     internal bool Enabled { get; }
 
@@ -19,4 +32,6 @@ internal sealed class DocumentOptions
 
     /// <summary><see cref="SchemaNames.Underscore"/> or <see cref="SchemaNames.OfAnd"/>.</summary>
     internal string GenericNaming { get; }
+
+    internal DocumentProfile Profile { get; }
 }

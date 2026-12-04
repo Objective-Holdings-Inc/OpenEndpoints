@@ -1,0 +1,16 @@
+{
+  "info": {
+    "description": "Sample orders service. Generated at compile time."
+  },
+  "genericNaming": "Underscore",
+  "propertyNaming": "camelCase",
+  "dataContract": false,
+  "legacyNullableExtension": false,
+  "securitySchemeName": "bearer",
+  "securitySchemes": {
+    "bearer": {
+      "type": "http",
+      "scheme": "bearer"
+    }
+  }
+}

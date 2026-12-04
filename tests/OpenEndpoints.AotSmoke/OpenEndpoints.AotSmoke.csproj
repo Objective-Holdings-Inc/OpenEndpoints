@@ -27,14 +27,24 @@
       <GlobalPropertiesToRemove>PublishAot;PublishTrimmed;PublishReadyToRun;RuntimeIdentifier;SelfContained</GlobalPropertiesToRemove>
       <PrivateAssets>all</PrivateAssets>
     </ProjectReference>
-    <ProjectReference
-      Include="../../src/OpenEndpoints.Build/OpenEndpoints.Build.csproj"
-      ReferenceOutputAssembly="false"
-    >
-      <GlobalPropertiesToRemove>PublishAot;PublishTrimmed;PublishReadyToRun;RuntimeIdentifier;SelfContained</GlobalPropertiesToRemove>
-      <PrivateAssets>all</PrivateAssets>
-    </ProjectReference>
   </ItemGroup>
   <Import Project="../../src/OpenEndpoints.Generator/build/OpenEndpoints.Generator.props" />
   <Import Project="../../src/OpenEndpoints.Generator/build/OpenEndpoints.Generator.targets" />
+  <!--
+    The extract CLI is an Exe. A ProjectReference from this self-contained Native AOT
+    host is NETSDK1150 (self-contained exe cannot reference a non-self-contained exe).
+    Build the tool in its own evaluation with PublishAot/SelfContained removed.
+  -->
+  <Target
+    Name="EnsureOpenEndpointsBuildTool"
+    BeforeTargets="OpenEndpointsExtractDocument"
+    Condition="'$(OpenEndpointsDocumentWrites)' == 'true'"
+  >
+    <MSBuild
+      Projects="$(MSBuildThisFileDirectory)../../src/OpenEndpoints.Build/OpenEndpoints.Build.csproj"
+      Targets="Build"
+      Properties="Configuration=$(Configuration);PublishAot=false;SelfContained=false;PublishTrimmed=false;PublishReadyToRun=false"
+      RemoveProperties="RuntimeIdentifier;SelfContained;PublishAot;PublishTrimmed;PublishReadyToRun"
+    />
+  </Target>
 </Project>

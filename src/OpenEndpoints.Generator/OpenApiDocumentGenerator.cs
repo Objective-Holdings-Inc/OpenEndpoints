@@ -46,16 +46,44 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
             static (provider, _) => ReadOptions(provider.GlobalOptions)
         );
 
+        var profiles = context
+            .AdditionalTextsProvider.Where(static text => IsProfileFile(text.Path))
+            .Select(static (text, token) => text.GetText(token)?.ToString() ?? string.Empty)
+            .Collect();
+
         context.RegisterSourceOutput(
-            context.CompilationProvider.Combine(endpoints).Combine(groups).Combine(options),
+            context
+                .CompilationProvider.Combine(endpoints)
+                .Combine(groups)
+                .Combine(options)
+                .Combine(profiles),
             static (output, input) =>
             {
-                var compilation = input.Left.Left.Left;
-                var endpointSymbols = input.Left.Left.Right;
-                var groupSymbols = input.Left.Right;
-                var documentOptions = input.Right;
-                Generate(output, compilation, endpointSymbols, groupSymbols, documentOptions);
+                var compilation = input.Left.Left.Left.Left;
+                var endpointSymbols = input.Left.Left.Left.Right;
+                var groupSymbols = input.Left.Left.Right;
+                var documentOptions = input.Left.Right;
+                var profileTexts = input.Right;
+                Generate(
+                    output,
+                    compilation,
+                    endpointSymbols,
+                    groupSymbols,
+                    documentOptions,
+                    profileTexts
+                );
             }
+        );
+    }
+
+    private static bool IsProfileFile(string path)
+    {
+        var slash = path.LastIndexOfAny(['/', '\\']);
+        var name = slash < 0 ? path : path.Substring(slash + 1);
+        return string.Equals(
+            name,
+            "openendpoints.profile.json",
+            StringComparison.OrdinalIgnoreCase
         );
     }
 
@@ -70,7 +98,7 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
             on,
             string.IsNullOrWhiteSpace(title) ? "API" : title!.Trim(),
             string.IsNullOrWhiteSpace(version) ? "0.1.0" : version!.Trim(),
-            string.IsNullOrWhiteSpace(naming) ? SchemaNames.Underscore : naming!.Trim()
+            string.IsNullOrWhiteSpace(naming) ? null : naming!.Trim()
         );
     }
 
@@ -79,10 +107,48 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
         Compilation compilation,
         ImmutableArray<INamedTypeSymbol> endpoints,
         ImmutableArray<INamedTypeSymbol> groups,
-        DocumentOptions options
+        DocumentOptions options,
+        ImmutableArray<string> profileTexts
     )
     {
-        var (json, diagnostics) = DocumentComposer.Compose(compilation, endpoints, groups, options);
+        var diagnostics = new System.Collections.Generic.List<Diagnostic>();
+        if (profileTexts.Length > 1)
+        {
+            output.ReportDiagnostic(
+                OeDiagnostics.Error(
+                    OeDiagnostics.ProfileInvalid,
+                    Location.None,
+                    "profile-invalid: more than one openendpoints.profile.json AdditionalFile"
+                )
+            );
+            return;
+        }
+
+        var profileJson = profileTexts.Length == 1 ? profileTexts[0] : null;
+        if (!DocumentProfile.TryLoad(profileJson, Location.None, diagnostics, out var profile))
+        {
+            foreach (var diagnostic in diagnostics)
+            {
+                output.ReportDiagnostic(diagnostic);
+            }
+
+            return;
+        }
+
+        options = new DocumentOptions(
+            options.Enabled,
+            options.Title,
+            options.Version,
+            options.GenericNamingOverride,
+            profile
+        );
+        var (json, composeDiagnostics) = DocumentComposer.Compose(
+            compilation,
+            endpoints,
+            groups,
+            options
+        );
+        diagnostics.AddRange(composeDiagnostics);
         foreach (var diagnostic in diagnostics)
         {
             output.ReportDiagnostic(diagnostic);

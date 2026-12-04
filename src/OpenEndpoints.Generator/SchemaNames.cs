@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using Microsoft.CodeAnalysis;
 
@@ -69,5 +70,56 @@ internal static class SchemaNames
         }
 
         return first + clrName.Substring(1);
+    }
+
+    internal static string Property(string clrName, string policy)
+    {
+        if (
+            string.Equals(policy, "PascalCase", StringComparison.Ordinal)
+            || string.Equals(policy, "asDeclared", StringComparison.Ordinal)
+        )
+        {
+            return clrName;
+        }
+
+        return Property(clrName);
+    }
+
+    internal static string Compose(
+        string head,
+        IReadOnlyList<ITypeSymbol> args,
+        string genericNaming
+    )
+    {
+        if (args.Count == 0)
+        {
+            return head;
+        }
+
+        var builder = new StringBuilder(head);
+        if (string.Equals(genericNaming, OfAnd, StringComparison.Ordinal))
+        {
+            for (var i = 0; i < args.Count; i++)
+            {
+                builder.Append(i == 0 ? "Of" : "And");
+                builder.Append(Of(args[i], genericNaming));
+            }
+
+            return builder.ToString();
+        }
+
+        for (var i = 0; i < args.Count; i++)
+        {
+            builder.Append('_');
+            builder.Append(Of(args[i], genericNaming));
+        }
+
+        return builder.ToString();
+    }
+
+    internal static string Head(INamedTypeSymbol named)
+    {
+        var tick = named.Name.IndexOf('`');
+        return tick < 0 ? named.Name : named.Name.Substring(0, tick);
     }
 }

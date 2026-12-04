@@ -31,7 +31,9 @@ relative to the project (`OpenEndpointsDocumentOutput`, for example
 `wwwroot/help/v1/openapi.json`). Native AOT status of each package is in
 `docs/aot-baseline.md`. Schema naming shared with OpenTransport is in
 `docs/schema-conventions.md`. Merge rules are in `docs/merge-rules.md`. The proxy-neutral
-route table is in `docs/route-table.md`.
+route table is in `docs/route-table.md`. The optional `openendpoints.profile.json` (see
+`docs/profile.md`) is AdditionalFiles: info, servers, naming, type map, extra schemas and
+security schemes.
 
 Merge a set of documents at build time with no running service:
 

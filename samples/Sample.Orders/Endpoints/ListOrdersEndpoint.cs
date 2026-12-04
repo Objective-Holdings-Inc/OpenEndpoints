@@ -9,7 +9,7 @@ using Sample.Orders.Models;
 namespace Sample.Orders.Endpoints;
 
 public sealed class ListOrdersEndpoint
-    : ResponseEndpoint<ListOrdersEndpoint, ListOrdersResponse>,
+    : ResponseEndpoint<ListOrdersEndpoint, PagedResult<OrderDto>>,
         IEndpoint
 {
     public static string Pattern => "";
@@ -28,11 +28,15 @@ public sealed class ListOrdersEndpoint
 
     public static IReadOnlyCollection<Enum>? Roles => [AppRoles.Reader];
 
-    public override ValueTask<EndpointResult<ListOrdersResponse>> HandleAsync(
+    public override ValueTask<EndpointResult<PagedResult<OrderDto>>> HandleAsync(
         CancellationToken cancellationToken
     )
     {
-        EndpointResult<ListOrdersResponse> result = new ListOrdersResponse { Items = [] };
+        EndpointResult<PagedResult<OrderDto>> result = new PagedResult<OrderDto>
+        {
+            Items = [],
+            Total = 0,
+        };
         return ValueTask.FromResult(result);
     }
 }

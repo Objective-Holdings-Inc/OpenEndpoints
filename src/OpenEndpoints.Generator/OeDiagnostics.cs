@@ -73,6 +73,18 @@ internal static class OeDiagnostics
         "registration-not-static: '{0}' {1} is not statically analyzable; each statement must be Type.Register(builder)"
     );
 
+    internal static readonly DiagnosticDescriptor SchemaNameCollision = Create(
+        "OE0020",
+        "Two types share one schema name",
+        "schema-name-collision: '{0}' is used by '{1}' and '{2}'; give one [OpenApiSchemaName]"
+    );
+
+    internal static readonly DiagnosticDescriptor ProfileInvalid = Create(
+        "OE0021",
+        "openendpoints.profile.json is not valid",
+        "{0}"
+    );
+
     internal static IReadOnlyList<DiagnosticDescriptor> AllDescriptors => All;
 
     internal static Diagnostic Error(

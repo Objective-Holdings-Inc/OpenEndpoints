@@ -14,6 +14,7 @@ public sealed class OrdersGroup : Group<OrdersGroup>, IGroup<OrdersGroup>
         ListOrdersEndpoint.Register(builder);
         GetOrderEndpoint.Register(builder);
         CreateOrderEndpoint.Register(builder);
+        UploadReceiptEndpoint.Register(builder);
     }
 
     public static void RegisterSubGroups(IEndpointRouteBuilder builder)

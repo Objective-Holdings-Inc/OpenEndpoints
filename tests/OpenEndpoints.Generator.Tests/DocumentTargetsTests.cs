@@ -60,6 +60,41 @@ public sealed class DocumentTargetsTests
         }
     }
 
+    [Test]
+    public async Task Two_relative_outputs_do_not_overlap()
+    {
+        var first = RepoRoot.TempFolder("targets-a");
+        var second = RepoRoot.TempFolder("targets-b");
+        try
+        {
+            WriteProbe(first, output: "wwwroot/help/v1/openapi.json");
+            WriteProbe(second, output: "wwwroot/help/v2/openapi.json");
+            var firstRun = Run(first, "build");
+            var secondRun = Run(second, "build");
+            await Assert.That(firstRun.Exit).IsEqualTo(0);
+            await Assert.That(secondRun.Exit).IsEqualTo(0);
+            var firstFile = Path.Combine(first, "wwwroot", "help", "v1", "openapi.json");
+            var secondFile = Path.Combine(second, "wwwroot", "help", "v2", "openapi.json");
+            await Assert.That(File.Exists(firstFile)).IsTrue();
+            await Assert.That(File.Exists(secondFile)).IsTrue();
+            await Assert
+                .That(File.Exists(Path.Combine(first, "wwwroot", "help", "v2", "openapi.json")))
+                .IsFalse();
+            await Assert
+                .That(File.Exists(Path.Combine(second, "wwwroot", "help", "v1", "openapi.json")))
+                .IsFalse();
+            var firstJson = await File.ReadAllTextAsync(firstFile);
+            await Assert
+                .That(firstJson.Contains("localhost", StringComparison.OrdinalIgnoreCase))
+                .IsFalse();
+        }
+        finally
+        {
+            Directory.Delete(first, recursive: true);
+            Directory.Delete(second, recursive: true);
+        }
+    }
+
     private static void WriteProbe(string folder, string output = "wwwroot/help/v1/openapi.json")
     {
         File.WriteAllText(Path.Combine(folder, "Directory.Build.props"), "<Project />\n");

@@ -109,16 +109,16 @@ public sealed class DiagnosticTests
     }
 
     [Test]
-    public async Task OE0009_stream_is_not_describable()
+    public async Task OE0009_object_is_not_describable()
     {
         await AssertCode(
             "OE0009",
             Snippets.GetEndpoint(
-                responseType: "StreamDto",
+                responseType: "LooseDto",
                 extraTypes: """
-                public sealed record StreamDto
+                public sealed record LooseDto
                 {
-                    public required Stream Body { get; init; }
+                    public required object Value { get; init; }
                 }
                 """
             )
@@ -126,27 +126,30 @@ public sealed class DiagnosticTests
     }
 
     [Test]
-    public async Task OE0009_polymorphic_needs_s5()
+    public async Task OE0020_schema_name_collision()
     {
         await AssertCode(
-            "OE0009",
+            "OE0020",
             Snippets.GetEndpoint(
-                responseType: "Shape",
+                responseType: "Wrapper",
                 extraTypes: """
-                [JsonPolymorphic]
-                [JsonDerivedType(typeof(Circle), "circle")]
-                public record Shape;
-                public sealed record Circle : Shape;
+                public sealed record Wrapper
+                {
+                    public required Alpha.Item Left { get; init; }
+                    public required Beta.Item Right { get; init; }
+                }
+                namespace Alpha { public sealed record Item { public required string Name { get; init; } } }
+                namespace Beta { public sealed record Item { public required int Count { get; init; } } }
                 """
             )
         );
     }
 
     [Test]
-    public async Task OE0009_enum_simple_name_collision()
+    public async Task OE0020_enum_simple_name_collision()
     {
         await AssertCode(
-            "OE0009",
+            "OE0020",
             Snippets.GetEndpoint(
                 responseType: "Wrapper",
                 extraTypes: """
@@ -163,10 +166,10 @@ public sealed class DiagnosticTests
     }
 
     [Test]
-    public async Task OE0009_dto_then_enum_simple_name_collision()
+    public async Task OE0020_dto_then_enum_simple_name_collision()
     {
         await AssertCode(
-            "OE0009",
+            "OE0020",
             Snippets.GetEndpoint(
                 responseType: "Wrapper",
                 extraTypes: """
@@ -180,6 +183,17 @@ public sealed class DiagnosticTests
                 """
             )
         );
+    }
+
+    [Test]
+    public async Task OE0021_invalid_profile()
+    {
+        var (json, diagnostics, _) = CompilationHost.ComposeProfile(
+            "{ not json",
+            Snippets.GetEndpoint()
+        );
+        await Assert.That(json).IsNull();
+        await Assert.That(diagnostics.Any(d => d.Id == "OE0021")).IsTrue();
     }
 
     [Test]

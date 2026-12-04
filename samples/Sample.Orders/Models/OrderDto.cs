@@ -7,4 +7,8 @@ public sealed record OrderDto
     public required string Name { get; init; }
 
     public required int Quantity { get; init; }
+
+    public required OrderStatus Status { get; init; }
+
+    public string? Note { get; init; }
 }

@@ -55,6 +55,21 @@ internal static class CompilationHost
         return (json, diagnostics, compilation);
     }
 
+    internal static (
+        string? Json,
+        ImmutableArray<Diagnostic> Diagnostics,
+        CSharpCompilation Compilation
+    ) ComposeProfile(string profileJson, params string[] sources)
+    {
+        var parseDiagnostics = new List<Diagnostic>();
+        if (!DocumentProfile.TryLoad(profileJson, Location.None, parseDiagnostics, out var profile))
+        {
+            return (null, parseDiagnostics.ToImmutableArray(), Compile(sources));
+        }
+
+        return Compose(new DocumentOptions(true, "API", "0.1.0", null, profile), sources);
+    }
+
     internal static GeneratorDriverRunResult RunGenerator(
         string source,
         IReadOnlyDictionary<string, string>? properties = null

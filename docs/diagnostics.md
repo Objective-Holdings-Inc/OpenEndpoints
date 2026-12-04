@@ -12,8 +12,10 @@ Every diagnostic is an error. The message starts with the code name.
 | OE0006 | problems-not-constant | `Problems` is not a constant collection of status codes |
 | OE0007 | roles-not-constant | `Roles` is not null or a constant collection of enum members |
 | OE0008 | tags-or-obsolete-not-constant | `Tags`, `IsObsolete`, or a group `Pattern` is not a constant |
-| OE0009 | type-not-describable | A type, path or schema cannot be described statically (stream, delegate, open generic, name collision, duplicate path+method, polymorphism/union until S5) |
+| OE0009 | type-not-describable | A type, path or schema cannot be described statically (object, delegate, open generic, `EndpointResult`, duplicate path+method) |
 | OE0010 | registration-not-static | `RegisterEndpoints` / `RegisterSubGroups` is not a sequence of `Type.Register(builder)` |
+| OE0020 | schema-name-collision | Two types would share one component name; give one `[OpenApiSchemaName]` |
+| OE0021 | profile-invalid | `openendpoints.profile.json` is missing, not JSON, or has a bad field |
 | OE0101 | unsafe-output | `OpenEndpointsDocumentOutput` is absolute, escapes the project, is a folder, or is a symbolic link |
 | OE0102 | no-document | The assembly has no `OpenEndpointsDocument.Json` |
 | OE0103 | not-an-assembly | The extract path is not a readable managed assembly |

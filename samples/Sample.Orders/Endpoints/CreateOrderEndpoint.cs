@@ -38,6 +38,7 @@ public sealed class CreateOrderEndpoint
             Id = Guid.CreateVersion7(),
             Name = request.Name,
             Quantity = request.Quantity,
+            Status = OrderStatus.Open,
         };
         return ValueTask.FromResult(result);
     }

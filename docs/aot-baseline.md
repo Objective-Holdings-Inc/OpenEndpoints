@@ -7,7 +7,10 @@ same split. New IL2026, IL3050 or IL2104 warnings outside this inventory fail th
 (`TreatWarningsAsErrors`).
 
 The publish smoke (`tests/OpenEndpoints.AotSmoke`) in this slice reads the embedded document
-string under Native AOT. Serving every endpoint kind is a later slice (D8).
+string under Native AOT (`dotnet publish -p:PublishAot=true`). The extract CLI is an Exe, so
+the smoke project builds it with a nested MSBuild (PublishAot and SelfContained removed)
+instead of a `ProjectReference`; that reference is NETSDK1150 on a self-contained host.
+Serving every endpoint kind is a later slice (D8).
 
 ## Package status (measured in slices S4 and S7)
 

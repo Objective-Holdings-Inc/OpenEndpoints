@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Microsoft.CodeAnalysis;
 
 namespace OpenEndpoints.Generator;
 
 /// <summary>
-/// Maps CLR types to OpenAPI 3.2 schemas. S4: primitives, enums, collections, maps, DTO
-/// objects. S5 extends this with profile, polymorphism, unions, generic templates, forms
-/// and files.
+/// Maps CLR types to OpenAPI 3.2 schemas: primitives, enums, collections, maps, DTOs,
+/// profile type map, polymorphism, unions, generic templates, forms and files.
 /// </summary>
 internal sealed class SchemaWalker
 {
@@ -15,24 +15,44 @@ internal sealed class SchemaWalker
         string,
         SchemaObject
     >(StringComparer.Ordinal);
+    private readonly HashSet<string> _templates = new HashSet<string>(StringComparer.Ordinal);
     private readonly IList<Diagnostic> _diagnostics;
-    private readonly string _genericNaming;
+    private readonly DocumentOptions _options;
 
-    internal SchemaWalker(IList<Diagnostic> diagnostics, string genericNaming)
+    internal SchemaWalker(IList<Diagnostic> diagnostics, DocumentOptions options)
     {
         _diagnostics = diagnostics;
-        _genericNaming = genericNaming;
+        _options = options;
     }
 
     internal IReadOnlyDictionary<string, SchemaObject> Schemas => _schemas;
 
+    internal DocumentProfile Profile => _options.Profile;
+
     internal SchemaRef Reference(ITypeSymbol type, Location location)
     {
         var unwrapped = UnwrapNullable(type, out var nullable);
+        if (TryTypeMap(unwrapped, out var mapped))
+        {
+            return mapped.WithNullable(nullable);
+        }
+
         var primitive = Primitive(unwrapped);
         if (primitive is not null)
         {
             return primitive.WithNullable(nullable);
+        }
+
+        if (IsFormFileCollection(unwrapped))
+        {
+            return SchemaRef
+                .Array(SchemaRef.Primitive("string", "binary"), uniqueItems: false)
+                .WithNullable(nullable);
+        }
+
+        if (IsBinary(unwrapped))
+        {
+            return SchemaRef.Primitive("string", "binary").WithNullable(nullable);
         }
 
         if (IsEnumerable(unwrapped, out var element))
@@ -49,13 +69,30 @@ internal sealed class SchemaWalker
 
         if (unwrapped.TypeKind == TypeKind.Enum && unwrapped is INamedTypeSymbol enumType)
         {
-            var enumName = SchemaNames.Of(enumType, _genericNaming);
+            var enumName = NameOf(enumType);
             EnsureEnum(enumType, enumName, location);
             return SchemaRef.Component(enumName).WithNullable(nullable);
         }
 
         if (unwrapped is INamedTypeSymbol named)
         {
+            if (IsEndpointResult(named))
+            {
+                _diagnostics.Add(
+                    OeDiagnostics.Error(
+                        OeDiagnostics.TypeNotDescribable,
+                        location,
+                        "EndpointResult is not a schema; it maps to ProblemDetails"
+                    )
+                );
+                return SchemaRef.Unsupported;
+            }
+
+            if (IsOutcome(named))
+            {
+                return SchemaRef.Component("ProblemDetails").WithNullable(nullable);
+            }
+
             if (named.IsGenericType && named.IsUnboundGenericType)
             {
                 _diagnostics.Add(
@@ -76,39 +113,25 @@ internal sealed class SchemaWalker
                         location,
                         "type '"
                             + named.ToDisplayString()
-                            + "' is not statically describable (stream, delegate, pointer, or runtime-only)"
+                            + "' is not statically describable (delegate, pointer, or runtime-only)"
                     )
                 );
                 return SchemaRef.Unsupported;
             }
 
+            var name = NameOf(named);
             if (IsPolymorphic(named))
             {
-                _diagnostics.Add(
-                    OeDiagnostics.Error(
-                        OeDiagnostics.TypeNotDescribable,
-                        location,
-                        "polymorphic type '"
-                            + named.ToDisplayString()
-                            + "' needs the S5 schema engine"
-                    )
-                );
-                return SchemaRef.Unsupported;
+                EnsurePolymorphic(named, name, location);
+                return SchemaRef.Component(name).WithNullable(nullable);
             }
 
             if (IsUnion(named))
             {
-                _diagnostics.Add(
-                    OeDiagnostics.Error(
-                        OeDiagnostics.TypeNotDescribable,
-                        location,
-                        "union type '" + named.ToDisplayString() + "' needs the S5 schema engine"
-                    )
-                );
-                return SchemaRef.Unsupported;
+                EnsureUnion(named, name, location);
+                return SchemaRef.Component(name).WithNullable(nullable);
             }
 
-            var name = SchemaNames.Of(named, _genericNaming);
             EnsureObject(named, name, location);
             return SchemaRef.Component(name).WithNullable(nullable);
         }
@@ -123,33 +146,62 @@ internal sealed class SchemaWalker
         return SchemaRef.Unsupported;
     }
 
-    private void EnsureEnum(INamedTypeSymbol type, string name, Location location)
+    internal void Include(INamedTypeSymbol type, Location location) => Reference(type, location);
+
+    internal bool TryReserveExtra(string name, string clrDisplay, Location location)
     {
         if (_schemas.TryGetValue(name, out var existing))
         {
-            if (
-                !string.Equals(
+            _diagnostics.Add(
+                OeDiagnostics.Error(
+                    OeDiagnostics.SchemaNameCollision,
+                    location,
+                    name,
                     existing.ClrDisplay,
-                    type.ToDisplayString(),
-                    StringComparison.Ordinal
+                    clrDisplay
                 )
-            )
-            {
-                _diagnostics.Add(
-                    OeDiagnostics.Error(
-                        OeDiagnostics.TypeNotDescribable,
-                        location,
-                        "schema name '"
-                            + name
-                            + "' is used by '"
-                            + existing.ClrDisplay
-                            + "' and '"
-                            + type.ToDisplayString()
-                            + "'; give one [OpenApiSchemaName]"
-                    )
-                );
-            }
+            );
+            return false;
+        }
 
+        return true;
+    }
+
+    internal string NameOf(ITypeSymbol type)
+    {
+        if (type is IArrayTypeSymbol array)
+        {
+            return NameOf(array.ElementType) + "Array";
+        }
+
+        if (type is not INamedTypeSymbol named)
+        {
+            return type.Name;
+        }
+
+        var exact = ReadSchemaName(named);
+        if (exact is not null)
+        {
+            return exact;
+        }
+
+        if (!named.IsGenericType)
+        {
+            return named.Name;
+        }
+
+        var head = ReadSchemaName(named.OriginalDefinition) ?? SchemaNames.Head(named);
+        return SchemaNames.Compose(head, named.TypeArguments, _options.GenericNaming);
+    }
+
+    private static string TemplateName(INamedTypeSymbol definition) =>
+        ReadSchemaName(definition) ?? SchemaNames.Head(definition);
+
+    private void EnsureEnum(INamedTypeSymbol type, string name, Location location)
+    {
+        var reserved = Reserve(name, type.ToDisplayString(), location);
+        if (reserved is false || reserved is null)
+        {
             return;
         }
 
@@ -163,127 +215,656 @@ internal sealed class SchemaWalker
             )
             {
                 names.Add(field.Name);
-                values.Add(
-                    Convert.ToInt32(
-                        field.ConstantValue,
-                        System.Globalization.CultureInfo.InvariantCulture
-                    )
-                );
+                values.Add(Convert.ToInt32(field.ConstantValue, CultureInfo.InvariantCulture));
             }
         }
 
-        _schemas[name] = SchemaObject.Enum(name, type.ToDisplayString(), names, values);
+        _schemas[name] = SchemaObject.Enum(
+            name,
+            type.ToDisplayString(),
+            names,
+            values,
+            IsStringEnum(type)
+        );
     }
 
     private void EnsureObject(INamedTypeSymbol type, string name, Location location)
     {
-        if (_schemas.TryGetValue(name, out var existing))
+        var reserved = Reserve(name, type.ToDisplayString(), location);
+        if (reserved is false)
         {
-            if (
-                !string.Equals(
-                    existing.ClrDisplay,
-                    type.ToDisplayString(),
-                    StringComparison.Ordinal
-                )
-            )
-            {
-                _diagnostics.Add(
-                    OeDiagnostics.Error(
-                        OeDiagnostics.TypeNotDescribable,
-                        location,
-                        "schema name '"
-                            + name
-                            + "' is used by '"
-                            + existing.ClrDisplay
-                            + "' and '"
-                            + type.ToDisplayString()
-                            + "'; give one [OpenApiSchemaName]"
-                    )
-                );
-            }
-
             return;
         }
 
-        var placeholder = SchemaObject.Dto(
+        if (reserved is null)
+        {
+            return;
+        }
+
+        _schemas[name] = SchemaObject.Dto(
             name,
             type.ToDisplayString(),
             Array.Empty<SchemaProperty>(),
             Array.Empty<string>()
         );
-        _schemas[name] = placeholder;
+        var (properties, required) = ReadProperties(type, location, template: false);
+        string? template = null;
+        IReadOnlyList<SchemaRef> args = Array.Empty<SchemaRef>();
+        if (type.IsGenericType && !type.IsUnboundGenericType)
+        {
+            template = ReadSchemaName(type.OriginalDefinition)
+                ?? SchemaNames.Head(type.OriginalDefinition);
+            var list = new List<SchemaRef>(type.TypeArguments.Length);
+            foreach (var argument in type.TypeArguments)
+            {
+                list.Add(Reference(argument, location));
+            }
+
+            args = list;
+            EnsureTemplate(type.OriginalDefinition, location);
+        }
+
+        _schemas[name] = SchemaObject.Dto(
+            name,
+            type.ToDisplayString(),
+            properties,
+            required,
+            template,
+            args
+        );
+    }
+
+    private void EnsureTemplate(INamedTypeSymbol definition, Location location)
+    {
+        var name = TemplateName(definition);
+        if (!_templates.Add(name))
+        {
+            return;
+        }
+
+        var reserved = Reserve(name, definition.ToDisplayString() + " template", location);
+        if (reserved is false)
+        {
+            return;
+        }
+
+        var parameters = new List<string>();
+        foreach (var parameter in definition.TypeParameters)
+        {
+            parameters.Add(parameter.Name);
+        }
+
+        var (properties, required) = ReadProperties(definition, location, template: true);
+        _schemas[name] = SchemaObject.Template(
+            name,
+            definition.ToDisplayString(),
+            parameters,
+            properties,
+            required
+        );
+    }
+
+    private void EnsurePolymorphic(INamedTypeSymbol type, string name, Location location)
+    {
+        var reserved = Reserve(name, type.ToDisplayString(), location);
+        if (reserved is false || reserved is null)
+        {
+            return;
+        }
+
+        _schemas[name] = SchemaObject.Dto(
+            name,
+            type.ToDisplayString(),
+            Array.Empty<SchemaProperty>(),
+            Array.Empty<string>()
+        );
+        var propertyName = "$type";
+        var mappings = new List<DiscriminatorMapping>();
+        var oneOf = new List<SchemaRef>();
+        foreach (var attribute in type.GetAttributes())
+        {
+            var attrName = attribute.AttributeClass?.ToDisplayString();
+            if (attrName == "System.Text.Json.Serialization.JsonPolymorphicAttribute")
+            {
+                foreach (var pair in attribute.NamedArguments)
+                {
+                    if (
+                        pair.Key == "TypeDiscriminatorPropertyName"
+                        && pair.Value.Value is string text
+                    )
+                    {
+                        propertyName = text;
+                    }
+                }
+            }
+
+            if (attrName != "System.Text.Json.Serialization.JsonDerivedTypeAttribute")
+            {
+                continue;
+            }
+
+            if (attribute.ConstructorArguments.Length == 0)
+            {
+                continue;
+            }
+
+            if (attribute.ConstructorArguments[0].Value is not INamedTypeSymbol derived)
+            {
+                continue;
+            }
+
+            var derivedName = NameOf(derived);
+            var key = derived.Name;
+            if (attribute.ConstructorArguments.Length > 1)
+            {
+                var discriminator = attribute.ConstructorArguments[1].Value;
+                key = discriminator is string s
+                    ? s
+                    : Convert.ToString(discriminator, CultureInfo.InvariantCulture) ?? derived.Name;
+            }
+
+            EnsureObject(derived, derivedName, location);
+            AddDiscriminatorProperty(derivedName, propertyName, key);
+            mappings.Add(new DiscriminatorMapping(key, derivedName));
+            oneOf.Add(SchemaRef.Component(derivedName));
+        }
+
+        mappings.Sort((a, b) => string.CompareOrdinal(a.Key, b.Key));
+        oneOf.Sort(
+            (a, b) =>
+                string.CompareOrdinal(
+                    a.ComponentName ?? string.Empty,
+                    b.ComponentName ?? string.Empty
+                )
+        );
+        _schemas[name] = SchemaObject.Polymorphic(
+            name,
+            type.ToDisplayString(),
+            oneOf,
+            propertyName,
+            mappings,
+            defaultMapping: null
+        );
+    }
+
+    private void EnsureUnion(INamedTypeSymbol type, string name, Location location)
+    {
+        var reserved = Reserve(name, type.ToDisplayString(), location);
+        if (reserved is false || reserved is null)
+        {
+            return;
+        }
+
+        _schemas[name] = SchemaObject.Dto(
+            name,
+            type.ToDisplayString(),
+            Array.Empty<SchemaProperty>(),
+            Array.Empty<string>()
+        );
+        var oneOf = new List<SchemaRef>();
+        foreach (var ctor in type.InstanceConstructors)
+        {
+            if (ctor.Parameters.Length != 1)
+            {
+                continue;
+            }
+
+            var caseType = ctor.Parameters[0].Type;
+            oneOf.Add(Reference(caseType, location));
+        }
+
+        oneOf.Sort(
+            (a, b) =>
+                string.CompareOrdinal(
+                    a.ComponentName ?? a.Type ?? string.Empty,
+                    b.ComponentName ?? b.Type ?? string.Empty
+                )
+        );
+        _schemas[name] = SchemaObject.Union(name, type.ToDisplayString(), oneOf);
+    }
+
+    private void AddDiscriminatorProperty(string schemaName, string propertyName, string value)
+    {
+        if (!_schemas.TryGetValue(schemaName, out var schema) || schema.Kind != "object")
+        {
+            return;
+        }
+
+        foreach (var property in schema.Properties)
+        {
+            if (string.Equals(property.Name, propertyName, StringComparison.Ordinal))
+            {
+                return;
+            }
+        }
+
+        var properties = new List<SchemaProperty>(schema.Properties)
+        {
+            new SchemaProperty(propertyName, SchemaRef.StringConst(value)),
+        };
+        properties.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
+        var required = new List<string>(schema.Required);
+        if (!required.Contains(propertyName))
+        {
+            required.Add(propertyName);
+            required.Sort(StringComparer.Ordinal);
+        }
+
+        _schemas[schemaName] = SchemaObject.Dto(
+            schema.Name,
+            schema.ClrDisplay,
+            properties,
+            required,
+            schema.GenericTemplate,
+            schema.GenericArgs
+        );
+    }
+
+    private (List<SchemaProperty> Properties, List<string> Required) ReadProperties(
+        INamedTypeSymbol type,
+        Location location,
+        bool template
+    )
+    {
+        var dataContract =
+            _options.Profile.DataContract
+            && HasAttribute(type, "System.Runtime.Serialization.DataContractAttribute");
         var properties = new List<SchemaProperty>();
         var required = new List<string>();
-        foreach (var member in type.GetMembers())
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (INamedTypeSymbol? current = type; current is not null; current = current.BaseType)
         {
-            if (member is not IPropertySymbol { IsStatic: false, IsIndexer: false } property)
+            if (current.SpecialType is SpecialType.System_Object or SpecialType.System_ValueType)
             {
-                continue;
+                break;
             }
 
-            if (
-                property.DeclaredAccessibility != Accessibility.Public
-                || property.GetMethod is null
-            )
+            foreach (var member in current.GetMembers())
             {
-                continue;
-            }
+                if (member is not IPropertySymbol { IsStatic: false, IsIndexer: false } property)
+                {
+                    continue;
+                }
 
-            var wire = SchemaNames.Property(property.Name);
-            var schema = Reference(
-                property.Type,
-                property.Locations.Length == 0 ? location : property.Locations[0]
-            );
-            properties.Add(new SchemaProperty(wire, schema));
-            if (!schema.Nullable && !IsNullableAnnotation(property.Type))
-            {
-                required.Add(wire);
+                if (
+                    property.DeclaredAccessibility != Accessibility.Public
+                    || property.GetMethod is null
+                )
+                {
+                    continue;
+                }
+
+                if (dataContract && !TryDataMember(property, out _))
+                {
+                    continue;
+                }
+
+                var wire = WireName(property, dataContract);
+                if (!seen.Add(wire))
+                {
+                    continue;
+                }
+
+                var schema = template
+                    ? TemplateRef(property.Type, location)
+                    : Reference(
+                        property.Type,
+                        property.Locations.Length == 0 ? location : property.Locations[0]
+                    );
+                properties.Add(new SchemaProperty(wire, schema));
+                if (IsRequiredProperty(property, schema))
+                {
+                    required.Add(wire);
+                }
             }
         }
 
         properties.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
         required.Sort(StringComparer.Ordinal);
-        _schemas[name] = SchemaObject.Dto(name, type.ToDisplayString(), properties, required);
+        return (properties, required);
+    }
+
+    private SchemaRef TemplateRef(ITypeSymbol type, Location location)
+    {
+        var unwrapped = UnwrapNullable(type, out var nullable);
+        if (unwrapped is ITypeParameterSymbol parameter)
+        {
+            return SchemaRef.Dynamic(parameter.Name).WithNullable(nullable);
+        }
+
+        if (TryTypeMap(unwrapped, out var mapped))
+        {
+            return mapped.WithNullable(nullable);
+        }
+
+        var primitive = Primitive(unwrapped);
+        if (primitive is not null)
+        {
+            return primitive.WithNullable(nullable);
+        }
+
+        if (IsFormFileCollection(unwrapped))
+        {
+            return SchemaRef
+                .Array(SchemaRef.Primitive("string", "binary"), uniqueItems: false)
+                .WithNullable(nullable);
+        }
+
+        if (IsBinary(unwrapped))
+        {
+            return SchemaRef.Primitive("string", "binary").WithNullable(nullable);
+        }
+
+        if (IsEnumerable(unwrapped, out var element))
+        {
+            return SchemaRef
+                .Array(TemplateRef(element, location), uniqueItems: IsSet(unwrapped))
+                .WithNullable(nullable);
+        }
+
+        if (IsMap(unwrapped, out var value))
+        {
+            return SchemaRef.Map(TemplateRef(value, location)).WithNullable(nullable);
+        }
+
+        if (unwrapped is INamedTypeSymbol named)
+        {
+            if (ContainsTypeParameter(named))
+            {
+                var definition = named.OriginalDefinition;
+                EnsureTemplate(definition, location);
+                var parameters = new List<string>(definition.TypeParameters.Length);
+                foreach (var typeParameter in definition.TypeParameters)
+                {
+                    parameters.Add(typeParameter.Name);
+                }
+
+                var args = new List<SchemaRef>(named.TypeArguments.Length);
+                foreach (var argument in named.TypeArguments)
+                {
+                    args.Add(TemplateRef(argument, location));
+                }
+
+                var (properties, required) = ReadProperties(definition, location, template: true);
+                var bound = new List<SchemaProperty>(properties.Count);
+                foreach (var property in properties)
+                {
+                    bound.Add(
+                        new SchemaProperty(property.Name, Bind(property.Schema, parameters, args))
+                    );
+                }
+
+                return SchemaRef
+                    .Object(bound, required, TemplateName(definition), args)
+                    .WithNullable(nullable);
+            }
+
+            return Reference(named, location).WithNullable(nullable);
+        }
+
+        return Reference(type, location);
+    }
+
+    private static SchemaRef Bind(
+        SchemaRef schema,
+        IReadOnlyList<string> parameters,
+        IReadOnlyList<SchemaRef> args
+    )
+    {
+        if (schema.Kind == "dynamicRef" && schema.DynamicAnchor is not null)
+        {
+            for (var i = 0; i < parameters.Count; i++)
+            {
+                if (string.Equals(schema.DynamicAnchor, parameters[i], StringComparison.Ordinal))
+                {
+                    var bound = args[i];
+                    return schema.Nullable ? bound.WithNullable(true) : bound;
+                }
+            }
+
+            return schema;
+        }
+
+        if (schema.Kind == "array" && schema.Item is not null)
+        {
+            return SchemaRef
+                .Array(Bind(schema.Item, parameters, args), schema.UniqueItems)
+                .WithNullable(schema.Nullable);
+        }
+
+        if (schema.Kind == "map" && schema.Additional is not null)
+        {
+            return SchemaRef
+                .Map(Bind(schema.Additional, parameters, args))
+                .WithNullable(schema.Nullable);
+        }
+
+        if (schema.Kind == "oneOf" && schema.OneOf is not null)
+        {
+            var items = new List<SchemaRef>(schema.OneOf.Count);
+            foreach (var item in schema.OneOf)
+            {
+                items.Add(Bind(item, parameters, args));
+            }
+
+            return SchemaRef.Union(items).WithNullable(schema.Nullable);
+        }
+
+        if (schema.Kind == "object" && schema.Properties is not null)
+        {
+            var properties = new List<SchemaProperty>(schema.Properties.Count);
+            foreach (var property in schema.Properties)
+            {
+                properties.Add(
+                    new SchemaProperty(property.Name, Bind(property.Schema, parameters, args))
+                );
+            }
+
+            IReadOnlyList<SchemaRef>? genericArgs = schema.GenericArgs;
+            if (genericArgs is not null)
+            {
+                var boundArgs = new List<SchemaRef>(genericArgs.Count);
+                foreach (var arg in genericArgs)
+                {
+                    boundArgs.Add(Bind(arg, parameters, args));
+                }
+
+                genericArgs = boundArgs;
+            }
+
+            return SchemaRef
+                .Object(
+                    properties,
+                    schema.ObjectRequired ?? Array.Empty<string>(),
+                    schema.GenericTemplate,
+                    genericArgs
+                )
+                .WithNullable(schema.Nullable);
+        }
+
+        if (schema.Kind == "ref" && schema.GenericArgs is not null)
+        {
+            var boundArgs = new List<SchemaRef>(schema.GenericArgs.Count);
+            foreach (var arg in schema.GenericArgs)
+            {
+                boundArgs.Add(Bind(arg, parameters, args));
+            }
+
+            return SchemaRef
+                .Component(schema.ComponentName ?? string.Empty, boundArgs)
+                .WithNullable(schema.Nullable);
+        }
+
+        return schema;
+    }
+
+    private bool? Reserve(string name, string clrDisplay, Location location)
+    {
+        if (_schemas.TryGetValue(name, out var existing))
+        {
+            if (!string.Equals(existing.ClrDisplay, clrDisplay, StringComparison.Ordinal))
+            {
+                _diagnostics.Add(
+                    OeDiagnostics.Error(
+                        OeDiagnostics.SchemaNameCollision,
+                        location,
+                        name,
+                        existing.ClrDisplay,
+                        clrDisplay
+                    )
+                );
+                return false;
+            }
+
+            return null;
+        }
+
+        return true;
+    }
+
+    private bool TryTypeMap(ITypeSymbol type, out SchemaRef schema)
+    {
+        schema = SchemaRef.Unsupported;
+        var display = type.ToDisplayString();
+        if (!_options.Profile.TypeMap.TryGetValue(display, out var literal))
+        {
+            return false;
+        }
+
+        schema = SchemaRef.FromLiteral(literal);
+        return true;
+    }
+
+    private string WireName(IPropertySymbol property, bool dataContract)
+    {
+        if (dataContract && TryDataMember(property, out var dataName) && dataName.Length > 0)
+        {
+            return dataName;
+        }
+
+        foreach (var attribute in property.GetAttributes())
+        {
+            var name = attribute.AttributeClass?.ToDisplayString();
+            if (
+                name == "System.Text.Json.Serialization.JsonPropertyNameAttribute"
+                && attribute.ConstructorArguments.Length == 1
+                && attribute.ConstructorArguments[0].Value is string jsonName
+                && jsonName.Length > 0
+            )
+            {
+                return jsonName;
+            }
+        }
+
+        return SchemaNames.Property(property.Name, _options.Profile.PropertyNaming);
+    }
+
+    private static bool IsRequiredProperty(IPropertySymbol property, SchemaRef schema)
+    {
+        if (
+            property.IsRequired
+            || HasAttribute(property, "System.ComponentModel.DataAnnotations.RequiredAttribute")
+        )
+        {
+            return true;
+        }
+
+        return !schema.Nullable && !IsNullableAnnotation(property.Type);
+    }
+
+    private static bool TryDataMember(IPropertySymbol property, out string name)
+    {
+        name = string.Empty;
+        foreach (var attribute in property.GetAttributes())
+        {
+            if (
+                attribute.AttributeClass?.ToDisplayString()
+                != "System.Runtime.Serialization.DataMemberAttribute"
+            )
+            {
+                continue;
+            }
+
+            foreach (var pair in attribute.NamedArguments)
+            {
+                if (pair.Key == "Name" && pair.Value.Value is string text)
+                {
+                    name = text;
+                }
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private static string? ReadSchemaName(INamedTypeSymbol type)
+    {
+        foreach (var attribute in type.GetAttributes())
+        {
+            var name = attribute.AttributeClass?.ToDisplayString();
+            if (
+                name
+                    is "OpenEndpoints.Abstractions.OpenApiSchemaNameAttribute"
+                        or "OpenEndpoints.OpenApiSchemaNameAttribute"
+                && attribute.ConstructorArguments.Length == 1
+                && attribute.ConstructorArguments[0].Value is string text
+                && text.Length > 0
+            )
+            {
+                return text;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool HasAttribute(ISymbol symbol, string display)
+    {
+        foreach (var attribute in symbol.GetAttributes())
+        {
+            if (attribute.AttributeClass?.ToDisplayString() == display)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static SchemaRef? Primitive(ITypeSymbol type)
     {
-        var display = type.ToDisplayString();
+        var naked = type.WithNullableAnnotation(NullableAnnotation.None);
+        switch (naked.SpecialType)
+        {
+            case SpecialType.System_String:
+                return SchemaRef.Primitive("string", null);
+            case SpecialType.System_Boolean:
+                return SchemaRef.Primitive("boolean", null);
+            case SpecialType.System_Byte:
+            case SpecialType.System_SByte:
+            case SpecialType.System_Int16:
+            case SpecialType.System_UInt16:
+            case SpecialType.System_Int32:
+            case SpecialType.System_UInt32:
+                return SchemaRef.Primitive("integer", "int32");
+            case SpecialType.System_Int64:
+            case SpecialType.System_UInt64:
+                return SchemaRef.Primitive("integer", "int64");
+            case SpecialType.System_Single:
+                return SchemaRef.Primitive("number", "float");
+            case SpecialType.System_Double:
+                return SchemaRef.Primitive("number", "double");
+            case SpecialType.System_Decimal:
+                return SchemaRef.Primitive("number", "decimal");
+            default:
+                break;
+        }
+
+        var display = naked.ToDisplayString();
         switch (display)
         {
-            case "string":
-            case "System.String":
-                return SchemaRef.Primitive("string", null);
-            case "bool":
-            case "System.Boolean":
-                return SchemaRef.Primitive("boolean", null);
-            case "byte":
-            case "System.Byte":
-            case "sbyte":
-            case "System.SByte":
-            case "short":
-            case "System.Int16":
-            case "ushort":
-            case "System.UInt16":
-            case "int":
-            case "System.Int32":
-            case "uint":
-            case "System.UInt32":
-                return SchemaRef.Primitive("integer", "int32");
-            case "long":
-            case "System.Int64":
-            case "ulong":
-            case "System.UInt64":
-                return SchemaRef.Primitive("integer", "int64");
-            case "float":
-            case "System.Single":
-                return SchemaRef.Primitive("number", "float");
-            case "double":
-            case "System.Double":
-                return SchemaRef.Primitive("number", "double");
-            case "decimal":
-            case "System.Decimal":
-                return SchemaRef.Primitive("number", "decimal");
             case "System.Guid":
                 return SchemaRef.Primitive("string", "uuid");
             case "System.DateTimeOffset":
@@ -318,7 +899,7 @@ internal sealed class SchemaWalker
             return named.TypeArguments[0];
         }
 
-        if (type.NullableAnnotation == NullableAnnotation.Annotated && type.IsReferenceType)
+        if (type.NullableAnnotation == NullableAnnotation.Annotated)
         {
             nullable = true;
             return type.WithNullableAnnotation(NullableAnnotation.None);
@@ -416,14 +997,58 @@ internal sealed class SchemaWalker
         return true;
     }
 
+    private static bool IsBinary(ITypeSymbol type)
+    {
+        if (
+            IsOrImplements(type, "System.IO.Stream")
+            || IsOrImplements(type, "Microsoft.AspNetCore.Http.IFormFile")
+        )
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsFormFileCollection(ITypeSymbol type)
+    {
+        return type.ToDisplayString() == "Microsoft.AspNetCore.Http.IFormFileCollection";
+    }
+
+    private static bool IsOrImplements(ITypeSymbol type, string display)
+    {
+        for (
+            var current = type as INamedTypeSymbol;
+            current is not null;
+            current = current.BaseType
+        )
+        {
+            if (current.ToDisplayString() == display)
+            {
+                return true;
+            }
+        }
+
+        foreach (var iface in type.AllInterfaces)
+        {
+            if (iface.ToDisplayString() == display)
+            {
+                return true;
+            }
+        }
+
+        return type.ToDisplayString() == display;
+    }
+
     private static bool IsForbidden(INamedTypeSymbol type)
     {
         var display = type.ToDisplayString();
         return display
-                is "System.IO.Stream"
-                    or "System.Delegate"
+                is "System.Delegate"
                     or "System.Type"
                     or "System.Reflection.MethodInfo"
+                    or "object"
+                    or "System.Object"
             || type.TypeKind is TypeKind.Delegate or TypeKind.Pointer;
     }
 
@@ -447,182 +1072,122 @@ internal sealed class SchemaWalker
 
     private static bool IsUnion(INamedTypeSymbol type)
     {
-        foreach (var iface in type.AllInterfaces)
+        foreach (var attribute in type.GetAttributes())
         {
-            if (iface.Name is "IUnion" or "IEndpointResponseUnion")
+            if (
+                attribute.AttributeClass?.ToDisplayString()
+                == "System.Runtime.CompilerServices.UnionAttribute"
+            )
             {
                 return true;
             }
         }
 
-        return type.IsRecord && type.TypeKind == TypeKind.Unknown;
-    }
-}
-
-internal sealed class SchemaRef
-{
-    internal static readonly SchemaRef Unsupported = new SchemaRef(
-        "unsupported",
-        null,
-        null,
-        null,
-        false,
-        false,
-        false
-    );
-
-    private SchemaRef(
-        string kind,
-        string? type,
-        string? format,
-        string? component,
-        bool nullable,
-        bool uniqueItems,
-        bool map
-    )
-    {
-        Kind = kind;
-        Type = type;
-        Format = format;
-        ComponentName = component;
-        Nullable = nullable;
-        UniqueItems = uniqueItems;
-        IsMap = map;
-        Item = null;
-        Additional = null;
-    }
-
-    internal string Kind { get; }
-
-    internal string? Type { get; }
-
-    internal string? Format { get; }
-
-    internal string? ComponentName { get; }
-
-    internal bool Nullable { get; private set; }
-
-    internal bool UniqueItems { get; }
-
-    internal bool IsMap { get; }
-
-    internal SchemaRef? Item { get; private set; }
-
-    internal SchemaRef? Additional { get; private set; }
-
-    internal static SchemaRef Primitive(string type, string? format) =>
-        new SchemaRef("primitive", type, format, null, false, false, false);
-
-    internal static SchemaRef Component(string name) =>
-        new SchemaRef("ref", null, null, name, false, false, false);
-
-    internal static SchemaRef Array(SchemaRef item, bool uniqueItems)
-    {
-        var schema = new SchemaRef("array", "array", null, null, false, uniqueItems, false);
-        schema.Item = item;
-        return schema;
-    }
-
-    internal static SchemaRef Map(SchemaRef additional)
-    {
-        var schema = new SchemaRef("map", "object", null, null, false, false, true);
-        schema.Additional = additional;
-        return schema;
-    }
-
-    internal SchemaRef WithNullable(bool nullable)
-    {
-        if (!nullable)
+        foreach (var iface in type.AllInterfaces)
         {
-            return this;
+            if (iface.ToDisplayString() == "System.Runtime.CompilerServices.IUnion")
+            {
+                return true;
+            }
         }
 
-        var copy = new SchemaRef(Kind, Type, Format, ComponentName, true, UniqueItems, IsMap)
+        return false;
+    }
+
+    private static bool IsEndpointResult(INamedTypeSymbol type)
+    {
+        var def = type.OriginalDefinition.ToDisplayString();
+        if (
+            def.StartsWith("OpenEndpoints.EndpointResult", StringComparison.Ordinal)
+            || def.StartsWith("OpenEndpoints.EndpointSuccessResult", StringComparison.Ordinal)
+        )
         {
-            Item = Item,
-            Additional = Additional,
-        };
-        return copy;
-    }
-}
+            return true;
+        }
 
-internal sealed class SchemaObject
-{
-    private SchemaObject(
-        string name,
-        string kind,
-        string clrDisplay,
-        IReadOnlyList<string> enumNames,
-        IReadOnlyList<int> enumValues,
-        IReadOnlyList<SchemaProperty> properties,
-        IReadOnlyList<string> required
-    )
+        foreach (var iface in type.AllInterfaces)
+        {
+            if (iface.Name is "IEndpointResponseUnion")
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsOutcome(INamedTypeSymbol type)
     {
-        Name = name;
-        Kind = kind;
-        ClrDisplay = clrDisplay;
-        EnumNames = enumNames;
-        EnumValues = enumValues;
-        Properties = properties;
-        Required = required;
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            if (current.ToDisplayString() == "OpenEndpoints.Abstractions.Outcome")
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
-    internal string Name { get; }
-
-    internal string Kind { get; }
-
-    internal string ClrDisplay { get; }
-
-    internal IReadOnlyList<string> EnumNames { get; }
-
-    internal IReadOnlyList<int> EnumValues { get; }
-
-    internal IReadOnlyList<SchemaProperty> Properties { get; }
-
-    internal IReadOnlyList<string> Required { get; }
-
-    internal static SchemaObject Enum(
-        string name,
-        string clr,
-        IReadOnlyList<string> names,
-        IReadOnlyList<int> values
-    ) =>
-        new SchemaObject(
-            name,
-            "enum",
-            clr,
-            names,
-            values,
-            Array.Empty<SchemaProperty>(),
-            Array.Empty<string>()
-        );
-
-    internal static SchemaObject Dto(
-        string name,
-        string clr,
-        IReadOnlyList<SchemaProperty> properties,
-        IReadOnlyList<string> required
-    ) =>
-        new SchemaObject(
-            name,
-            "object",
-            clr,
-            Array.Empty<string>(),
-            Array.Empty<int>(),
-            properties,
-            required
-        );
-}
-
-internal readonly struct SchemaProperty
-{
-    internal SchemaProperty(string name, SchemaRef schema)
+    private static bool IsStringEnum(INamedTypeSymbol type)
     {
-        Name = name;
-        Schema = schema;
+        foreach (var attribute in type.GetAttributes())
+        {
+            if (
+                attribute.AttributeClass?.ToDisplayString()
+                != "System.Text.Json.Serialization.JsonConverterAttribute"
+            )
+            {
+                continue;
+            }
+
+            if (attribute.ConstructorArguments.Length == 0)
+            {
+                continue;
+            }
+
+            if (attribute.ConstructorArguments[0].Value is not INamedTypeSymbol converter)
+            {
+                continue;
+            }
+
+            var def = converter.OriginalDefinition.ToDisplayString();
+            if (
+                def
+                is "System.Text.Json.Serialization.JsonStringEnumConverter"
+                    or "System.Text.Json.Serialization.JsonStringEnumConverter<TEnum>"
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
-    internal string Name { get; }
+    private static bool ContainsTypeParameter(ITypeSymbol type)
+    {
+        if (type is ITypeParameterSymbol)
+        {
+            return true;
+        }
 
-    internal SchemaRef Schema { get; }
+        if (type is IArrayTypeSymbol array)
+        {
+            return ContainsTypeParameter(array.ElementType);
+        }
+
+        if (type is INamedTypeSymbol named)
+        {
+            foreach (var argument in named.TypeArguments)
+            {
+                if (ContainsTypeParameter(argument))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
 }

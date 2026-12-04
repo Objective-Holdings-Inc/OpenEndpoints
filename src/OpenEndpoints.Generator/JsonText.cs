@@ -89,6 +89,14 @@ internal sealed class JsonText
         _atLineStart = false;
     }
 
+    internal void RawNumber(string literal)
+    {
+        CommaAndIndent();
+        WriteRaw(literal);
+        _needsComma = true;
+        _atLineStart = false;
+    }
+
     internal void Boolean(bool value)
     {
         CommaAndIndent();

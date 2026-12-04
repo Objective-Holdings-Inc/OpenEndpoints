@@ -13,8 +13,8 @@ OpenEndpoints and OpenTransport emit. The rules are stable. A rename is a breaki
 - Nested generics apply the same rule inside each argument: `Box_List_Item` /
   `BoxOfListOfItem`.
 - Arrays append `Array` to the element name (`Int32Array`).
-- Two types that would share one simple name in different namespaces are `OE0009` (S4) /
-  `OE0020` (S5) unless one carries `[OpenApiSchemaName("...")]`.
+- Two types that would share one simple name in different namespaces are `OE0020`
+  unless one carries `[OpenApiSchemaName("...")]`.
 - `$ref` is always `#/components/schemas/{Name}`.
 
 ## Identifiers
@@ -29,12 +29,12 @@ OpenEndpoints and OpenTransport emit. The rules are stable. A rename is a breaki
 - OpenAPI 3.2 JSON Schema 2020-12: `type: ["string", "null"]` (or the schema type plus `"null"`).
 - Reference-type nullability follows NRT annotations. `Nullable<T>` unwraps and marks nullable.
 - `required` lists properties that are neither nullable nor NRT-annotated.
-- Profile switch `legacyNullableExtension` (S5) also emits `nullable: true` for older clients.
+- Profile switch `legacyNullableExtension` also emits `nullable: true` for older clients.
 
 ## Enums
 
 - Default: `type: integer`, `enum: [numeric values]`, `x-enum-varnames: [member names]`.
-- `[JsonConverter(typeof(JsonStringEnumConverter))]` (S5) yields `type: string` and string
+- `[JsonConverter(typeof(JsonStringEnumConverter))]` yields `type: string` and string
   `enum` values.
 
 ## Collections and maps
@@ -61,10 +61,10 @@ OpenEndpoints and OpenTransport emit. The rules are stable. A rename is a breaki
 | `TimeOnly` | string | time |
 | `Uri` | string | uri |
 
-A Fulcrum profile may replace formats through a declarative type map (S5). The default profile
+A consumer profile may replace formats through a declarative type map. The default profile
 follows `System.Text.Json`.
 
-## Generics (three layers, S5)
+## Generics (three layers)
 
 1. Every closed instantiation is a normal schema with properties substituted.
 2. That schema carries `x-openendpoints-generic: { "template": "PagedResult", "args": [ { "$ref": "#/components/schemas/User" } ] }`.
@@ -72,12 +72,15 @@ follows `System.Text.Json`.
    both keys as one concept.
 3. The open template lives in `components.schemas` (OpenAPI 3.2 has no document-level `$defs`)
    with `$dynamicAnchor` / `$dynamicRef` placeholders and
-   `x-openendpoints-generic-template: { "parameters": [...] }`.
+   `x-openendpoints-generic-template: { "parameters": [...] }`. Nested generic uses inside a
+   template emit the specialized object at the use site (bound `$dynamicRef` args) so 2020-12
+   evaluation matches the expanded form. `x-openendpoints-generic` remains a link; JsonSchema.Net
+   ignores that annotation.
 
 The 2020-12 `$ref` plus `$defs` binding form is not the primary emitted form. A test proves the
 expanded schema and the template-plus-binding form accept and reject the same instances.
 
-## Polymorphism, unions, forms, files, problems (S5)
+## Polymorphism, unions, forms, files, problems
 
 - `[JsonPolymorphic]` / `[JsonDerivedType]` → `oneOf` plus `discriminator` (`defaultMapping` is
   the 3.2 addition).
@@ -92,4 +95,4 @@ expanded schema and the template-plus-binding form accept and reject the same in
 
 - `Roles == null` → `security: []`.
 - Otherwise `security: [{ bearer: [] }]` and `x-roles: [member names]`.
-- The scheme definition (bearer, OIDC URL) comes from the profile in S5; S4 emits HTTP bearer.
+- The scheme definition (bearer, OIDC URL) comes from the profile; the default is HTTP bearer.
