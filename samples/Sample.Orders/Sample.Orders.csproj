@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Sample.Orders</RootNamespace>
+    <IsAotCompatible>false</IsAotCompatible>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>false</EnableAotAnalyzer>
+    <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
+    <OpenEndpointsDocument>true</OpenEndpointsDocument>
+    <OpenEndpointsDocumentTitle>Orders</OpenEndpointsDocumentTitle>
+    <OpenEndpointsDocumentVersion>0.1.0</OpenEndpointsDocumentVersion>
+    <OpenEndpointsDocumentOutput>wwwroot/help/v1/openapi.json</OpenEndpointsDocumentOutput>
+    <OpenEndpointsGenCommand>dotnet "$(MSBuildThisFileDirectory)../../src/OpenEndpoints.Build/bin/$(Configuration)/net11.0/OpenEndpoints.Build.dll"</OpenEndpointsGenCommand>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/OpenEndpoints/OpenEndpoints.csproj" />
+    <ProjectReference
+      Include="../../src/OpenEndpoints.Generator/OpenEndpoints.Generator.csproj"
+      OutputItemType="Analyzer"
+      ReferenceOutputAssembly="false"
+    >
+      <SkipGetTargetFrameworkProperties>true</SkipGetTargetFrameworkProperties>
+      <GlobalPropertiesToRemove>PublishAot;PublishTrimmed;PublishReadyToRun;RuntimeIdentifier;SelfContained</GlobalPropertiesToRemove>
+      <PrivateAssets>all</PrivateAssets>
+    </ProjectReference>
+    <ProjectReference
+      Include="../../src/OpenEndpoints.Build/OpenEndpoints.Build.csproj"
+      ReferenceOutputAssembly="false"
+    >
+      <GlobalPropertiesToRemove>PublishAot;PublishTrimmed;PublishReadyToRun;RuntimeIdentifier;SelfContained</GlobalPropertiesToRemove>
+      <PrivateAssets>all</PrivateAssets>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="../../src/OpenEndpoints.Generator/build/OpenEndpoints.Generator.props" />
+  <Import Project="../../src/OpenEndpoints.Generator/build/OpenEndpoints.Generator.targets" />
+</Project>

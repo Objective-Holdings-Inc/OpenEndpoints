@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="PublishAot;PublishTrimmed;PublishReadyToRun">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>OpenEndpoints.Build</RootNamespace>
+    <AssemblyName>OpenEndpoints.Build</AssemblyName>
+    <Description>
+      Reads OpenEndpointsDocument.Json from a built assembly and writes the OpenAPI 3.2 file.
+    </Description>
+    <IsAotCompatible>false</IsAotCompatible>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>false</EnableAotAnalyzer>
+    <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
+    <PublishAot>false</PublishAot>
+    <PublishTrimmed>false</PublishTrimmed>
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>openendpoints-gen</ToolCommandName>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenEndpoints.Generator.Tests" />
+    <InternalsVisibleTo Include="OpenEndpoints.Packaging.Tests" />
+  </ItemGroup>
+</Project>

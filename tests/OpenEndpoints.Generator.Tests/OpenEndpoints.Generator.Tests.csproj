@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>OpenEndpoints.Generator.Tests</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="TUnit" Version="1.90.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+    <PackageReference Include="JsonSchema.Net" Version="9.7.1" />
+    <PackageReference Include="Microsoft.OpenApi" Version="3.11.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/OpenEndpoints/OpenEndpoints.csproj" />
+    <ProjectReference Include="../../src/OpenEndpoints.Generator/OpenEndpoints.Generator.csproj" />
+    <ProjectReference Include="../../src/OpenEndpoints.Build/OpenEndpoints.Build.csproj" />
+    <ProjectReference
+      Include="../../samples/Sample.Orders/Sample.Orders.csproj"
+      ReferenceOutputAssembly="false"
+    />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Vendor/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

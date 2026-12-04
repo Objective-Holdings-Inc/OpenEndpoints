@@ -1,0 +1,236 @@
+using OpenEndpoints.Generator;
+using TUnit.Assertions;
+using TUnit.Core;
+
+namespace OpenEndpoints.Generator.Tests;
+
+public sealed class DiagnosticTests
+{
+    [Test]
+    public async Task OE0001_pattern_not_constant()
+    {
+        await AssertCode("OE0001", Snippets.GetEndpoint(pattern: "DateTime.UtcNow.ToString()"));
+    }
+
+    [Test]
+    public async Task OE0002_method_not_constant()
+    {
+        await AssertCode(
+            "OE0002",
+            Snippets.GetEndpoint(
+                method: "Environment.UserInteractive ? EndpointMethods.Get : EndpointMethods.Post"
+            )
+        );
+    }
+
+    [Test]
+    public async Task OE0003_name_not_constant()
+    {
+        await AssertCode("OE0003", Snippets.GetEndpoint(name: "Guid.NewGuid().ToString()"));
+    }
+
+    [Test]
+    public async Task OE0004_display_name_not_constant()
+    {
+        await AssertCode("OE0004", Snippets.GetEndpoint(display: "DateTime.UtcNow.ToString()"));
+    }
+
+    [Test]
+    public async Task OE0005_description_not_constant()
+    {
+        await AssertCode("OE0005", Snippets.GetEndpoint(description: "DateTime.UtcNow.ToString()"));
+    }
+
+    [Test]
+    public async Task OE0006_problems_not_constant()
+    {
+        await AssertCode(
+            "OE0006",
+            Snippets.GetEndpoint(
+                extraMembers: """
+                public static HttpStatusCode[] Load() => [HttpStatusCode.NotFound];
+                """,
+                problems: "Load()"
+            )
+        );
+    }
+
+    [Test]
+    public async Task OE0007_roles_not_constant()
+    {
+        await AssertCode(
+            "OE0007",
+            Snippets.GetEndpoint(
+                extraMembers: """
+                public static IReadOnlyCollection<Enum> Load() => [];
+                """,
+                roles: "Load()"
+            )
+        );
+    }
+
+    [Test]
+    public async Task OE0008_tags_not_constant()
+    {
+        await AssertCode(
+            "OE0008",
+            Snippets.GetEndpoint(
+                extraMembers: """
+                public static string[] LoadTags() => ["a"];
+                public static IReadOnlyCollection<string> Tags => LoadTags();
+                """
+            )
+        );
+    }
+
+    [Test]
+    public async Task OE0008_obsolete_not_constant()
+    {
+        await AssertCode(
+            "OE0008",
+            Snippets.GetEndpoint(
+                extraMembers: """
+                public static bool IsObsolete => DateTime.UtcNow.Year > 2000;
+                """
+            )
+        );
+    }
+
+    [Test]
+    public async Task OE0008_group_pattern_not_constant()
+    {
+        var source = Snippets.Group(Snippets.GetEndpoint(), "ProbeEndpoint.Register(builder);");
+        source = source.Replace(
+            "public static string Pattern => \"/g\";",
+            "public static string Pattern => DateTime.UtcNow.ToString();",
+            StringComparison.Ordinal
+        );
+        await AssertCode("OE0008", source);
+    }
+
+    [Test]
+    public async Task OE0009_stream_is_not_describable()
+    {
+        await AssertCode(
+            "OE0009",
+            Snippets.GetEndpoint(
+                responseType: "StreamDto",
+                extraTypes: """
+                public sealed record StreamDto
+                {
+                    public required Stream Body { get; init; }
+                }
+                """
+            )
+        );
+    }
+
+    [Test]
+    public async Task OE0009_polymorphic_needs_s5()
+    {
+        await AssertCode(
+            "OE0009",
+            Snippets.GetEndpoint(
+                responseType: "Shape",
+                extraTypes: """
+                [JsonPolymorphic]
+                [JsonDerivedType(typeof(Circle), "circle")]
+                public record Shape;
+                public sealed record Circle : Shape;
+                """
+            )
+        );
+    }
+
+    [Test]
+    public async Task OE0009_enum_simple_name_collision()
+    {
+        await AssertCode(
+            "OE0009",
+            Snippets.GetEndpoint(
+                responseType: "Wrapper",
+                extraTypes: """
+                public sealed record Wrapper
+                {
+                    public required Alpha.Status Left { get; init; }
+                    public required Beta.Status Right { get; init; }
+                }
+                public static class Alpha { public enum Status { Open = 1 } }
+                public static class Beta { public enum Status { Closed = 2 } }
+                """
+            )
+        );
+    }
+
+    [Test]
+    public async Task OE0009_dto_then_enum_simple_name_collision()
+    {
+        await AssertCode(
+            "OE0009",
+            Snippets.GetEndpoint(
+                responseType: "Wrapper",
+                extraTypes: """
+                public sealed record Wrapper
+                {
+                    public required Alpha.Status Left { get; init; }
+                    public required Beta.Status Right { get; init; }
+                }
+                public static class Alpha { public sealed record Status { public required string Name { get; init; } } }
+                public static class Beta { public enum Status { Open = 1 } }
+                """
+            )
+        );
+    }
+
+    [Test]
+    public async Task OE0009_duplicate_path_and_method()
+    {
+        var source =
+            Snippets.GetEndpoint("One")
+            + Snippets
+                .GetEndpoint("Two")
+                .Replace("namespace Probe;", string.Empty, StringComparison.Ordinal)
+                .Replace(Snippets.Usings, string.Empty, StringComparison.Ordinal);
+        await AssertCode("OE0009", source);
+    }
+
+    [Test]
+    public async Task OE0010_registration_loop_is_not_static()
+    {
+        await AssertCode(
+            "OE0010",
+            Snippets.Group(
+                Snippets.GetEndpoint(),
+                """
+                foreach (var _ in new[] { 1 })
+                {
+                    ProbeEndpoint.Register(builder);
+                }
+                """
+            )
+        );
+    }
+
+    [Test]
+    public async Task Every_unshipped_code_is_documented()
+    {
+        var text = await File.ReadAllTextAsync(
+            Path.Combine(
+                RepoRoot.Path,
+                "src",
+                "OpenEndpoints.Generator",
+                "AnalyzerReleases.Unshipped.md"
+            )
+        );
+        foreach (var descriptor in OeDiagnostics.AllDescriptors)
+        {
+            await Assert.That(text.Contains(descriptor.Id, StringComparison.Ordinal)).IsTrue();
+        }
+    }
+
+    private static async Task AssertCode(string code, string source)
+    {
+        var (_, diagnostics, _) = CompilationHost.Compose(source);
+        await Assert.That(diagnostics.Any(d => d.Id == code)).IsTrue();
+    }
+}

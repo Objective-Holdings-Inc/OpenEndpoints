@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="EnableRequestDelegateGenerator">
   <PropertyGroup>
     <RootNamespace>OpenEndpoints</RootNamespace>
     <Description>
@@ -7,6 +7,8 @@
     </Description>
     <!-- Static Register on generic endpoint types is the library surface (D9). -->
     <NoWarn>$(NoWarn);CA1000</NoWarn>
+    <!-- Generic MapMethods cannot be compiled by the request-delegate generator (RDG011). S6 emits closed handlers. -->
+    <EnableRequestDelegateGenerator>false</EnableRequestDelegateGenerator>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

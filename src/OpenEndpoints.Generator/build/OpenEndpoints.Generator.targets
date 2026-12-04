@@ -1,0 +1,118 @@
+<Project>
+  <!--
+    OpenEndpoints document extract (docs/design follows OpenTransport catalog-writer.md).
+
+    OpenEndpointsDocument                 true turns generation on (default: true when Output is set)
+    OpenEndpointsDocumentTitle            required when on: info.title. May not hold ';' or '#'
+    OpenEndpointsDocumentVersion          required when on: info.version
+    OpenEndpointsDocumentOutput           relative path from the project (e.g. wwwroot/help/v1/openapi.json)
+    OpenEndpointsDocumentTargetFramework  which TFM writes the file in a multi-targeting project
+    OpenEndpointsGenCommand               how to run the extract tool
+
+    The document is the constant OpenEndpoints.Generated.OpenEndpointsDocument.Json of the
+    compiled assembly. The file is read out of metadata (nothing is loaded or run) and is
+    replaced only when its bytes change. Arguments go through a response file, never a shell
+    command line. Nothing runs in a design-time build.
+  -->
+
+  <Target
+    Name="OpenEndpointsDocumentOptions"
+    BeforeTargets="CoreCompile"
+    Condition="'$(OpenEndpointsDocument)' == 'true'"
+  >
+    <Error
+      Code="OE0110"
+      Condition="'$(OpenEndpointsDocumentTitle)' != '' And ('$(OpenEndpointsDocumentTitle.Contains(`;`))' == 'True' Or '$(OpenEndpointsDocumentTitle.Contains(`#`))' == 'True' Or '$(OpenEndpointsDocumentTitle.Contains($([System.Char]::ConvertFromUtf32(10))))' == 'True' Or '$(OpenEndpointsDocumentTitle.Contains($([System.Char]::ConvertFromUtf32(13))))' == 'True' Or '$(OpenEndpointsDocumentTitle.Trim())' != '$(OpenEndpointsDocumentTitle)')"
+      Text="document-info: OpenEndpointsDocumentTitle holds ';', '#', a line break, or leading or trailing space, which the generator cannot read back from the build"
+    />
+    <Error
+      Code="OE0110"
+      Condition="'$(OpenEndpointsDocumentVersion)' != '' And ('$(OpenEndpointsDocumentVersion.Contains(`;`))' == 'True' Or '$(OpenEndpointsDocumentVersion.Contains(`#`))' == 'True' Or '$(OpenEndpointsDocumentVersion.Contains($([System.Char]::ConvertFromUtf32(10))))' == 'True' Or '$(OpenEndpointsDocumentVersion.Contains($([System.Char]::ConvertFromUtf32(13))))' == 'True' Or '$(OpenEndpointsDocumentVersion.Trim())' != '$(OpenEndpointsDocumentVersion)')"
+      Text="document-info: OpenEndpointsDocumentVersion holds ';', '#', a line break, or leading or trailing space"
+    />
+    <Error
+      Code="OE0101"
+      Condition="'$(OpenEndpointsDocumentOutput)' != '' And $([System.IO.Path]::IsPathRooted('$(OpenEndpointsDocumentOutput)'))"
+      Text="unsafe-output: OpenEndpointsDocumentOutput must be a path relative to the project; an absolute path is refused"
+    />
+  </Target>
+
+  <Target
+    Name="OpenEndpointsDocumentFramework"
+    BeforeTargets="CoreCompile"
+    Condition="'$(OpenEndpointsDocument)' == 'true' And '$(OpenEndpointsDocumentOutput)' != '' And '$(_OpenEndpointsFrameworks)' != ''"
+  >
+    <Error
+      Code="OE0110"
+      Condition="!$([System.String]::Copy(';$(_OpenEndpointsFrameworks);').Contains(';$(OpenEndpointsDocumentTargetFramework);'))"
+      Text="document-info: OpenEndpointsDocumentTargetFramework '$(OpenEndpointsDocumentTargetFramework)' is not one of TargetFrameworks ($(_OpenEndpointsFrameworks)), so no build would write $(OpenEndpointsDocumentOutput)"
+    />
+  </Target>
+
+  <Target
+    Name="OpenEndpointsDocumentNotWriter"
+    AfterTargets="CoreCompile"
+    Condition="'$(OpenEndpointsDocumentOutput)' != '' And '$(OpenEndpointsDocumentWrites)' != 'true' And '$(DesignTimeBuild)' != 'true' And '$(SkipCompilerExecution)' != 'true'"
+  >
+    <Message
+      Importance="low"
+      Text="OpenEndpoints document: $(TargetFramework) does not write $(OpenEndpointsDocumentOutput); $(OpenEndpointsDocumentTargetFramework) is the framework that writes it"
+    />
+  </Target>
+
+  <Target
+    Name="OpenEndpointsDocumentFileWrites"
+    BeforeTargets="_CleanGetCurrentAndPriorFileWrites"
+    Condition="'$(OpenEndpointsDocumentWrites)' == 'true'"
+  >
+    <ItemGroup>
+      <FileWrites Include="$(IntermediateOutputPath)openendpoints-document.stamp" />
+      <FileWrites Include="$(IntermediateOutputPath)openendpoints-document.rsp" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="OpenEndpointsDocumentStale" Condition="'$(OpenEndpointsDocumentWrites)' == 'true'">
+    <Delete
+      Files="$(IntermediateOutputPath)openendpoints-document.stamp"
+      Condition="!Exists('$(OpenEndpointsDocumentOutput)')"
+    />
+  </Target>
+
+  <Target
+    Name="OpenEndpointsExtractDocument"
+    AfterTargets="CoreCompile"
+    DependsOnTargets="OpenEndpointsDocumentStale"
+    Condition="'$(OpenEndpointsDocumentWrites)' == 'true'"
+    Inputs="@(IntermediateAssembly);$(OpenEndpointsDocumentOutput)"
+    Outputs="$(IntermediateOutputPath)openendpoints-document.stamp"
+  >
+    <ItemGroup>
+      <_OpenEndpointsDocumentArgument Include="extract-document" />
+      <_OpenEndpointsDocumentArgument Include="--assembly" />
+      <_OpenEndpointsDocumentArgument Include="@(IntermediateAssembly->'%(FullPath)')" />
+      <_OpenEndpointsDocumentArgument Include="--output" />
+      <_OpenEndpointsDocumentArgument Include="$([MSBuild]::Escape('$(OpenEndpointsDocumentOutput)'))" />
+      <_OpenEndpointsDocumentArgument Include="--project-dir" />
+      <_OpenEndpointsDocumentArgument Include="$([MSBuild]::Escape('$(MSBuildProjectDirectory)'))" />
+    </ItemGroup>
+    <WriteLinesToFile
+      File="$(IntermediateOutputPath)openendpoints-document.rsp"
+      Lines="@(_OpenEndpointsDocumentArgument)"
+      Overwrite="true"
+    />
+    <Exec
+      Command="$(OpenEndpointsGenCommand) &quot;@$(IntermediateOutputPath)openendpoints-document.rsp&quot;"
+      WorkingDirectory="$(MSBuildProjectDirectory)"
+    />
+    <Touch Files="$(IntermediateOutputPath)openendpoints-document.stamp" AlwaysCreate="true" />
+  </Target>
+
+  <Target Name="GetOpenEndpointsDocument" Returns="@(OpenEndpointsDocumentFile)">
+    <ItemGroup>
+      <OpenEndpointsDocumentFile
+        Include="$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/$(OpenEndpointsDocumentOutput)'))"
+        Condition="'$(OpenEndpointsDocumentOutput)' != '' And Exists('$(MSBuildProjectDirectory)/$(OpenEndpointsDocumentOutput)')"
+      />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -28,7 +28,7 @@ public sealed class AotBaselineTests
         var rows = ReadPackageStatusTable(
             File.ReadAllText(Path.Combine(root, "docs", "aot-baseline.md"))
         );
-        await Assert.That(rows.Count).IsEqualTo(5);
+        await Assert.That(rows.Count).IsEqualTo(7);
 
         foreach (var (package, compatible) in rows)
         {
@@ -115,6 +115,9 @@ public sealed class AotBaselineTests
             "OpenEndpoints.FluentValidation" => typeof(FluentValidationRequestValidator<>).Assembly,
             "OpenEndpoints.AI" => typeof(AIExtensions).Assembly,
             "OpenEndpoints.Merge" => typeof(OpenApiBuilder).Assembly,
+            "OpenEndpoints.Generator" =>
+                typeof(OpenEndpoints.Generator.OpenApiDocumentGenerator).Assembly,
+            "OpenEndpoints.Build" => typeof(OpenEndpoints.Build.DocumentExtractor).Assembly,
             _ => throw new InvalidOperationException($"No assembly mapped for {package}."),
         };
 

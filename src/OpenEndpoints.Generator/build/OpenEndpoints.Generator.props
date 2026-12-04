@@ -1,0 +1,27 @@
+<Project>
+  <PropertyGroup>
+    <OpenEndpointsDocument
+      Condition="'$(OpenEndpointsDocument)' == '' And '$(OpenEndpointsDocumentOutput)' != ''"
+      >true</OpenEndpointsDocument>
+    <OpenEndpointsGenCommand Condition="'$(OpenEndpointsGenCommand)' == ''"
+      >dotnet tool run openendpoints-gen</OpenEndpointsGenCommand>
+    <_OpenEndpointsFrameworks Condition="'$(TargetFrameworks)' != ''"
+      >$([System.Text.RegularExpressions.Regex]::Replace('$(TargetFrameworks.Trim())', '\s*;\s*', ';').Trim(';'))</_OpenEndpointsFrameworks>
+    <OpenEndpointsDocumentTargetFramework
+      Condition="'$(OpenEndpointsDocumentTargetFramework)' == '' And '$(_OpenEndpointsFrameworks)' != ''"
+      >$(_OpenEndpointsFrameworks.Split(';')[0])</OpenEndpointsDocumentTargetFramework>
+    <OpenEndpointsDocumentTargetFramework
+      Condition="'$(OpenEndpointsDocumentTargetFramework)' != ''"
+      >$(OpenEndpointsDocumentTargetFramework.Trim())</OpenEndpointsDocumentTargetFramework>
+    <OpenEndpointsDocumentWrites>false</OpenEndpointsDocumentWrites>
+    <OpenEndpointsDocumentWrites
+      Condition="'$(OpenEndpointsDocumentOutput)' != '' And '$(DesignTimeBuild)' != 'true' And '$(SkipCompilerExecution)' != 'true' And '$(BuildingProject)' != 'false' And ('$(OpenEndpointsDocumentTargetFramework)' == '' Or '$(OpenEndpointsDocumentTargetFramework)' == '$(TargetFramework)')"
+      >true</OpenEndpointsDocumentWrites>
+  </PropertyGroup>
+  <ItemGroup>
+    <CompilerVisibleProperty Include="OpenEndpointsDocument" />
+    <CompilerVisibleProperty Include="OpenEndpointsDocumentTitle" />
+    <CompilerVisibleProperty Include="OpenEndpointsDocumentVersion" />
+    <CompilerVisibleProperty Include="OpenEndpointsGenericNaming" />
+  </ItemGroup>
+</Project>

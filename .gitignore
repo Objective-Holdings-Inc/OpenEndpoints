@@ -9,3 +9,5 @@ TestResults/
 artifacts/
 BenchmarkDotNet.Artifacts/
 .DS_Store
+samples/**/wwwroot/help/**/openapi.json
+tests/**/wwwroot/help/**/openapi.json

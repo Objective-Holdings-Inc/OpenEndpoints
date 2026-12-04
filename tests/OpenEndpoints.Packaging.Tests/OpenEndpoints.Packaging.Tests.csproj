@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="TUnit" Version="1.90.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/OpenEndpoints.Abstractions/OpenEndpoints.Abstractions.csproj" />
@@ -12,5 +13,7 @@
     <ProjectReference Include="../../src/OpenEndpoints.FluentValidation/OpenEndpoints.FluentValidation.csproj" />
     <ProjectReference Include="../../src/OpenEndpoints.AI/OpenEndpoints.AI.csproj" />
     <ProjectReference Include="../../src/OpenEndpoints.Merge/OpenEndpoints.Merge.csproj" />
+    <ProjectReference Include="../../src/OpenEndpoints.Generator/OpenEndpoints.Generator.csproj" />
+    <ProjectReference Include="../../src/OpenEndpoints.Build/OpenEndpoints.Build.csproj" />
   </ItemGroup>
 </Project>

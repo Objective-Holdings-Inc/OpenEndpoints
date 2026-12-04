@@ -1,14 +1,15 @@
 # Native AOT baseline
 
-Measured against the runtime, abstractions, adapter and merge-prototype projects with
-`IsAotCompatible` on for Abstractions and the runtime, and off for FluentValidation, AI
-and Merge. Trim/AOT/single-file analyzers follow the same split. New IL2026, IL3050 or
-IL2104 warnings outside this inventory fail the build (`TreatWarningsAsErrors`).
+Measured against the runtime, abstractions, adapter, merge-prototype, generator and extract
+projects with `IsAotCompatible` on for Abstractions and the runtime, and off for
+FluentValidation, AI, Merge, Generator and Build. Trim/AOT/single-file analyzers follow the
+same split. New IL2026, IL3050 or IL2104 warnings outside this inventory fail the build
+(`TreatWarningsAsErrors`).
 
-The publish smoke (`tests/OpenEndpoints.AotSmoke`) is a later slice. This file is the
-inventory that slice replaces.
+The publish smoke (`tests/OpenEndpoints.AotSmoke`) in this slice reads the embedded document
+string under Native AOT. Serving every endpoint kind is a later slice (D8).
 
-## Package status (measured in slice S3)
+## Package status (measured in slice S4)
 
 | Package | Native AOT | Evidence |
 | --- | --- | --- |
@@ -17,6 +18,8 @@ inventory that slice replaces.
 | `OpenEndpoints.FluentValidation` | **not compatible** | FluentValidation uses expression trees and reflection (A7). `IsAotCompatible` is false. Implement `IRequestValidator<T>` directly for AOT hosts |
 | `OpenEndpoints.AI` | **not compatible until generated factories** | `AIFunctionFactory.Create` reflects over the delegate (A8). Public surface is annotated `RequiresUnreferencedCode` / `RequiresDynamicCode` |
 | `OpenEndpoints.Merge` | staging, not compatible | A12–A14; rewrite is a later slice |
+| `OpenEndpoints.Generator` | **not compatible** | compiler component (netstandard2.0). Exempt from host AOT; `IsAotCompatible` is false |
+| `OpenEndpoints.Build` | **not compatible** | extract CLI, not a runtime package. `IsAotCompatible` is false |
 
 ## Recorded paths
 

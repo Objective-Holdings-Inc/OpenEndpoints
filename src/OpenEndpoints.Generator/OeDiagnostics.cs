@@ -1,0 +1,97 @@
+using System.Collections.Generic;
+using Microsoft.CodeAnalysis;
+
+namespace OpenEndpoints.Generator;
+
+/// <summary>
+/// Generator diagnostics. Every one is an error. The message starts with the code name so tests
+/// can match without parsing the whole string. Ids <c>OE0001</c> to <c>OE0010</c> are the S4
+/// walking-skeleton set.
+/// </summary>
+internal static class OeDiagnostics
+{
+    private const string CATEGORY = "OpenEndpoints.OpenApi";
+    private static readonly List<DiagnosticDescriptor> All = new List<DiagnosticDescriptor>();
+
+    internal static readonly DiagnosticDescriptor PatternNotConstant = Create(
+        "OE0001",
+        "Endpoint Pattern is not a constant string",
+        "pattern-not-constant: '{0}' Pattern must be a constant string"
+    );
+
+    internal static readonly DiagnosticDescriptor MethodNotConstant = Create(
+        "OE0002",
+        "Endpoint Method is not a constant EndpointMethods value",
+        "method-not-constant: '{0}' Method must be a constant EndpointMethods value"
+    );
+
+    internal static readonly DiagnosticDescriptor NameNotConstant = Create(
+        "OE0003",
+        "Endpoint Name is not a constant string",
+        "name-not-constant: '{0}' Name must be a constant string"
+    );
+
+    internal static readonly DiagnosticDescriptor DisplayNameNotConstant = Create(
+        "OE0004",
+        "Endpoint DisplayName is not a constant string",
+        "display-name-not-constant: '{0}' DisplayName must be a constant string"
+    );
+
+    internal static readonly DiagnosticDescriptor DescriptionNotConstant = Create(
+        "OE0005",
+        "Endpoint Description is not a constant string",
+        "description-not-constant: '{0}' Description must be a constant string"
+    );
+
+    internal static readonly DiagnosticDescriptor ProblemsNotConstant = Create(
+        "OE0006",
+        "Endpoint Problems is not a constant collection",
+        "problems-not-constant: '{0}' Problems must be a constant collection of HttpStatusCode values"
+    );
+
+    internal static readonly DiagnosticDescriptor RolesNotConstant = Create(
+        "OE0007",
+        "Endpoint Roles is not a constant collection or null",
+        "roles-not-constant: '{0}' Roles must be null or a constant collection of enum members"
+    );
+
+    internal static readonly DiagnosticDescriptor TagsOrObsoleteNotConstant = Create(
+        "OE0008",
+        "Endpoint Tags or IsObsolete is not a constant, or a group Pattern is not a constant",
+        "tags-or-obsolete-not-constant: '{0}' {1} must be a constant"
+    );
+
+    internal static readonly DiagnosticDescriptor TypeNotDescribable = Create(
+        "OE0009",
+        "A type, path or schema cannot be described statically",
+        "type-not-describable: {0}"
+    );
+
+    internal static readonly DiagnosticDescriptor RegistrationNotStatic = Create(
+        "OE0010",
+        "Group registration is not statically analyzable",
+        "registration-not-static: '{0}' {1} is not statically analyzable; each statement must be Type.Register(builder)"
+    );
+
+    internal static IReadOnlyList<DiagnosticDescriptor> AllDescriptors => All;
+
+    internal static Diagnostic Error(
+        DiagnosticDescriptor descriptor,
+        Location location,
+        params object[] args
+    ) => Diagnostic.Create(descriptor, location, args);
+
+    private static DiagnosticDescriptor Create(string id, string title, string message)
+    {
+        var descriptor = new DiagnosticDescriptor(
+            id,
+            title,
+            message,
+            CATEGORY,
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true
+        );
+        All.Add(descriptor);
+        return descriptor;
+    }
+}

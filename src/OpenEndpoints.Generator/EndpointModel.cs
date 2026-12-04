@@ -1,0 +1,81 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.CodeAnalysis;
+
+namespace OpenEndpoints.Generator;
+
+internal sealed class EndpointModel
+{
+    internal EndpointModel(
+        INamedTypeSymbol type,
+        string pattern,
+        string method,
+        string name,
+        string displayName,
+        string description,
+        IReadOnlyList<string> tags,
+        bool obsolete,
+        IReadOnlyList<int> problems,
+        IReadOnlyList<string>? roles,
+        ITypeSymbol? request,
+        ITypeSymbol? response,
+        bool fileResponse,
+        Location location
+    )
+    {
+        Type = type;
+        Pattern = pattern;
+        Method = method;
+        Name = name;
+        DisplayName = displayName;
+        Description = description;
+        Tags = tags;
+        Obsolete = obsolete;
+        Problems = problems;
+        Roles = roles;
+        Request = request;
+        Response = response;
+        FileResponse = fileResponse;
+        Location = location;
+    }
+
+    internal INamedTypeSymbol Type { get; }
+
+    internal string Pattern { get; }
+
+    internal string Method { get; }
+
+    internal string Name { get; }
+
+    internal string DisplayName { get; }
+
+    internal string Description { get; }
+
+    internal IReadOnlyList<string> Tags { get; }
+
+    internal bool Obsolete { get; }
+
+    internal IReadOnlyList<int> Problems { get; }
+
+    internal IReadOnlyList<string>? Roles { get; }
+
+    internal ITypeSymbol? Request { get; }
+
+    internal ITypeSymbol? Response { get; }
+
+    internal bool FileResponse { get; }
+
+    internal Location Location { get; }
+
+    internal bool IsAnonymous => Roles is null;
+
+    internal bool UsesForm => string.Equals(Method, "formpost", StringComparison.Ordinal);
+
+    internal bool UsesBody => Method is "post" or "put" or "patch";
+
+    internal bool UsesParameters => Method is "get" or "delete";
+
+    internal string HttpMethod => UsesForm ? "post" : Method;
+
+    internal int SuccessStatus => Method is "get" ? 200 : 202;
+}

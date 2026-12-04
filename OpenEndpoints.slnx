@@ -5,6 +5,8 @@
     <Project Path="src/OpenEndpoints.FluentValidation/OpenEndpoints.FluentValidation.csproj" />
     <Project Path="src/OpenEndpoints.AI/OpenEndpoints.AI.csproj" />
     <Project Path="src/OpenEndpoints.Merge/OpenEndpoints.Merge.csproj" />
+    <Project Path="src/OpenEndpoints.Generator/OpenEndpoints.Generator.csproj" />
+    <Project Path="src/OpenEndpoints.Build/OpenEndpoints.Build.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/OpenEndpoints.Abstractions.Tests/OpenEndpoints.Abstractions.Tests.csproj" />
@@ -13,5 +15,10 @@
     <Project Path="tests/OpenEndpoints.AI.Tests/OpenEndpoints.AI.Tests.csproj" />
     <Project Path="tests/OpenEndpoints.Packaging.Tests/OpenEndpoints.Packaging.Tests.csproj" />
     <Project Path="tests/OpenEndpoints.Merge.Tests/OpenEndpoints.Merge.Tests.csproj" />
+    <Project Path="tests/OpenEndpoints.Generator.Tests/OpenEndpoints.Generator.Tests.csproj" />
+    <Project Path="tests/OpenEndpoints.AotSmoke/OpenEndpoints.AotSmoke.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Sample.Orders/Sample.Orders.csproj" />
   </Folder>
 </Solution>

@@ -26,8 +26,11 @@ so a gateway's merged document is also a build product.
 | `DESIGN-LOCK.md` | decisions that change only with the owner's say-so |
 
 The runtime, abstractions, FluentValidation adapter and AI adapter pack as separate
-projects. The generator and the rewrite of the merge tool arrive in later slices. Native AOT
-status of each package is in `docs/aot-baseline.md`.
+projects. The generator writes an OpenAPI 3.2 document at compile time into a path relative
+to the project (`OpenEndpointsDocumentOutput`, for example `wwwroot/help/v1/openapi.json`).
+The rewrite of the merge tool is a later slice. Native AOT status of each package is in
+`docs/aot-baseline.md`. Schema naming shared with OpenTransport is in
+`docs/schema-conventions.md`.
 
 ## Build
 
