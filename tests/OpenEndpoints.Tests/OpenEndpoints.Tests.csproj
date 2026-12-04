@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>MinimalEndpoints.Tests</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="TUnit" Version="1.90.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/OpenEndpoints/OpenEndpoints.csproj" />
+  </ItemGroup>
+</Project>

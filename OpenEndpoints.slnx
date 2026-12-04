@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OpenEndpoints.Abstractions/OpenEndpoints.Abstractions.csproj" />
+    <Project Path="src/OpenEndpoints/OpenEndpoints.csproj" />
+    <Project Path="src/OpenEndpoints.Merge/OpenEndpoints.Merge.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OpenEndpoints.Tests/OpenEndpoints.Tests.csproj" />
+    <Project Path="tests/OpenEndpoints.Merge.Tests/OpenEndpoints.Merge.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -25,7 +25,8 @@ so a gateway's merged document is also a build product.
 | `docs/` | design notes and ADRs |
 | `DESIGN-LOCK.md` | decisions that change only with the owner's say-so |
 
-None of the projects exist yet; they arrive slice by slice.
+The runtime, abstractions and merge-prototype projects are imported; the generator, adapters
+and rewrite of the merge tool arrive in later slices.
 
 ## Build
 
