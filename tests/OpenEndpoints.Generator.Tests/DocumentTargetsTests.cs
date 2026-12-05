@@ -87,6 +87,15 @@ public sealed class DocumentTargetsTests
             await Assert
                 .That(firstJson.Contains("localhost", StringComparison.OrdinalIgnoreCase))
                 .IsFalse();
+            // Section G: the document does not depend on where the checkout is.
+            var secondJson = await File.ReadAllTextAsync(secondFile);
+            await Assert.That(secondJson).IsEqualTo(firstJson);
+            foreach (var forbidden in new[] { first, second, RepoRoot.Path, "127.0.0.1" })
+            {
+                await Assert
+                    .That(firstJson.Contains(forbidden, StringComparison.Ordinal))
+                    .IsFalse();
+            }
         }
         finally
         {

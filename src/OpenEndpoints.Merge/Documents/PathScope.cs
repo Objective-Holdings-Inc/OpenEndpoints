@@ -24,7 +24,7 @@ public static class PathScope
         var canonical = Canonicalize(path);
         if (!IsInsideAny(canonical, roots))
         {
-            diagnostics.Add(Escape(path, source));
+            diagnostics.Add(Escape(path, roots, source));
             return null;
         }
 
@@ -35,7 +35,7 @@ public static class PathScope
                     OemCodes.MissingFile,
                     MergeSeverity.Error,
                     "/",
-                    $"File '{path}' does not exist.",
+                    $"File '{Display(path, roots)}' does not exist.",
                     source
                 )
             );
@@ -62,7 +62,7 @@ public static class PathScope
         var canonical = CanonicalizePossiblyMissing(path);
         if (!IsInsideAny(canonical, roots))
         {
-            diagnostics.Add(Escape(path, source));
+            diagnostics.Add(Escape(path, roots, source));
             return null;
         }
 
@@ -186,7 +186,7 @@ public static class PathScope
                 OemCodes.PathEscape,
                 MergeSeverity.Error,
                 "/",
-                $"Path '{path}' is refused because no allowed root is configured.",
+                $"Path '{Display(path, allowedRoots)}' is refused because no allowed root is configured.",
                 source
             )
         );
@@ -217,12 +217,38 @@ public static class PathScope
             || canonical.StartsWith(prefix, StringComparison.Ordinal);
     }
 
-    private static MergeDiagnostic Escape(string path, string source) =>
+    /// <summary>
+    /// The text a diagnostic shows for a path. Diagnostics are written into the merge report, so
+    /// the path is shown relative to the first allowed root (the project or config folder), with
+    /// <c>/</c> separators and without control characters. Without a root, or on another volume,
+    /// only the last segment is shown. An absolute path is never returned.
+    /// </summary>
+    internal static string Display(string path, IReadOnlyList<string>? allowedRoots)
+    {
+        var trimmed = Path.TrimEndingDirectorySeparator(path);
+        var shown = Path.GetFileName(trimmed);
+        if (allowedRoots is { Count: > 0 })
+        {
+            var relative = Path.GetRelativePath(allowedRoots[0], trimmed);
+            if (!Path.IsPathRooted(relative))
+            {
+                shown = relative.Replace(Path.DirectorySeparatorChar, '/');
+            }
+        }
+
+        return string.Concat(shown.Where(static c => !char.IsControl(c)));
+    }
+
+    private static MergeDiagnostic Escape(
+        string path,
+        IReadOnlyList<string> roots,
+        string source
+    ) =>
         new(
             OemCodes.PathEscape,
             MergeSeverity.Error,
             "/",
-            $"Path '{path}' is outside the allowed roots.",
+            $"Path '{Display(path, roots)}' is outside the allowed roots.",
             source
         );
 }

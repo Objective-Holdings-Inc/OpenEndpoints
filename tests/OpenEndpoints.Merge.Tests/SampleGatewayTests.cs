@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Json.Schema;
 using TUnit.Assertions;
 using TUnit.Core;
@@ -10,10 +11,41 @@ public sealed class SampleGatewayTests
     [Test]
     public async Task SampleGateway_BuildOutputPassesOpenApi32AndHasNoDuplicateEntity()
     {
-        var wwwroot = Path.Combine(FindRepoRoot(), "samples", "Sample.Gateway", "wwwroot");
-        var openApiPath = Path.Combine(wwwroot, "openapi.json");
-        var reportPath = Path.Combine(wwwroot, "merge-report.json");
-        var routesPath = Path.Combine(wwwroot, "openendpoints.routes.json");
+        // Merge the committed sample config into a per-test folder: no dependency on a prior
+        // build of the sample (its wwwroot is git-ignored build output).
+        var sample = Path.Combine(FindRepoRoot(), "samples", "Sample.Gateway");
+        var wwwroot = Path.Combine(
+            AppContext.BaseDirectory,
+            "sample-" + Guid.NewGuid().ToString("N")
+        );
+        try
+        {
+            var configPath = Path.Combine(sample, "merge.json");
+            var configuration = MergeConfiguration.Parse(
+                JsonNode.Parse(File.ReadAllBytes(configPath))!,
+                sample,
+                configPath,
+                static _ => null
+            );
+            var merged = MergeSession.Execute(configuration);
+            await Assert.That(merged.Succeeded).IsTrue();
+            MergeSession.Write(merged, wwwroot);
+            await AssertSampleOutput(wwwroot);
+        }
+        finally
+        {
+            if (Directory.Exists(wwwroot))
+            {
+                Directory.Delete(wwwroot, recursive: true);
+            }
+        }
+    }
+
+    private static async Task AssertSampleOutput(string wwwroot)
+    {
+        var openApiPath = Path.Combine(wwwroot, MergeSession.OpenApiFileName);
+        var reportPath = Path.Combine(wwwroot, MergeSession.ReportFileName);
+        var routesPath = Path.Combine(wwwroot, MergeSession.RouteTableFileName);
         await Assert.That(File.Exists(openApiPath)).IsTrue();
         await Assert.That(File.Exists(reportPath)).IsTrue();
         await Assert.That(File.Exists(routesPath)).IsTrue();

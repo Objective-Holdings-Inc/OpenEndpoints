@@ -39,7 +39,7 @@ public sealed class FileDocumentSource : IApiDocumentSource
                             OemCodes.DocumentTooLarge,
                             MergeSeverity.Error,
                             "/",
-                            $"File '{item.Path}' is {info.Length} bytes; the limit is {options.MaxDocumentBytes}.",
+                            $"File '{PathScope.Display(item.Path, options.AllowedRoots)}' is {info.Length} bytes; the limit is {options.MaxDocumentBytes}.",
                             item.ServiceId
                         )
                     );
@@ -48,14 +48,14 @@ public sealed class FileDocumentSource : IApiDocumentSource
 
                 bytes = File.ReadAllBytes(resolved);
             }
-            catch (IOException ex)
+            catch (IOException)
             {
                 diagnostics.Add(
                     new MergeDiagnostic(
                         OemCodes.MissingFile,
                         MergeSeverity.Error,
                         "/",
-                        $"File '{item.Path}' could not be read: {ex.Message}.",
+                        $"File '{PathScope.Display(item.Path, options.AllowedRoots)}' could not be read.",
                         item.ServiceId
                     )
                 );

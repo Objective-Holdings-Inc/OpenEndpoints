@@ -91,7 +91,10 @@ Exit `0` success, `1` merge errors, `2` usage, `3` missing or invalid config / I
 `OpenEndpointsDocument` items into `OpenEndpointsMergeOutput` (a relative wwwroot
 folder, checkout-relative). Path escape is `OEM0001`. A missing file is `OEM0002`.
 Invalid merge.json is `OEM0003`. Loopback `servers` is `OEM1117`. No service is
-started. No host or port is baked in.
+started. No host or port is baked in. Output is location-independent: diagnostics in
+`merge-report.json` show a path relative to the project or config folder (with `/` separators and
+without control characters), never an absolute path, so two checkouts at different paths write
+byte-identical output.
 
 Route table contract: [`docs/route-table.md`](route-table.md). Goldens:
 `tests/Golden/route-table/`.
