@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using System.Text.Json.Nodes;
 using Microsoft.CodeAnalysis;
 using OpenEndpoints.Generator;
@@ -190,8 +191,7 @@ public sealed class CatalogServicesTests
         await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
         await Assert.That(json).IsNotNull();
 
-        var hubgen = LocateHubGenerator();
-        await Assert.That(hubgen).IsNotNull();
+        var hubgen = HubGeneratorProject();
         var folder = RepoRoot.TempFolder("hubgen-stubs");
         try
         {
@@ -207,7 +207,7 @@ public sealed class CatalogServicesTests
                     {
                         "run",
                         "--project",
-                        hubgen!,
+                        hubgen,
                         "-c",
                         "Release",
                         "--",
@@ -362,7 +362,6 @@ public sealed class CatalogServicesTests
 
     private static async Task AssertCatalogCheck(string catalog)
     {
-#if OPEN_TRANSPORT_VALIDATION
         var findings = new OpenTransport.Validation.CatalogChecker().Check(catalog);
         await Assert
             .That(
@@ -372,54 +371,30 @@ public sealed class CatalogServicesTests
                 )
             )
             .IsEqualTo(string.Empty);
-#else
-        await Assert.That(catalog.Length > 0).IsTrue();
-#endif
     }
 
-    private static string? LocateHubGenerator()
+    // The OpenTransport.NET checkout the generator project resolved (OPENTRANSPORT_NET, else a sibling folder).
+    private static string HubGeneratorProject()
     {
-        var candidates = new[]
+        var root = typeof(CatalogServicesTests)
+            .Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(static a => a.Key == "OpenTransportNetRoot")
+            ?.Value;
+        if (string.IsNullOrEmpty(root))
         {
-            "/repos/OpenTransport.NET/.worktrees/hubgen/src/OpenTransport.ClientGenerator/OpenTransport.ClientGenerator.csproj",
-            Path.GetFullPath(
-                Path.Combine(
-                    RepoRoot.Path,
-                    "..",
-                    "..",
-                    "..",
-                    "OpenTransport.NET",
-                    ".worktrees",
-                    "hubgen",
-                    "src",
-                    "OpenTransport.ClientGenerator",
-                    "OpenTransport.ClientGenerator.csproj"
-                )
-            ),
-            Path.GetFullPath(
-                Path.Combine(
-                    RepoRoot.Path,
-                    "..",
-                    "OpenTransport.NET",
-                    "src",
-                    "OpenTransport.ClientGenerator",
-                    "OpenTransport.ClientGenerator.csproj"
-                )
-            ),
-        };
-        foreach (var path in candidates)
-        {
-            if (
-                File.Exists(path)
-                && File.Exists(
-                    Path.Combine(Path.GetDirectoryName(path)!, "Emit", "ServiceEmitter.cs")
-                )
-            )
-            {
-                return path;
-            }
+            throw new InvalidOperationException(
+                "The OpenTransport.NET checkout was not found: set OPENTRANSPORT_NET to its path."
+            );
         }
 
-        return null;
+        var folder = Path.Combine(root, "src", "OpenTransport.ClientGenerator");
+        if (!File.Exists(Path.Combine(folder, "Emit", "ServiceEmitter.cs")))
+        {
+            throw new InvalidOperationException(
+                $"{root} has no hub service generator (src/OpenTransport.ClientGenerator/Emit/ServiceEmitter.cs): set OPENTRANSPORT_NET to an OpenTransport.NET checkout that holds it."
+            );
+        }
+
+        return Path.Combine(folder, "OpenTransport.ClientGenerator.csproj");
     }
 }

@@ -70,6 +70,21 @@ dotnet test
 dotnet Scripts/BannedTerms.cs
 ```
 
+## Sibling repositories
+
+The generator compiles the OpenTransport.NET generator core into itself, and its tests use the
+OpenTransport spec repository (the validation library) and the OpenTransport.NET tools. Each is
+found the same way: the environment variable first, else a folder of that name beside this
+repository (one or two levels up). A build or test run without them fails with a message that
+names the variable; nothing is skipped.
+
+| Variable | Folder | Needed by |
+| --- | --- | --- |
+| `OPENTRANSPORT_SPEC` | `OpenTransport` (the spec repository) | `OpenEndpoints.Generator.Tests` |
+| `OPENTRANSPORT_NET` | `OpenTransport.NET` | `OpenEndpoints.Generator` and its tests |
+
+No project file holds an absolute path; `ProjectFileHygieneTests` fails on one.
+
 Large builds and test runs on a shared machine go through that machine's slot runner; never run
 more than one heavy job per agent.
 

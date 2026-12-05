@@ -22,4 +22,19 @@
     <RepositoryType>git</RepositoryType>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
   </PropertyGroup>
+  <!--
+    The OpenTransport.NET checkout (its generator core is compiled into the generator, and the generator tests run its
+    tools): the OPENTRANSPORT_NET environment variable, else a folder OpenTransport.NET beside this repository, one
+    or two levels up. A command-line OpenTransportNetRoot wins. A project that needs the root checks that it exists.
+  -->
+  <PropertyGroup>
+    <OpenTransportNetRoot Condition="'$(OpenTransportNetRoot)' == ''"
+      >$(OPENTRANSPORT_NET)</OpenTransportNetRoot>
+    <OpenTransportNetRoot
+      Condition="'$(OpenTransportNetRoot)' == '' And Exists('$(MSBuildThisFileDirectory)../OpenTransport.NET/src/OpenTransport.Serialization.Generator.Core/WireGenerator.cs')"
+      >$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)../OpenTransport.NET'))</OpenTransportNetRoot>
+    <OpenTransportNetRoot
+      Condition="'$(OpenTransportNetRoot)' == '' And Exists('$(MSBuildThisFileDirectory)../../OpenTransport.NET/src/OpenTransport.Serialization.Generator.Core/WireGenerator.cs')"
+      >$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)../../OpenTransport.NET'))</OpenTransportNetRoot>
+  </PropertyGroup>
 </Project>

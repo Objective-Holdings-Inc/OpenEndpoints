@@ -26,21 +26,10 @@
       catalog 1.0 services at compile time.
     </Description>
   </PropertyGroup>
-  <PropertyGroup>
-    <OpenTransportNetRoot
-      Condition="'$(OpenTransportNetRoot)' == '' And Exists('$(MSBuildThisFileDirectory)../../../OpenTransport.NET/src/OpenTransport.Serialization.Generator.Core/WireGenerator.cs')"
-      >$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)../../../OpenTransport.NET'))</OpenTransportNetRoot>
-    <OpenTransportNetRoot
-      Condition="'$(OpenTransportNetRoot)' == '' And Exists('$(MSBuildThisFileDirectory)../../../../../OpenTransport.NET/src/OpenTransport.Serialization.Generator.Core/WireGenerator.cs')"
-      >$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)../../../../../OpenTransport.NET'))</OpenTransportNetRoot>
-    <OpenTransportNetRoot
-      Condition="'$(OpenTransportNetRoot)' == '' And Exists('/repos/OpenTransport.NET/src/OpenTransport.Serialization.Generator.Core/WireGenerator.cs')"
-      >/repos/OpenTransport.NET</OpenTransportNetRoot>
-  </PropertyGroup>
   <Target Name="RequireOpenTransportNetRoot" BeforeTargets="CoreCompile">
     <Error
       Condition="'$(OpenTransportNetRoot)' == '' Or !Exists('$(OpenTransportNetRoot)/src/OpenTransport.Serialization.Generator.Core/WireGenerator.cs')"
-      Text="OpenTransport.Serialization.Generator.Core was not found. Set OpenTransportNetRoot to the OpenTransport.NET checkout that holds WireGenerator.cs."
+      Text="OpenTransport.Serialization.Generator.Core was not found: set OPENTRANSPORT_NET to the path of the OpenTransport.NET checkout (the folder that holds src/OpenTransport.Serialization.Generator.Core)."
     />
   </Target>
   <ItemGroup>

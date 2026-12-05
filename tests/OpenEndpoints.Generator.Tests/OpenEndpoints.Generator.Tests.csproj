@@ -26,17 +26,29 @@
     />
   </ItemGroup>
   <PropertyGroup>
-    <OpenTransportValidationProject
-      Condition="Exists('/home/user/.t3/worktrees/Repos/t3-2ca5d97e-a0b7d53216f00d7b/OpenTransport/src/OpenTransport.Validation/OpenTransport.Validation.csproj')"
-      >/home/user/.t3/worktrees/Repos/t3-2ca5d97e-a0b7d53216f00d7b/OpenTransport/src/OpenTransport.Validation/OpenTransport.Validation.csproj</OpenTransportValidationProject>
-    <OpenTransportValidationProject
-      Condition="'$(OpenTransportValidationProject)' == '' And Exists('$(MSBuildThisFileDirectory)../../../OpenTransport/src/OpenTransport.Validation/OpenTransport.Validation.csproj')"
-      >$(MSBuildThisFileDirectory)../../../OpenTransport/src/OpenTransport.Validation/OpenTransport.Validation.csproj</OpenTransportValidationProject>
-    <DefineConstants Condition="'$(OpenTransportValidationProject)' != ''"
-      >$(DefineConstants);OPEN_TRANSPORT_VALIDATION</DefineConstants>
+    <OpenTransportSpec Condition="'$(OpenTransportSpec)' == ''"
+      >$(OPENTRANSPORT_SPEC)</OpenTransportSpec>
+    <OpenTransportSpec
+      Condition="'$(OpenTransportSpec)' == '' And Exists('$(MSBuildThisFileDirectory)../../../OpenTransport/vectors/manifest.json')"
+      >$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)../../../OpenTransport'))</OpenTransportSpec>
+    <OpenTransportSpec
+      Condition="'$(OpenTransportSpec)' == '' And Exists('$(MSBuildThisFileDirectory)../../../../OpenTransport/vectors/manifest.json')"
+      >$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)../../../../OpenTransport'))</OpenTransportSpec>
   </PropertyGroup>
-  <ItemGroup Condition="'$(OpenTransportValidationProject)' != ''">
-    <ProjectReference Include="$(OpenTransportValidationProject)" />
+  <Target Name="RequireOpenTransportSpec" BeforeTargets="CollectPackageReferences;CoreCompile">
+    <Error
+      Condition="'$(OpenTransportSpec)' == '' Or !Exists('$(OpenTransportSpec)/src/OpenTransport.Validation/OpenTransport.Validation.csproj')"
+      Text="The spec repository was not found: set OPENTRANSPORT_SPEC to its path (the folder that holds src/OpenTransport.Validation)."
+    />
+  </Target>
+  <ItemGroup Condition="'$(OpenTransportSpec)' != ''">
+    <ProjectReference Include="$(OpenTransportSpec)/src/OpenTransport.Validation/OpenTransport.Validation.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>OpenTransportNetRoot</_Parameter1>
+      <_Parameter2>$(OpenTransportNetRoot)</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
   <ItemGroup>
     <None Include="Vendor/**" CopyToOutputDirectory="PreserveNewest" />
