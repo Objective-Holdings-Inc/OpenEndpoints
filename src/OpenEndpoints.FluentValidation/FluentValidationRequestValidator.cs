@@ -19,26 +19,45 @@ public sealed class FluentValidationRequestValidator<TRequest>(
     private const string AotMessage =
         "FluentValidation builds rules from expression trees and reflection. This adapter is not Native AOT compatible. Implement IRequestValidator<T> directly for AOT. See docs/aot-baseline.md.";
 
-    private readonly IValidator<TRequest>? _validator = validators.FirstOrDefault();
+    private readonly IValidator<TRequest>[] _validators = [.. validators];
 
+    /// <summary>
+    /// Runs every registered <see cref="IValidator{T}"/> in registration order and merges their
+    /// failures per field, keeping each validator's messages in order.
+    /// </summary>
     public async ValueTask<IReadOnlyDictionary<string, string[]>?> ValidateAsync(
         TRequest request,
         CancellationToken cancellationToken
     )
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (_validator is null)
+        Dictionary<string, List<string>>? fields = null;
+        foreach (var validator in _validators)
         {
-            return null;
+            var result = await validator.ValidateAsync(request, cancellationToken);
+            if (result.IsValid)
+            {
+                continue;
+            }
+
+            fields ??= new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            foreach (var (field, messages) in result.ToDictionary())
+            {
+                if (!fields.TryGetValue(field, out var list))
+                {
+                    list = [];
+                    fields[field] = list;
+                }
+
+                list.AddRange(messages);
+            }
         }
 
-        var result = await _validator.ValidateAsync(request, cancellationToken);
-        if (result.IsValid)
-        {
-            return null;
-        }
-
-        return new Dictionary<string, string[]>(result.ToDictionary(), StringComparer.Ordinal);
+        return fields?.ToDictionary(
+            static pair => pair.Key,
+            static pair => pair.Value.ToArray(),
+            StringComparer.Ordinal
+        );
     }
 }
 

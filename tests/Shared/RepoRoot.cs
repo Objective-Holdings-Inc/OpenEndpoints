@@ -1,5 +1,6 @@
-namespace OpenEndpoints.Generator.Tests;
+namespace OpenEndpoints.TestSupport;
 
+/// <summary>The repository root (the folder of OpenEndpoints.slnx) and scratch folders under it; shared by the test projects.</summary>
 internal static class RepoRoot
 {
     internal static string Path { get; } = Find();

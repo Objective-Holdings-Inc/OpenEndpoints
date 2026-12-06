@@ -15,4 +15,14 @@ public sealed class OpenEndpointsOptions
     /// the response carries.
     /// </summary>
     public bool DetailedErrors { get; set; }
+
+    /// <summary>
+    /// Recognizes the exception a host's data store throws when a write lost to another write
+    /// of the same record (an optimistic-concurrency failure). A match answers 409 with the fixed
+    /// title <c>record-changed</c> and never the exception's text, which names store keys and
+    /// change vectors. <see langword="null"/> (the default) recognizes nothing, so the library
+    /// takes no dependency on any store client. Example:
+    /// <c>options.IsWriteConflict = static e =&gt; e is MyStore.ConcurrencyException;</c>
+    /// </summary>
+    public Func<Exception, bool>? IsWriteConflict { get; set; }
 }

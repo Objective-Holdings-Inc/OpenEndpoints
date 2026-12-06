@@ -24,6 +24,7 @@
       Include="../../samples/Sample.Chat/Sample.Chat.csproj"
       ReferenceOutputAssembly="false"
     />
+    <ProjectReference Include="../../samples/Sample.Gateway/Sample.Gateway.csproj" />
   </ItemGroup>
   <PropertyGroup>
     <OpenTransportSpec Condition="'$(OpenTransportSpec)' == ''"
@@ -46,11 +47,19 @@
   </ItemGroup>
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>OpenTransportSpec</_Parameter1>
+      <_Parameter2>$(OpenTransportSpec)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>OpenTransportNetRoot</_Parameter1>
       <_Parameter2>$(OpenTransportNetRoot)</_Parameter2>
     </AssemblyAttribute>
   </ItemGroup>
   <ItemGroup>
     <None Include="Vendor/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/RepoRoot.cs" Link="Shared/RepoRoot.cs" />
+    <Using Include="OpenEndpoints.TestSupport" />
   </ItemGroup>
 </Project>

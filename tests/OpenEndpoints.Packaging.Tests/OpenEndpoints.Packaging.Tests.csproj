@@ -16,4 +16,8 @@
     <ProjectReference Include="../../src/OpenEndpoints.Generator/OpenEndpoints.Generator.csproj" />
     <ProjectReference Include="../../src/OpenEndpoints.Build/OpenEndpoints.Build.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/RepoRoot.cs" Link="Shared/RepoRoot.cs" />
+    <Using Include="OpenEndpoints.TestSupport" />
+  </ItemGroup>
 </Project>

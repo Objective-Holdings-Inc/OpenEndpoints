@@ -3,6 +3,7 @@ using OpenEndpoints.Merge.Diagnostics;
 using OpenEndpoints.Merge.Documents;
 using TUnit.Assertions;
 using TUnit.Core;
+using TUnit.Core.Enums;
 
 namespace OpenEndpoints.Merge.Tests;
 
@@ -124,7 +125,7 @@ public sealed class DiagnosticPathTests
             }
 
             await Assert.That(diagnostics.Count).IsEqualTo(1);
-            await Assert.That(diagnostics[0].Code).IsEqualTo(OemCodes.MissingFile);
+            await Assert.That(diagnostics[0].Code).IsEqualTo(OemCodes.UnreadableFile);
             await Assert
                 .That(diagnostics[0].Message)
                 .IsEqualTo("File 'documents/locked.openapi.json' could not be read.");
@@ -133,6 +134,73 @@ public sealed class DiagnosticPathTests
         {
             Directory.Delete(project, recursive: true);
         }
+    }
+
+    // Permission bits are the Unix way to make a file unreadable; on Windows the exclusive open
+    // above covers the same diagnostic.
+    [Test]
+    [RunOn(OS.Linux | OS.MacOs)]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task A_file_without_read_permission_is_OEM0004_and_not_a_crash()
+    {
+        var project = NewProject();
+        var path = Path.Combine(project, "denied.openapi.json");
+        try
+        {
+            File.WriteAllText(path, "{}");
+            File.SetUnixFileMode(path, UnixFileMode.None);
+            var diagnostics = new List<MergeDiagnostic>();
+
+            var documents = new FileDocumentSource([
+                new FileDocumentItem
+                {
+                    ServiceId = "denied",
+                    Kind = "openapi",
+                    Path = path,
+                },
+            ]).Read(
+                new MergeOptions
+                {
+                    Title = "Platform API",
+                    Version = "1.0.0",
+                    AllowedRoots = [project],
+                },
+                diagnostics
+            );
+
+            await Assert.That(documents.Count).IsEqualTo(0);
+            await Assert.That(diagnostics.Count).IsEqualTo(1);
+            await Assert.That(diagnostics[0].Code).IsEqualTo(OemCodes.UnreadableFile);
+            await Assert
+                .That(diagnostics[0].Message)
+                .IsEqualTo("File 'denied.openapi.json' could not be read.");
+        }
+        finally
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            Directory.Delete(project, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task A_control_character_in_any_diagnostic_text_cannot_forge_a_line()
+    {
+        var diagnostic = new MergeDiagnostic(
+            OemCodes.DuplicatePathMethod,
+            MergeSeverity.Error,
+            "/paths/~1a\nOEM9999 forged",
+            "Path '/a\r\nOEM9999 forged' is declared twice.\u001b[31m"
+        );
+
+        var line = DiagnosticText.Line(diagnostic);
+
+        await Assert.That(line.Split('\n').Length).IsEqualTo(1);
+        await Assert.That(line.Any(char.IsControl)).IsFalse();
+        await Assert
+            .That(line)
+            .IsEqualTo(
+                "OEM1101 /paths/~1a\\u000aOEM9999 forged Path '/a\\u000d\\u000aOEM9999 forged' is declared twice.\\u001b[31m"
+            );
     }
 
     private static string NewProject()

@@ -14,69 +14,33 @@ internal static class DocumentComposer
         DocumentOptions options
     )
     {
-        var diagnostics = new List<Diagnostic>();
         if (!options.Enabled)
         {
             return (null, ImmutableArray<Diagnostic>.Empty);
         }
 
-        var endpoints = new Dictionary<INamedTypeSymbol, EndpointModel>(
-            SymbolEqualityComparer.Default
-        );
-        foreach (var symbol in Distinct(endpointSymbols))
+        var graph = Route(compilation, endpointSymbols, groupSymbols);
+        if (graph.Diagnostics.Count > 0)
         {
-            var model = EndpointReader.Read(symbol, compilation, diagnostics);
-            if (model is not null)
-            {
-                endpoints[symbol] = model;
-            }
+            return (null, graph.Diagnostics.ToImmutableArray());
         }
 
-        var groups = new Dictionary<INamedTypeSymbol, GroupRegistration>(
-            SymbolEqualityComparer.Default
-        );
-        foreach (var symbol in Distinct(groupSymbols))
-        {
-            groups[symbol] = GroupGraph.Read(symbol, compilation, diagnostics);
-        }
+        return Compose(compilation, graph, options);
+    }
 
+    /// <summary>Writes the document of a walked graph that has no diagnostics.</summary>
+    internal static (string? Json, ImmutableArray<Diagnostic> Diagnostics) Compose(
+        Compilation compilation,
+        RouteGraph graph,
+        DocumentOptions options
+    )
+    {
+        var diagnostics = new List<Diagnostic>();
         var schemas = new SchemaWalker(diagnostics, options);
         var operations = new List<OperationModel>();
-        var seen = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
-        var registeredAsSub = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
-        foreach (var group in groups.Values)
+        foreach (var route in graph.Routes)
         {
-            foreach (var sub in group.SubGroups)
-            {
-                registeredAsSub.Add(sub);
-            }
-        }
-
-        var roots = new List<GroupRegistration>();
-        foreach (var group in groups.Values)
-        {
-            if (!registeredAsSub.Contains(group.Type))
-            {
-                roots.Add(group);
-            }
-        }
-
-        roots.Sort(
-            (a, b) => string.CompareOrdinal(a.Type.ToDisplayString(), b.Type.ToDisplayString())
-        );
-        foreach (var root in roots)
-        {
-            WalkGroup(root, "/", groups, endpoints, schemas, operations, seen, diagnostics);
-        }
-
-        foreach (var pair in endpoints)
-        {
-            if (seen.Contains(pair.Key))
-            {
-                continue;
-            }
-
-            operations.Add(OperationBuilder.Build(pair.Value, pair.Value.Pattern, schemas));
+            operations.Add(OperationBuilder.Build(route.Endpoint, route.Pattern, schemas));
         }
 
         var keys = new HashSet<string>(StringComparer.Ordinal);
@@ -118,13 +82,95 @@ internal static class DocumentComposer
         return (json, ImmutableArray<Diagnostic>.Empty);
     }
 
+    /// <summary>
+    /// Reads every endpoint and group and walks the registration graph from its roots (the groups
+    /// no other group registers), ordered by type name; endpoints no group registers follow in
+    /// discovery order. Each route is an endpoint with its composed pattern. The document and the
+    /// generated handlers both use this walk, so they see the same routes.
+    /// </summary>
+    internal static RouteGraph Route(
+        Compilation compilation,
+        ImmutableArray<INamedTypeSymbol> endpointSymbols,
+        ImmutableArray<INamedTypeSymbol> groupSymbols
+    )
+    {
+        var diagnostics = new List<Diagnostic>();
+        var endpoints = new Dictionary<INamedTypeSymbol, EndpointModel>(
+            SymbolEqualityComparer.Default
+        );
+        var endpointOrder = new List<INamedTypeSymbol>();
+        foreach (var symbol in Distinct(endpointSymbols))
+        {
+            var model = EndpointReader.Read(symbol, compilation, diagnostics);
+            if (model is not null)
+            {
+                endpoints[symbol] = model;
+                endpointOrder.Add(symbol);
+            }
+        }
+
+        var groups = new Dictionary<INamedTypeSymbol, GroupRegistration>(
+            SymbolEqualityComparer.Default
+        );
+        foreach (var symbol in Distinct(groupSymbols))
+        {
+            groups[symbol] = GroupGraph.Read(symbol, compilation, diagnostics);
+        }
+
+        var registeredAsSub = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
+        foreach (var group in groups.Values)
+        {
+            foreach (var sub in group.SubGroups)
+            {
+                registeredAsSub.Add(sub);
+            }
+        }
+
+        var roots = new List<GroupRegistration>();
+        foreach (var group in groups.Values)
+        {
+            if (!registeredAsSub.Contains(group.Type))
+            {
+                roots.Add(group);
+            }
+        }
+
+        roots.Sort(
+            (a, b) => string.CompareOrdinal(a.Type.ToDisplayString(), b.Type.ToDisplayString())
+        );
+        var routes = new List<RoutedEndpoint>();
+        var seen = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
+        foreach (var root in roots)
+        {
+            WalkGroup(root, "/", groups, endpoints, routes, seen, diagnostics);
+        }
+
+        var ungrouped = new List<EndpointModel>();
+        foreach (var symbol in endpointOrder)
+        {
+            if (!seen.Contains(symbol))
+            {
+                var endpoint = endpoints[symbol];
+                ungrouped.Add(endpoint);
+                routes.Add(new RoutedEndpoint(endpoint, endpoint.Pattern));
+            }
+        }
+
+        var rootTypes = new List<INamedTypeSymbol>();
+        foreach (var root in roots)
+        {
+            rootTypes.Add(root.Type);
+        }
+
+        return new RouteGraph(routes, rootTypes, ungrouped, diagnostics);
+    }
+
     private static void WalkGroup(
         GroupRegistration group,
         string prefix,
         Dictionary<INamedTypeSymbol, GroupRegistration> groups,
         Dictionary<INamedTypeSymbol, EndpointModel> endpoints,
-        SchemaWalker schemas,
-        List<OperationModel> operations,
+        List<RoutedEndpoint> routes,
         HashSet<INamedTypeSymbol> seen,
         List<Diagnostic> diagnostics
     )
@@ -149,12 +195,8 @@ internal static class DocumentComposer
             }
 
             seen.Add(endpointType);
-            operations.Add(
-                OperationBuilder.Build(
-                    endpoint,
-                    RoutePatterns.Combine(composed, endpoint.Pattern),
-                    schemas
-                )
+            routes.Add(
+                new RoutedEndpoint(endpoint, RoutePatterns.Combine(composed, endpoint.Pattern))
             );
         }
 
@@ -173,7 +215,7 @@ internal static class DocumentComposer
                 continue;
             }
 
-            WalkGroup(sub, composed, groups, endpoints, schemas, operations, seen, diagnostics);
+            WalkGroup(sub, composed, groups, endpoints, routes, seen, diagnostics);
         }
     }
 
@@ -229,4 +271,43 @@ internal static class DocumentComposer
             }
         }
     }
+}
+
+/// <summary>An endpoint at its composed route pattern.</summary>
+internal readonly struct RoutedEndpoint
+{
+    internal RoutedEndpoint(EndpointModel endpoint, string pattern)
+    {
+        Endpoint = endpoint;
+        Pattern = pattern;
+    }
+
+    internal EndpointModel Endpoint { get; }
+
+    internal string Pattern { get; }
+}
+
+/// <summary>The walked registration graph: routes, root groups, ungrouped endpoints.</summary>
+internal sealed class RouteGraph
+{
+    internal RouteGraph(
+        IReadOnlyList<RoutedEndpoint> routes,
+        IReadOnlyList<INamedTypeSymbol> roots,
+        IReadOnlyList<EndpointModel> ungrouped,
+        IReadOnlyList<Diagnostic> diagnostics
+    )
+    {
+        Routes = routes;
+        Roots = roots;
+        Ungrouped = ungrouped;
+        Diagnostics = diagnostics;
+    }
+
+    internal IReadOnlyList<RoutedEndpoint> Routes { get; }
+
+    internal IReadOnlyList<INamedTypeSymbol> Roots { get; }
+
+    internal IReadOnlyList<EndpointModel> Ungrouped { get; }
+
+    internal IReadOnlyList<Diagnostic> Diagnostics { get; }
 }

@@ -21,3 +21,10 @@ You may obtain a copy of the License at
 - Source: <https://spec.openapis.org/oas/3.2/schema/2025-11-23>
 - Copyright: The OpenAPI Initiative
 - Licence: Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0>)
+
+## Karpathy guidelines (agent skill)
+
+- Path: `.agents/skills/karpathy-guidelines/SKILL.md`
+- Source: <https://github.com/szkocot/andrej-karpathy-skills> (`skills/karpathy-guidelines/SKILL.md`),
+  recorded in `skills-lock.json`
+- Licence: MIT (declared in the skill's front matter)

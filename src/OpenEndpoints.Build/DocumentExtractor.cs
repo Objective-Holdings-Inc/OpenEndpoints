@@ -81,7 +81,12 @@ internal static class DocumentExtractor
         return null;
     }
 
-    internal static string? Refusal(string path)
+    /// <summary>
+    /// Why <paramref name="path"/> must not be written: a folder, a symbolic link, or a path with
+    /// a symbolic link in any folder between it and <paramref name="projectDir"/> (the project
+    /// folder itself may be a link, as a worktree often is). Null when it may be written.
+    /// </summary>
+    internal static string? Refusal(string path, string projectDir)
     {
         var full = Path.GetFullPath(path);
         if (Directory.Exists(full))
@@ -89,11 +94,29 @@ internal static class DocumentExtractor
             return "is a folder";
         }
 
-        var folder = new DirectoryInfo(Path.GetDirectoryName(full)!);
-        return new FileInfo(full).LinkTarget is not null ? "is a symbolic link"
-            : folder.Exists && folder.LinkTarget is not null
-                ? "is in a folder that is a symbolic link"
-            : null;
+        if (new FileInfo(full).LinkTarget is not null)
+        {
+            return "is a symbolic link";
+        }
+
+        var project = Path.GetFullPath(projectDir)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        for (
+            var folder = new DirectoryInfo(Path.GetDirectoryName(full)!);
+            folder is not null
+                && !folder
+                    .FullName.TrimEnd(Path.DirectorySeparatorChar)
+                    .Equals(project, StringComparison.Ordinal);
+            folder = folder.Parent
+        )
+        {
+            if (folder.Exists && folder.LinkTarget is not null)
+            {
+                return "is in a folder that is a symbolic link";
+            }
+        }
+
+        return null;
     }
 
     internal static string? Escape(string path, string projectDir)

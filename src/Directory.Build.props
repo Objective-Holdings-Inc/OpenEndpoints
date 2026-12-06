@@ -11,7 +11,19 @@
     <LangVersion>preview</LangVersion>
     <!-- Public XML docs land with the public API baseline; CS1591 would fail every imported type. -->
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <!-- Library code has no synchronization context. C# union types cannot override Equals. -->
-    <NoWarn>$(NoWarn);CA2007;CA1815;CA2225;CA1065</NoWarn>
+    <!--
+      Library code has no synchronization context (CA2007). C# union types cannot override Equals
+      (CA1815). CA2225 and CA1065 are suppressed only at the union members that need them.
+    -->
+    <NoWarn>$(NoWarn);CA2007;CA1815</NoWarn>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
+  <ItemGroup>
+    <None
+      Include="$(MSBuildThisFileDirectory)../README.md"
+      Pack="true"
+      PackagePath="/"
+      Visible="false"
+    />
+  </ItemGroup>
 </Project>

@@ -299,7 +299,7 @@ internal static class OpenApiDocumentBuilder
             {
                 foreach (var value in schema.EnumValues)
                 {
-                    json.Number(value);
+                    json.RawNumber(value);
                 }
             }
 
@@ -598,10 +598,46 @@ internal static class OpenApiDocumentBuilder
             json.String(schema.Format);
         }
 
+        if (schema.Minimum is not null)
+        {
+            json.Name("minimum");
+            json.RawNumber(schema.Minimum);
+        }
+
+        if (schema.Maximum is not null)
+        {
+            json.Name("maximum");
+            json.RawNumber(schema.Maximum);
+        }
+
+        if (schema.Pattern is not null)
+        {
+            json.Name("pattern");
+            json.String(schema.Pattern);
+        }
+
+        if (schema.ContentEncoding is not null)
+        {
+            json.Name("contentEncoding");
+            json.String(schema.ContentEncoding);
+        }
+
         if (schema.Const is not null)
         {
             json.Name("const");
             json.String(schema.Const);
+        }
+
+        if (schema.WireKind is not null)
+        {
+            json.Name("x-opentransport-kind");
+            json.String(schema.WireKind);
+        }
+
+        if (schema.Exact)
+        {
+            json.Name("x-opentransport-exact");
+            json.Boolean(true);
         }
 
         json.EndObject();

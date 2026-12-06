@@ -13,7 +13,7 @@ public sealed class SampleGatewayTests
     {
         // Merge the committed sample config into a per-test folder: no dependency on a prior
         // build of the sample (its wwwroot is git-ignored build output).
-        var sample = Path.Combine(FindRepoRoot(), "samples", "Sample.Gateway");
+        var sample = Path.Combine(RepoRoot.Path, "samples", "Sample.Gateway");
         var wwwroot = Path.Combine(
             AppContext.BaseDirectory,
             "sample-" + Guid.NewGuid().ToString("N")
@@ -81,22 +81,5 @@ public sealed class SampleGatewayTests
                 await Assert.That(names.Add(property.Name)).IsTrue();
             }
         }
-    }
-
-    private static string FindRepoRoot()
-    {
-        for (
-            var directory = new DirectoryInfo(AppContext.BaseDirectory);
-            directory is not null;
-            directory = directory.Parent
-        )
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "OpenEndpoints.slnx")))
-            {
-                return directory.FullName;
-            }
-        }
-
-        throw new InvalidOperationException("OpenEndpoints.slnx was not found.");
     }
 }

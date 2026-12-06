@@ -15,7 +15,7 @@ public sealed class AotBaselineTests
     [Test]
     public async Task Package_status_table_matches_project_and_assembly_flags()
     {
-        var root = FindRepoRoot();
+        var root = RepoRoot.Path;
         var defaultAot = ReadBool(
             Path.Combine(root, "src", "Directory.Build.props"),
             "IsAotCompatible"
@@ -120,21 +120,4 @@ public sealed class AotBaselineTests
             "OpenEndpoints.Build" => typeof(OpenEndpoints.Build.DocumentExtractor).Assembly,
             _ => throw new InvalidOperationException($"No assembly mapped for {package}."),
         };
-
-    private static string FindRepoRoot()
-    {
-        for (
-            var directory = new DirectoryInfo(AppContext.BaseDirectory);
-            directory is not null;
-            directory = directory.Parent
-        )
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "OpenEndpoints.slnx")))
-            {
-                return directory.FullName;
-            }
-        }
-
-        throw new InvalidOperationException("OpenEndpoints.slnx was not found.");
-    }
 }

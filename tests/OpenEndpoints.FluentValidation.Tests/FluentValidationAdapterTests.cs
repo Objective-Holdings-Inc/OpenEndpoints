@@ -41,6 +41,24 @@ public sealed class FluentValidationAdapterTests
     }
 
     [Test]
+    public async Task Adapter_runs_every_registered_validator_and_merges_their_fields()
+    {
+        var validator = new FluentValidationRequestValidator<EchoRequest>([
+            new EchoRequestRules(),
+            new EchoRequestLengthRules(),
+            new EchoRequestNameRules(),
+        ]);
+        var errors = await validator.ValidateAsync(
+            new EchoRequest { Name = "" },
+            CancellationToken.None
+        );
+        await Assert.That(errors).IsNotNull();
+        await Assert.That(errors!.ContainsKey("Name")).IsTrue();
+        await Assert.That(errors.ContainsKey("Length")).IsTrue();
+        await Assert.That(errors["Name"].Length).IsEqualTo(2);
+    }
+
+    [Test]
     public async Task Adapter_returns_null_when_no_inner_validator_is_registered()
     {
         var validator = new FluentValidationRequestValidator<EchoRequest>([]);
@@ -63,7 +81,8 @@ public sealed class FluentValidationAdapterTests
         );
         builder.Services.AddLogging();
         builder.Services.AddSingleton<IHostEnvironment, TestHostEnvironment>();
-        builder.Services.ConfigureEndpoints(typeof(EchoPostEndpoint).Assembly);
+        builder.Services.AddOpenEndpointsCore();
+        builder.Services.AddScoped<EchoPostEndpoint>();
         builder.Services.AddSingleton<IValidator<EchoRequest>, EchoRequestRules>();
         builder.Services.AddOpenEndpointsFluentValidation();
 
@@ -101,6 +120,17 @@ file sealed record EchoResponse
 file sealed class EchoRequestRules : AbstractValidator<EchoRequest>
 {
     public EchoRequestRules() => RuleFor(x => x.Name).NotEmpty();
+}
+
+file sealed class EchoRequestLengthRules : AbstractValidator<EchoRequest>
+{
+    public EchoRequestLengthRules() =>
+        RuleFor(x => x.Name.Length).GreaterThan(0).OverridePropertyName("Length");
+}
+
+file sealed class EchoRequestNameRules : AbstractValidator<EchoRequest>
+{
+    public EchoRequestNameRules() => RuleFor(x => x.Name).MinimumLength(1);
 }
 
 file sealed class EchoPostEndpoint

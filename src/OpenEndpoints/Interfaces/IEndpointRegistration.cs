@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 
@@ -6,11 +5,9 @@ namespace OpenEndpoints.Interfaces;
 
 public interface IEndpointRegistration
 {
-    [RequiresUnreferencedCode(
-        "Generic MapMethods uses RequestDelegateFactory. Generated handlers replace this in a later slice. See docs/aot-baseline.md."
-    )]
-    [RequiresDynamicCode(
-        "Generic MapMethods uses RequestDelegateFactory. Generated handlers replace this in a later slice. See docs/aot-baseline.md."
-    )]
+    /// <summary>
+    /// Maps the endpoint onto <paramref name="builder"/>: its generated handler, or the dynamic
+    /// path while <see cref="Runtime.DynamicRegistration.IsSupported"/>.
+    /// </summary>
     public static abstract RouteHandlerBuilder Register(IEndpointRouteBuilder builder);
 }

@@ -9,6 +9,7 @@ public static class OemCodes
     public const string PathEscape = "OEM0001";
     public const string MissingFile = "OEM0002";
     public const string InvalidConfig = "OEM0003";
+    public const string UnreadableFile = "OEM0004";
     public const string VersionFloor = "OEM1001";
     public const string NoSources = "OEM1002";
     public const string UnreachableSource = "OEM1003";

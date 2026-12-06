@@ -241,6 +241,44 @@ public sealed class ExtractTests
     }
 
     [Test]
+    public async Task Output_under_a_linked_ancestor_folder_is_refused()
+    {
+        var folder = RepoRoot.TempFolder("extract-link-ancestor");
+        try
+        {
+            var assembly = EmitDocument(folder, "{}\n");
+            var elsewhere = Path.Combine(folder, "elsewhere");
+            Directory.CreateDirectory(Path.Combine(elsewhere, "deep"));
+            var project = Path.Combine(folder, "project");
+            Directory.CreateDirectory(project);
+            Directory.CreateSymbolicLink(Path.Combine(project, "linked"), elsewhere);
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            var exit = ExtractCli.Run(
+                [
+                    "extract-document",
+                    "--assembly",
+                    assembly,
+                    "--output",
+                    "linked/deep/out.json",
+                    "--project-dir",
+                    project,
+                ],
+                project,
+                output,
+                error
+            );
+            await Assert.That(exit).IsEqualTo(ExtractCli.Refused);
+            await Assert.That(error.ToString()).Contains("is in a folder that is a symbolic link");
+            await Assert.That(File.Exists(Path.Combine(elsewhere, "deep", "out.json"))).IsFalse();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Test]
     public async Task Missing_document_is_OE0102()
     {
         var folder = RepoRoot.TempFolder("extract-missing");

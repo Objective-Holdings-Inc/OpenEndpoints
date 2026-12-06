@@ -1,52 +1,57 @@
-using System.Diagnostics.CodeAnalysis;
-using System.Reflection;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using OpenEndpoints.Endpoints;
+using Microsoft.Extensions.Options;
 using OpenEndpoints.Handlers;
-using OpenEndpoints.Interfaces;
 
 namespace OpenEndpoints.StartupExtensions;
 
 public static class OpenEndpointsServiceCollectionExtensions
 {
-    [RequiresUnreferencedCode(
-        "Scans assemblies for endpoint types. Generated AddOpenEndpoints() replaces this in a later slice. See docs/aot-baseline.md."
-    )]
-    [RequiresDynamicCode(
-        "Assembly scan of endpoint types. Generated AddOpenEndpoints() replaces this in a later slice. See docs/aot-baseline.md."
-    )]
-    public static IServiceCollection ConfigureEndpoints(
+    /// <summary>
+    /// Adds the services every endpoint host needs: <see cref="OpenEndpointsOptions"/>, the
+    /// exception handler and problem details. It registers no endpoint and scans no assembly:
+    /// the generated <c>AddOpenEndpoints()</c> calls it and then registers each endpoint type
+    /// by name. <see cref="OpenEndpointsOptions.DetailedErrors"/> defaults to
+    /// <see cref="HostEnvironmentEnvExtensions.IsDevelopment"/>; that default runs before every
+    /// other options callback, so a host that sets the option wins whether its callback is
+    /// registered before or after this call. Calling it more than once adds nothing twice.
+    /// </summary>
+    public static IServiceCollection AddOpenEndpointsCore(
         this IServiceCollection services,
-        params Assembly[] assemblies
+        Action<OpenEndpointsOptions>? configure = null
     )
     {
         ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(assemblies);
-
-        services
-            .AddOptions<OpenEndpointsOptions>()
-            .Configure<IHostEnvironment>(
-                (options, environment) => options.DetailedErrors = environment.IsDevelopment()
-            );
-
-        var endpoints = assemblies
-            .SelectMany(static a => a.GetTypes())
-            .Where(static x =>
-                x is { IsAbstract: false, IsClass: true }
-                && x.IsAssignableTo(typeof(EndpointBase))
-                && x.IsAssignableTo(typeof(IEndpoint))
-            );
-
-        foreach (var endpointType in endpoints)
+        services.AddOptions<OpenEndpointsOptions>();
+        if (!services.Any(static d => d.ImplementationType == typeof(DetailedErrorsDefault)))
         {
-            services.AddScoped(endpointType);
-            services.AddScoped(sp => (EndpointBase)sp.GetRequiredService(endpointType));
+            services.Insert(
+                0,
+                ServiceDescriptor.Singleton<
+                    IConfigureOptions<OpenEndpointsOptions>,
+                    DetailedErrorsDefault
+                >()
+            );
         }
 
-        services.AddExceptionHandler<GlobalExceptionHandler>();
-        services.AddProblemDetails();
+        if (configure is not null)
+        {
+            services.Configure(configure);
+        }
 
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IExceptionHandler, GlobalExceptionHandler>()
+        );
+        services.AddProblemDetails();
         return services;
+    }
+
+    private sealed class DetailedErrorsDefault(IHostEnvironment environment)
+        : IConfigureOptions<OpenEndpointsOptions>
+    {
+        public void Configure(OpenEndpointsOptions options) =>
+            options.DetailedErrors = environment.IsDevelopment();
     }
 }

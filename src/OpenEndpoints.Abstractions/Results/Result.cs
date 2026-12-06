@@ -1,10 +1,21 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Security;
 using OpenEndpoints.Abstractions.Exceptions;
 
 namespace OpenEndpoints.Abstractions.Results;
 
+[SuppressMessage(
+    "Usage",
+    "CA2225:Operator overloads have named alternates",
+    Justification = "The union declaration synthesizes one implicit conversion per case; a case is built by assignment, not by a named method."
+)]
 public readonly union Result<TSuccess>(TSuccess, Outcome)
 {
+    [SuppressMessage(
+        "Design",
+        "CA1065:Do not raise exceptions in unexpected locations",
+        Justification = "Reading the success arm of a failed result is a programming error; Failure says which arm is set."
+    )]
     public TSuccess Success =>
         Value is TSuccess success
             ? success
@@ -12,6 +23,11 @@ public readonly union Result<TSuccess>(TSuccess, Outcome)
 
     public bool Failure => Value is Outcome;
 
+    [SuppressMessage(
+        "Design",
+        "CA1065:Do not raise exceptions in unexpected locations",
+        Justification = "Reading the error arm of a successful result is a programming error; Failure says which arm is set."
+    )]
     public Outcome Error =>
         Value as Outcome
         ?? throw new InvalidOperationException("Result does not contain an error value.");

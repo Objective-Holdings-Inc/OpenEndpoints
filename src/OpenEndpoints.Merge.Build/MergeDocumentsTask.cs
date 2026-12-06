@@ -136,10 +136,10 @@ public sealed class MergeDocumentsTask : Microsoft.Build.Utilities.Task
             LogDiagnostic(ex.Diagnostic);
             return false;
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             LogDiagnostic(
-                new MergeDiagnostic(OemCodes.MissingFile, MergeSeverity.Error, "/", ex.Message)
+                new MergeDiagnostic(OemCodes.UnreadableFile, MergeSeverity.Error, "/", ex.Message)
             );
             return false;
         }
@@ -178,7 +178,7 @@ public sealed class MergeDocumentsTask : Microsoft.Build.Utilities.Task
 
     private void LogDiagnostic(MergeDiagnostic diagnostic, string? file = null)
     {
-        var path = diagnostic.SourceA ?? file ?? "";
+        var path = DiagnosticText.Printable(diagnostic.SourceA ?? file ?? "");
         if (diagnostic.Severity == MergeSeverity.Error)
         {
             Log.LogError(
@@ -191,7 +191,7 @@ public sealed class MergeDocumentsTask : Microsoft.Build.Utilities.Task
                 endLineNumber: 0,
                 endColumnNumber: 0,
                 message: "{0}",
-                diagnostic.Message
+                DiagnosticText.Printable(diagnostic.Message)
             );
             return;
         }
@@ -206,7 +206,7 @@ public sealed class MergeDocumentsTask : Microsoft.Build.Utilities.Task
             endLineNumber: 0,
             endColumnNumber: 0,
             message: "{0}",
-            diagnostic.Message
+            DiagnosticText.Printable(diagnostic.Message)
         );
     }
 

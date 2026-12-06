@@ -206,7 +206,7 @@ internal sealed class SchemaWalker
         }
 
         var names = new List<string>();
-        var values = new List<int>();
+        var values = new List<string>();
         foreach (var member in type.GetMembers())
         {
             if (
@@ -215,7 +215,8 @@ internal sealed class SchemaWalker
             )
             {
                 names.Add(field.Name);
-                values.Add(Convert.ToInt32(field.ConstantValue, CultureInfo.InvariantCulture));
+                // the exact value text: Convert.ToInt32 threw for a long or ulong value outside int
+                values.Add(Convert.ToString(field.ConstantValue, CultureInfo.InvariantCulture)!);
             }
         }
 
@@ -833,54 +834,53 @@ internal sealed class SchemaWalker
         return false;
     }
 
+    /// <summary>
+    /// The schema of a scalar: the spec slot projection of its OpenTransport kind
+    /// (<see cref="SchemaRef.Slot"/>), so a body, a parameter and the wire agree on its one text.
+    /// Types with no kind keep a plain OpenAPI form.
+    /// </summary>
     private static SchemaRef? Primitive(ITypeSymbol type)
     {
         var naked = type.WithNullableAnnotation(NullableAnnotation.None);
-        switch (naked.SpecialType)
+        var kind = naked.SpecialType switch
         {
-            case SpecialType.System_String:
-                return SchemaRef.Primitive("string", null);
-            case SpecialType.System_Boolean:
-                return SchemaRef.Primitive("boolean", null);
-            case SpecialType.System_Byte:
-            case SpecialType.System_SByte:
-            case SpecialType.System_Int16:
-            case SpecialType.System_UInt16:
-            case SpecialType.System_Int32:
-            case SpecialType.System_UInt32:
-                return SchemaRef.Primitive("integer", "int32");
-            case SpecialType.System_Int64:
-            case SpecialType.System_UInt64:
-                return SchemaRef.Primitive("integer", "int64");
-            case SpecialType.System_Single:
-                return SchemaRef.Primitive("number", "float");
-            case SpecialType.System_Double:
-                return SchemaRef.Primitive("number", "double");
-            case SpecialType.System_Decimal:
-                return SchemaRef.Primitive("number", "decimal");
-            default:
-                break;
+            SpecialType.System_String => "string",
+            SpecialType.System_Boolean => "boolean",
+            SpecialType.System_SByte => "int8",
+            SpecialType.System_Int16 => "int16",
+            SpecialType.System_Int32 => "int32",
+            SpecialType.System_Int64 => "int64",
+            SpecialType.System_Byte => "uint8",
+            SpecialType.System_UInt16 => "uint16",
+            SpecialType.System_UInt32 => "uint32",
+            SpecialType.System_UInt64 => "uint64",
+            SpecialType.System_Single => "binary32",
+            SpecialType.System_Double => "binary64",
+            SpecialType.System_Decimal => "decimal128",
+            _ => naked.ToDisplayString() switch
+            {
+                "System.Int128" => "int128",
+                "System.UInt128" => "uint128",
+                "System.Half" => "binary16",
+                "System.Numerics.Decimal128" => "decimal128",
+                "System.Guid" => "uuid",
+                "System.DateTimeOffset" => "datetime",
+                "System.DateOnly" => "date",
+                "System.TimeOnly" => "time",
+                "byte[]" or "System.Byte[]" => "bytes",
+                _ => null,
+            },
+        };
+        if (kind is not null)
+        {
+            return SchemaRef.Slot(kind);
         }
 
-        var display = naked.ToDisplayString();
-        switch (display)
+        return naked.ToDisplayString() switch
         {
-            case "System.Guid":
-                return SchemaRef.Primitive("string", "uuid");
-            case "System.DateTimeOffset":
-                return SchemaRef.Primitive("string", "date-time");
-            case "System.DateOnly":
-                return SchemaRef.Primitive("string", "date");
-            case "System.TimeOnly":
-                return SchemaRef.Primitive("string", "time");
-            case "System.Uri":
-                return SchemaRef.Primitive("string", "uri");
-            case "byte[]":
-            case "System.Byte[]":
-                return SchemaRef.Primitive("string", "byte");
-            default:
-                return null;
-        }
+            "System.Uri" => SchemaRef.Primitive("string", "uri"),
+            _ => null,
+        };
     }
 
     private static ITypeSymbol UnwrapNullable(ITypeSymbol type, out bool nullable)
@@ -1129,7 +1129,7 @@ internal sealed class SchemaWalker
         return false;
     }
 
-    private static bool IsStringEnum(INamedTypeSymbol type)
+    internal static bool IsStringEnum(INamedTypeSymbol type)
     {
         foreach (var attribute in type.GetAttributes())
         {

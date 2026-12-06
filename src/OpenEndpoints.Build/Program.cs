@@ -102,7 +102,7 @@ internal static class ExtractCli
             return Refused;
         }
 
-        if (DocumentExtractor.Refusal(resolved) is { } unsafeTarget)
+        if (DocumentExtractor.Refusal(resolved, projectDir) is { } unsafeTarget)
         {
             error.WriteLine(
                 "error OE0101: unsafe-output: "

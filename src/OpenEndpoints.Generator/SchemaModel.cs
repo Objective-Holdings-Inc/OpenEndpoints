@@ -46,6 +46,112 @@ internal sealed class SchemaRef
 
     internal string? GenericTemplate { get; private set; }
 
+    /// <summary>The OpenTransport wire kind the schema projects (<c>x-opentransport-kind</c>).</summary>
+    internal string? WireKind { get; private set; }
+
+    /// <summary><c>x-opentransport-exact</c>: the value is exact, never a binary float.</summary>
+    internal bool Exact { get; private set; }
+
+    /// <summary><c>pattern</c>: the one text of a string kind (uuid, date, time, datetime).</summary>
+    internal string? Pattern { get; private set; }
+
+    /// <summary><c>minimum</c> as JSON number text (an integer kind's range).</summary>
+    internal string? Minimum { get; private set; }
+
+    /// <summary><c>maximum</c> as JSON number text.</summary>
+    internal string? Maximum { get; private set; }
+
+    /// <summary><c>contentEncoding</c> (the bytes kind: base64).</summary>
+    internal string? ContentEncoding { get; private set; }
+
+    /// <summary>
+    /// The OpenAPI projection of an OpenTransport scalar kind, exactly the <c>openapi.schema</c> of
+    /// that kind in the spec's <c>slots.json</c> (<c>SlotProjectionTests</c> compares every entry
+    /// with the file): the type, format, range or pattern of the kind's one text, and the kind
+    /// annotations. The generated binders read a parameter in that same text.
+    /// </summary>
+    internal static SchemaRef? Slot(string kind) =>
+        kind switch
+        {
+            "string" => Projection("string", null, kind),
+            "boolean" => Projection("boolean", null, kind),
+            "int8" => Integer(kind, "int8", "-128", "127"),
+            "int16" => Integer(kind, "int16", "-32768", "32767"),
+            "int32" => Integer(kind, "int32", "-2147483648", "2147483647"),
+            "int64" => Integer(kind, "int64", "-9223372036854775808", "9223372036854775807"),
+            "int128" => Integer(
+                kind,
+                null,
+                "-170141183460469231731687303715884105728",
+                "170141183460469231731687303715884105727"
+            ),
+            "uint8" => Integer(kind, "uint8", "0", "255"),
+            "uint16" => Integer(kind, "uint16", "0", "65535"),
+            "uint32" => Integer(kind, "uint32", "0", "4294967295"),
+            "uint64" => Integer(kind, "uint64", "0", "18446744073709551615"),
+            "uint128" => Integer(kind, null, "0", "340282366920938463463374607431768211455"),
+            "binary16" => Projection("number", null, kind, exact: true),
+            "binary32" => Projection("number", "float", kind, exact: true),
+            "binary64" => Projection("number", "double", kind, exact: true),
+            "decimal128" => Projection("number", "decimal128", kind, exact: true),
+            "uuid" => Projection(
+                "string",
+                "uuid",
+                kind,
+                pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            ),
+            "date" => Projection("string", "date", kind, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"),
+            "time" => Projection(
+                "string",
+                "time",
+                kind,
+                pattern: "^[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}$"
+            ),
+            "datetime" => Projection(
+                "string",
+                "date-time",
+                kind,
+                pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}(Z|[+-][0-9]{2}:[0-9]{2})$"
+            ),
+            "bytes" => new SchemaRef("primitive")
+            {
+                Type = "string",
+                ContentEncoding = "base64",
+                WireKind = kind,
+            },
+            _ => null,
+        };
+
+    /// <summary>The <c>decimal128</c> projection (a C# <c>decimal</c> and <c>Decimal128</c>, D11, D12).</summary>
+    internal static SchemaRef Decimal128() => Slot("decimal128")!;
+
+    private static SchemaRef Integer(string kind, string? format, string minimum, string maximum) =>
+        new SchemaRef("primitive")
+        {
+            Type = "integer",
+            Format = format,
+            Minimum = minimum,
+            Maximum = maximum,
+            WireKind = kind,
+            Exact = true,
+        };
+
+    private static SchemaRef Projection(
+        string type,
+        string? format,
+        string kind,
+        bool exact = false,
+        string? pattern = null
+    ) =>
+        new SchemaRef("primitive")
+        {
+            Type = type,
+            Format = format,
+            Pattern = pattern,
+            WireKind = kind,
+            Exact = exact,
+        };
+
     internal static SchemaRef Primitive(string type, string? format) =>
         new SchemaRef("primitive") { Type = type, Format = format };
 
@@ -126,6 +232,12 @@ internal sealed class SchemaRef
             Properties = Properties,
             ObjectRequired = ObjectRequired,
             GenericTemplate = GenericTemplate,
+            WireKind = WireKind,
+            Exact = Exact,
+            Pattern = Pattern,
+            Minimum = Minimum,
+            Maximum = Maximum,
+            ContentEncoding = ContentEncoding,
         };
     }
 }
@@ -142,7 +254,8 @@ internal sealed class SchemaObject
 
     internal IReadOnlyList<string> EnumNames { get; }
 
-    internal IReadOnlyList<int> EnumValues { get; }
+    /// <summary>The member values as JSON number text: exact for every underlying type, <c>ulong</c> included.</summary>
+    internal IReadOnlyList<string> EnumValues { get; }
 
     internal IReadOnlyList<SchemaProperty> Properties { get; }
 
@@ -170,7 +283,7 @@ internal sealed class SchemaObject
         string clrDisplay,
         bool enumAsString,
         IReadOnlyList<string> enumNames,
-        IReadOnlyList<int> enumValues,
+        IReadOnlyList<string> enumValues,
         IReadOnlyList<SchemaProperty> properties,
         IReadOnlyList<string> required,
         IReadOnlyList<SchemaRef> oneOf,
@@ -205,7 +318,7 @@ internal sealed class SchemaObject
         string name,
         string clr,
         IReadOnlyList<string> names,
-        IReadOnlyList<int> values,
+        IReadOnlyList<string> values,
         bool asString
     ) =>
         new SchemaObject(
@@ -241,7 +354,7 @@ internal sealed class SchemaObject
             clr,
             false,
             Array.Empty<string>(),
-            Array.Empty<int>(),
+            Array.Empty<string>(),
             properties,
             required,
             Array.Empty<SchemaRef>(),
@@ -268,7 +381,7 @@ internal sealed class SchemaObject
             clr,
             false,
             Array.Empty<string>(),
-            Array.Empty<int>(),
+            Array.Empty<string>(),
             Array.Empty<SchemaProperty>(),
             Array.Empty<string>(),
             oneOf,
@@ -288,7 +401,7 @@ internal sealed class SchemaObject
             clr,
             false,
             Array.Empty<string>(),
-            Array.Empty<int>(),
+            Array.Empty<string>(),
             Array.Empty<SchemaProperty>(),
             Array.Empty<string>(),
             oneOf,
@@ -314,7 +427,7 @@ internal sealed class SchemaObject
             clr,
             false,
             Array.Empty<string>(),
-            Array.Empty<int>(),
+            Array.Empty<string>(),
             properties,
             required,
             Array.Empty<SchemaRef>(),

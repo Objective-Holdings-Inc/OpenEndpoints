@@ -9,7 +9,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OpenEndpoints.Extensions;
-using Raven.Client.Exceptions;
 
 namespace OpenEndpoints.Handlers;
 
@@ -32,7 +31,8 @@ public sealed partial class GlobalExceptionHandler(
             return true;
         }
 
-        if (exception is ConcurrencyException)
+        var writeConflict = options.Value.IsWriteConflict?.Invoke(exception) == true;
+        if (writeConflict)
         {
             Log.WriteConflict(logger, exception, httpContext.TraceIdentifier);
         }
@@ -46,7 +46,9 @@ public sealed partial class GlobalExceptionHandler(
             return false;
         }
 
-        var problemDetails = ToProblemDetails(exception, options.Value.DetailedErrors);
+        var problemDetails = writeConflict
+            ? WriteConflict(options.Value.DetailedErrors ? exception.GetType().Name : null)
+            : ToProblemDetails(exception, options.Value.DetailedErrors);
         problemDetails.Instance = $"{httpContext.Request.Method} {httpContext.Request.Path}";
 
         problemDetails.Extensions.TryAdd("requestId", httpContext.TraceIdentifier);
@@ -124,16 +126,6 @@ public sealed partial class GlobalExceptionHandler(
                     },
                 },
             },
-            // The record changed between the read and the write (another request, a second device):
-            // the caller reads it again and repeats. Its own text names store keys and change
-            // vectors, so it is never sent.
-            ConcurrencyException => new ProblemDetails
-            {
-                Status = StatusCodes.Status409Conflict,
-                Type = type,
-                Title = "record-changed",
-                Detail = "It changed while you were saving. Try again.",
-            },
             TimeoutException te => new ProblemDetails
             {
                 Status = StatusCodes.Status408RequestTimeout,
@@ -179,6 +171,20 @@ public sealed partial class GlobalExceptionHandler(
             },
         };
     }
+
+    /// <summary>
+    /// The record changed between the read and the write (another request, a second device): the
+    /// caller reads it again and repeats. The store's own text names store keys and change
+    /// vectors, so it is never sent, whatever <see cref="OpenEndpointsOptions.DetailedErrors"/> says.
+    /// </summary>
+    private static ProblemDetails WriteConflict(string? type) =>
+        new()
+        {
+            Status = StatusCodes.Status409Conflict,
+            Type = type,
+            Title = "record-changed",
+            Detail = "It changed while you were saving. Try again.",
+        };
 
     private static partial class Log
     {

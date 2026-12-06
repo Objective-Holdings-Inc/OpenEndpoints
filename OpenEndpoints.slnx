@@ -21,6 +21,9 @@
     <Project Path="tests/OpenEndpoints.Generator.Tests/OpenEndpoints.Generator.Tests.csproj" />
     <Project Path="tests/OpenEndpoints.AotSmoke/OpenEndpoints.AotSmoke.csproj" />
   </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/OpenEndpoints.Benchmarks/OpenEndpoints.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/Sample.Orders/Sample.Orders.csproj" />
     <Project Path="samples/Sample.Chat/Sample.Chat.csproj" />

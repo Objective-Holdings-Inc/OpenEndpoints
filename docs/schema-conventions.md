@@ -46,20 +46,30 @@ OpenEndpoints and OpenTransport emit. The rules are stable. A rename is a breaki
 
 ## Primitives
 
-| CLR | type | format |
+Every scalar is its OpenTransport kind, and its schema is that kind's `openapi.schema` in the spec's
+`slots.json`, unchanged (`SlotProjectionTests` compares them):
+
+| CLR | kind | schema (besides `x-opentransport-kind`) |
 | --- | --- | --- |
-| `string` | string | |
-| `bool` | boolean | |
-| `byte`, `sbyte`, `short`, `ushort`, `int`, `uint` | integer | int32 |
-| `long`, `ulong` | integer | int64 |
-| `float` | number | float |
-| `double` | number | double |
-| `decimal` | number | decimal |
-| `Guid` | string | uuid |
-| `DateTimeOffset` | string | date-time |
-| `DateOnly` | string | date |
-| `TimeOnly` | string | time |
-| `Uri` | string | uri |
+| `string` | string | `type: string` |
+| `bool` | boolean | `type: boolean` |
+| `sbyte`, `short`, `int`, `long` | int8, int16, int32, int64 | `type: integer`, the width's `format`, `minimum`, `maximum`, exact |
+| `byte`, `ushort`, `uint`, `ulong` | uint8, uint16, uint32, uint64 | same |
+| `Int128`, `UInt128` | int128, uint128 | `type: integer`, `minimum`, `maximum`, exact |
+| `Half`, `float`, `double` | binary16, binary32, binary64 | `type: number` (`float`, `double`), exact |
+| `decimal`, `System.Numerics.Decimal128` | decimal128 | `type: number`, `format: decimal128`, exact |
+| `Guid` | uuid | `type: string`, `format: uuid`, the lowercase `pattern` |
+| `DateTimeOffset` | datetime | `type: string`, `format: date-time`, `pattern` (six fraction digits, `Z` or an offset) |
+| `DateOnly` | date | `type: string`, `format: date`, `pattern` |
+| `TimeOnly` | time | `type: string`, `format: time`, `pattern` (six fraction digits, no offset) |
+| `byte[]` | bytes | `type: string`, `contentEncoding: base64` |
+| `Uri` | (none) | `type: string`, `format: uri` |
+
+Route, query, header and form parameters are read in the spec's canonical text of their kind
+(`spec/number-text.md`, `spec/protocol.md`), the text a JSON body carries, not every text the
+OpenAPI type admits: clients must send canonical forms. `1.0` for an integer, `1e3` for a float,
+`-0` or `-0.0`, a datetime without six fraction digits or with an offset beyond ±14:00 are
+answered 422 although `type: number`, `type: integer` and the patterns admit some of them.
 
 A consumer profile may replace formats through a declarative type map. The default profile
 follows `System.Text.Json`.

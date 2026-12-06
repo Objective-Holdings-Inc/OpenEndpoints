@@ -20,8 +20,9 @@ package versions, `LangVersion` preview (C# `union` types), implicit usings, and
 
 Excluded from the import:
 
-- the three `AGENTS.md` files of the source libraries (they are the originating repository's
-  contracts; this repository has its own);
+- the two `AGENTS.md` files of the source libraries (the endpoint library and the OpenAPI
+  builder; the abstractions library had none at the import commit). They are the originating
+  repository's contracts; this repository has its own;
 - the prototype's `readme.md` (it describes a published package that does not exist and is
   replaced when the merge tool is rewritten);
 - the `<Copyright>` property group of the two project files (it named the originating

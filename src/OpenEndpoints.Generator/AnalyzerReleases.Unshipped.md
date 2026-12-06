@@ -17,10 +17,14 @@ OE0009 | OpenEndpoints.OpenApi | Error | type-not-describable
 OE0010 | OpenEndpoints.OpenApi | Error | registration-not-static
 OE0020 | OpenEndpoints.OpenApi | Error | schema-name-collision
 OE0021 | OpenEndpoints.OpenApi | Error | profile-invalid
+OE0022 | OpenEndpoints.OpenApi | Error | merged-document-not-single
 OE0030 | OpenEndpoints.OpenApi | Error | hub-metadata-not-constant
 OE0031 | OpenEndpoints.OpenApi | Error | hub-operation-metadata-not-constant
 OE0032 | OpenEndpoints.OpenApi | Error | catalog-service-metadata-not-constant
 OE0033 | OpenEndpoints.OpenApi | Error | invalid-catalog-id
+OE0034 | OpenEndpoints.OpenApi | Error | invalid-transports
+OE0301 | OpenEndpoints.OpenApi | Error | parameter-not-bindable
+OE0302 | OpenEndpoints.OpenApi | Error | request-not-constructible
 OTS0001 | OpenTransport.Serialization | Error | contract-missing
 OTS0002 | OpenTransport.Serialization | Error | contract-argument
 OTS0003 | OpenTransport.Serialization | Error | member-unmarked

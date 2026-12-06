@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using OpenEndpoints.Enums;
 using OpenEndpoints.Interfaces;
 
 namespace OpenEndpoints.Extensions;
@@ -43,6 +44,11 @@ public static class RegistrationExtensions
         internal void ApplyMetadata<TEndpoint>()
             where TEndpoint : IEndpoint
         {
+            Runtime.EndpointTelemetry.Apply(
+                builder,
+                TEndpoint.Name,
+                TEndpoint.Method.ToHttpMethod().Method
+            );
             builder
                 .WithName(TEndpoint.Name)
                 .WithDescription(TEndpoint.Description)

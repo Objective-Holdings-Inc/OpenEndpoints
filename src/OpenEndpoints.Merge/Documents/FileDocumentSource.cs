@@ -48,11 +48,11 @@ public sealed class FileDocumentSource : IApiDocumentSource
 
                 bytes = File.ReadAllBytes(resolved);
             }
-            catch (IOException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 diagnostics.Add(
                     new MergeDiagnostic(
-                        OemCodes.MissingFile,
+                        OemCodes.UnreadableFile,
                         MergeSeverity.Error,
                         "/",
                         $"File '{PathScope.Display(item.Path, options.AllowedRoots)}' could not be read.",

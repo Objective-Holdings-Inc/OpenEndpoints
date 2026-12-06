@@ -461,10 +461,12 @@ internal static class HubReader
         {
             diagnostics.Add(
                 OeDiagnostics.Error(
-                    OeDiagnostics.HubOperationMetadataNotConstant,
+                    OeDiagnostics.InvalidTransports,
                     location,
                     type.Name,
-                    "Transports"
+                    shape,
+                    string.Join(", ", transports),
+                    TransportRule(shape)
                 )
             );
             return null;
@@ -669,6 +671,16 @@ internal static class HubReader
 
         return shape is "duplex" or "push" ? !rest : rest;
     }
+
+    /// <summary>What OT-CAT-061 requires of a hub operation of <paramref name="shape"/>.</summary>
+    private static string TransportRule(string shape) =>
+        shape is "duplex" or "push"
+            ? "a "
+                + shape
+                + " operation is not projectable to REST and lists exactly the session pair: websocket, webtransport"
+            : "a "
+                + shape
+                + " hub operation lists rest beside the session pair: rest, websocket, webtransport";
 
     private static bool IsCatalogTransportSet(IReadOnlyList<string> transports)
     {

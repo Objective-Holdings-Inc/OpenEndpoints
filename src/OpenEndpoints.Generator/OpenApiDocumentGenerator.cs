@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Immutable;
+using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
@@ -51,6 +52,13 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
             .Select(static (type, _) => type!)
             .Collect();
 
+        var merged = context
+            .AdditionalTextsProvider.Combine(context.AnalyzerConfigOptionsProvider)
+            .Where(static pair => IsMergedDocument(pair.Right.GetOptions(pair.Left)))
+            .Select(static (pair, token) => pair.Left.GetText(token)?.ToString())
+            .Collect();
+        context.RegisterSourceOutput(merged, static (output, texts) => EmitMerged(output, texts));
+
         var options = context.AnalyzerConfigOptionsProvider.Select(
             static (provider, _) => ReadOptions(provider.GlobalOptions)
         );
@@ -88,6 +96,33 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
         );
     }
 
+    private static bool IsMergedDocument(AnalyzerConfigOptions options) =>
+        options.TryGetValue("build_metadata.AdditionalFiles.OpenEndpointsMerged", out var flag)
+        && string.Equals(flag?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+
+    private static void EmitMerged(SourceProductionContext output, ImmutableArray<string?> texts)
+    {
+        if (texts.Length == 0)
+        {
+            return;
+        }
+
+        if (texts.Length > 1 || texts[0] is null)
+        {
+            output.ReportDiagnostic(
+                OeDiagnostics.Error(
+                    OeDiagnostics.MergedDocumentNotSingle,
+                    Location.None,
+                    texts.Length,
+                    texts.Count(static t => t is not null)
+                )
+            );
+            return;
+        }
+
+        output.AddSource(DocumentEmitter.MergedHintName, DocumentEmitter.MergedSource(texts[0]!));
+    }
+
     private static bool IsProfileFile(string path)
     {
         var slash = path.LastIndexOfAny(['/', '\\']);
@@ -108,6 +143,7 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
         options.TryGetValue("build_property.OpenEndpointsCatalog", out var catalog);
         options.TryGetValue("build_property.OpenEndpointsCatalogTitle", out var catalogTitle);
         options.TryGetValue("build_property.OpenEndpointsCatalogVersion", out var catalogVersion);
+        options.TryGetValue("build_property.OpenEndpointsRuntime", out var runtime);
         var on = string.Equals(enabled?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
         var catalogOn = string.Equals(catalog?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
         var documentTitle = string.IsNullOrWhiteSpace(title) ? "API" : title!.Trim();
@@ -119,7 +155,8 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
             DocumentProfile.Default,
             catalogOn,
             string.IsNullOrWhiteSpace(catalogTitle) ? documentTitle : catalogTitle!.Trim(),
-            string.IsNullOrWhiteSpace(catalogVersion) ? "1.0" : catalogVersion!.Trim()
+            string.IsNullOrWhiteSpace(catalogVersion) ? "1.0" : catalogVersion!.Trim(),
+            string.Equals(runtime?.Trim(), "true", StringComparison.OrdinalIgnoreCase)
         );
     }
 
@@ -165,20 +202,39 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
             profile,
             options.CatalogEnabled,
             options.CatalogTitle,
-            options.CatalogVersion
+            options.CatalogVersion,
+            options.RuntimeEnabled
         );
-        if (options.Enabled)
+        if (options.Enabled || options.RuntimeEnabled)
         {
-            var (json, composeDiagnostics) = DocumentComposer.Compose(
-                compilation,
-                endpoints,
-                groups,
-                options
-            );
-            diagnostics.AddRange(composeDiagnostics);
-            if (json is not null)
+            var graph = DocumentComposer.Route(compilation, endpoints, groups);
+            diagnostics.AddRange(graph.Diagnostics);
+            if (graph.Diagnostics.Count == 0 && options.Enabled)
             {
-                output.AddSource(DocumentEmitter.HintName, DocumentEmitter.Source(json));
+                var (json, composeDiagnostics) = DocumentComposer.Compose(
+                    compilation,
+                    graph,
+                    options
+                );
+                diagnostics.AddRange(composeDiagnostics);
+                if (json is not null)
+                {
+                    output.AddSource(DocumentEmitter.HintName, DocumentEmitter.Source(json));
+                }
+            }
+
+            if (graph.Diagnostics.Count == 0 && options.RuntimeEnabled)
+            {
+                var (sources, runtimeDiagnostics) = RuntimeComposer.Compose(
+                    compilation,
+                    graph,
+                    options.Enabled
+                );
+                diagnostics.AddRange(runtimeDiagnostics);
+                foreach (var (hintName, source) in sources)
+                {
+                    output.AddSource(hintName, source);
+                }
             }
         }
 

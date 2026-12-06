@@ -1,0 +1,14 @@
+<Project>
+  <!--
+    A Native AOT or trimmed publish cannot keep the dynamic registration path (RequestDelegateFactory):
+    turn its feature switch off so the trimmer removes it. An endpoint then needs its generated handler
+    (OpenEndpointsRuntime=true and the generated MapOpenEndpoints()).
+  -->
+  <ItemGroup Condition="'$(PublishAot)' == 'true' Or '$(PublishTrimmed)' == 'true'">
+    <RuntimeHostConfigurationOption
+      Include="OpenEndpoints.DynamicRegistration.IsSupported"
+      Value="false"
+      Trim="true"
+    />
+  </ItemGroup>
+</Project>

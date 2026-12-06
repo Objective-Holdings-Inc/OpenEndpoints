@@ -93,12 +93,9 @@ public sealed class MergeEngine
         foreach (var document in ordered)
         {
             var kindName = DocumentKindNames.Normalize(document.Kind);
+            // A source names its kind; a name no registered kind has is an error, never a guess
+            // from the document's content.
             var kind = _kinds.FirstOrDefault(k => k.Kind == kindName);
-            if (kind is null)
-            {
-                kind = _kinds.FirstOrDefault(k => k.Recognizes(document.Root));
-            }
-
             if (kind is null)
             {
                 diagnostics.Add(
@@ -106,7 +103,7 @@ public sealed class MergeEngine
                         OemCodes.UnknownKind,
                         MergeSeverity.Error,
                         "/",
-                        $"No document kind recognizes source '{document.ServiceId}' (kind '{document.Kind}').",
+                        $"Source '{document.ServiceId}' names the document kind '{document.Kind}', which is not registered (registered: {string.Join(", ", _kinds.Select(static k => k.Kind))}).",
                         document.ServiceId
                     )
                 );

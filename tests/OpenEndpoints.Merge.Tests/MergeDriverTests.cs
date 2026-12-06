@@ -35,7 +35,7 @@ public sealed class MergeDriverTests
         }
 
         Directory.CreateDirectory(work);
-        var documents = Path.Combine(FindRepoRoot(), "samples", "Sample.Gateway", "documents");
+        var documents = Path.Combine(RepoRoot.Path, "samples", "Sample.Gateway", "documents");
         File.Copy(
             Path.Combine(documents, "orders.openapi.json"),
             Path.Combine(work, "orders.openapi.json")
@@ -117,22 +117,5 @@ public sealed class MergeDriverTests
         await Assert
             .That(stderr.ToString())
             .Contains(OemCodes.PathEscape, StringComparison.Ordinal);
-    }
-
-    private static string FindRepoRoot()
-    {
-        for (
-            var directory = new DirectoryInfo(AppContext.BaseDirectory);
-            directory is not null;
-            directory = directory.Parent
-        )
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "OpenEndpoints.slnx")))
-            {
-                return directory.FullName;
-            }
-        }
-
-        throw new InvalidOperationException("OpenEndpoints.slnx was not found.");
     }
 }

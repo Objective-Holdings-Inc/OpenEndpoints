@@ -55,6 +55,7 @@ naming contract the merge tool uses:
 | JSON | duplicate keys refused; `__proto__`, `constructor`, `prototype`, and related keys refused | `OEM1005`, `OEM1006` |
 | size / depth | `MaxDocumentBytes` (32 MiB), `MaxNestingDepth` (256) | `OEM1008`, `OEM1009` |
 | path escape / missing file | canonicalize (symlinks); an allowed root is required | `OEM0001`, `OEM0002` |
+| unreadable file | a file that exists but cannot be read (permission denied, locked) | `OEM0004` |
 
 Provenance: every path item and operation gets `x-openendpoints-service`.
 
@@ -90,7 +91,7 @@ Exit `0` success, `1` merge errors, `2` usage, `3` missing or invalid config / I
 `OpenEndpoints.Merge.Build` runs the same library at build time from
 `OpenEndpointsDocument` items into `OpenEndpointsMergeOutput` (a relative wwwroot
 folder, checkout-relative). Path escape is `OEM0001`. A missing file is `OEM0002`.
-Invalid merge.json is `OEM0003`. Loopback `servers` is `OEM1117`. No service is
+Invalid merge.json is `OEM0003`. A file that cannot be read is `OEM0004`. Loopback `servers` is `OEM1117`. No service is
 started. No host or port is baked in. Output is location-independent: diagnostics in
 `merge-report.json` show a path relative to the project or config folder (with `/` separators and
 without control characters), never an absolute path, so two checkouts at different paths write

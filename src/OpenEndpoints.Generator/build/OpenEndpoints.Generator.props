@@ -34,6 +34,7 @@
     <CompilerVisibleProperty Include="OpenEndpointsCatalog" />
     <CompilerVisibleProperty Include="OpenEndpointsCatalogTitle" />
     <CompilerVisibleProperty Include="OpenEndpointsCatalogVersion" />
+    <CompilerVisibleProperty Include="OpenEndpointsRuntime" />
   </ItemGroup>
   <ItemGroup>
     <AdditionalFiles

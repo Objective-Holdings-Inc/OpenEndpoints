@@ -15,10 +15,25 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../OpenEndpoints.Abstractions/OpenEndpoints.Abstractions.csproj" />
+    <!-- The runtime of the generated codecs (D10): the OpenTransport.NET checkout, see Directory.Build.props. -->
+    <ProjectReference
+      Include="$(OpenTransportNetRoot)/src/OpenTransport.Serialization/OpenTransport.Serialization.csproj"
+      Condition="'$(OpenTransportNetRoot)' != ''"
+    />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="RavenDB.Client" Version="7.2.7" />
+    <None Include="build/OpenEndpoints.targets" Pack="true" PackagePath="build" />
+    <None Include="build/OpenEndpoints.targets" Pack="true" PackagePath="buildTransitive" />
   </ItemGroup>
+  <Target
+    Name="RequireOpenTransportNetRoot"
+    BeforeTargets="CollectPackageReferences;ResolveProjectReferences"
+  >
+    <Error
+      Condition="'$(OpenTransportNetRoot)' == '' Or !Exists('$(OpenTransportNetRoot)/src/OpenTransport.Serialization/OpenTransport.Serialization.csproj')"
+      Text="OpenTransport.Serialization was not found: set OPENTRANSPORT_NET to the path of the OpenTransport.NET checkout (the folder that holds src/OpenTransport.Serialization)."
+    />
+  </Target>
   <ItemGroup>
     <InternalsVisibleTo Include="OpenEndpoints.Tests" />
   </ItemGroup>

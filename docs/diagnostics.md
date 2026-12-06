@@ -16,11 +16,15 @@ Every diagnostic is an error. The message starts with the code name.
 | OE0010 | registration-not-static | `RegisterEndpoints` / `RegisterSubGroups` is not a sequence of `Type.Register(builder)` |
 | OE0020 | schema-name-collision | Two types would share one component name; give one `[OpenApiSchemaName]` |
 | OE0021 | profile-invalid | `openendpoints.profile.json` is missing, not JSON, or has a bad field |
+| OE0022 | merged-document-not-single | More than one `AdditionalFiles` item carries `OpenEndpointsMerged`, or the marked item cannot be read; exactly one readable merged document can be embedded |
 | OE0030 | hub-metadata-not-constant | Hub `Id`, `Pattern`, `Roles`, `Description`, or nested operations are not constant |
-| OE0031 | hub-operation-metadata-not-constant | Hub operation metadata is not constant, or OT-CAT-061 transports, catalog method, OT-CAT-063 problems, or OT-CAT-080 record rules fail |
+| OE0031 | hub-operation-metadata-not-constant | Hub operation metadata is not constant, or the catalog method, OT-CAT-063 problems, or OT-CAT-080 record rules fail |
 | OE0032 | catalog-service-metadata-not-constant | Catalog service `Id`, `Pattern`, `Mount`, `Roles`, or `Description` is not constant |
 | OE0033 | invalid-catalog-id | A service or hub id is not lowercase words joined by hyphens |
-| OE0101 | unsafe-output | `OpenEndpointsDocumentOutput` is absolute, escapes the project, is a folder, or is a symbolic link |
+| OE0034 | invalid-transports | A hub operation's `Transports` break OT-CAT-061: `duplex` and `push` list exactly `websocket`, `webtransport`; every other shape lists `rest`, `websocket`, `webtransport`. The message names the operation, its shape, its transports and the legal set |
+| OE0101 | unsafe-output | `OpenEndpointsDocumentOutput` is absolute, escapes the project, is a folder, is a symbolic link, or has a symbolic link in a folder between it and the project folder |
 | OE0102 | no-document | The assembly has no `OpenEndpointsDocument.Json` |
 | OE0103 | not-an-assembly | The extract path is not a readable managed assembly |
 | OE0110 | document-info | Title/version hold `;`, `#`, a line break, or surrounding space, or the writer TFM is not in `TargetFrameworks` |
+| OE0301 | parameter-not-bindable | With `OpenEndpointsRuntime` on, a request member bound from a route value, the query, a header or the form has no wire text: use a string, `bool`, an integer or float kind, `decimal`, `Decimal128`, `Guid`, `DateOnly`, `TimeOnly`, `DateTimeOffset`, an enum, or a nullable of one. Each is read in its kind's one text (the OpenTransport text readers); an integer enum by its member values, a `JsonStringEnumConverter` enum by its member names, as the document describes them |
+| OE0302 | request-not-constructible | With `OpenEndpointsRuntime` on, a request bound from parameters or a form has no public parameterless constructor or a member without a public setter |

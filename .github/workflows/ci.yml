@@ -8,6 +8,13 @@ permissions:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+# The generator compiles the OpenTransport.NET generator core and the runtime references its codec runtime; the
+# generator tests read the OpenTransport spec repository. Both are checked out beside this repository at the
+# commits pinned in the repository variables OPENTRANSPORT_SPEC_REF and OPENTRANSPORT_NET_REF (never a branch),
+# and found through OPENTRANSPORT_SPEC and OPENTRANSPORT_NET.
+env:
+  OPENTRANSPORT_SPEC: ${{ github.workspace }}/OpenTransport
+  OPENTRANSPORT_NET: ${{ github.workspace }}/OpenTransport.NET
 jobs:
   build-test:
     strategy:
@@ -15,23 +22,58 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: OpenEndpoints
     steps:
+      - name: Require the pinned sibling commits
+        working-directory: ${{ github.workspace }}
+        env:
+          SPEC_REF: ${{ vars.OPENTRANSPORT_SPEC_REF }}
+          NET_REF: ${{ vars.OPENTRANSPORT_NET_REF }}
+        run: |
+          for ref in "$SPEC_REF" "$NET_REF"; do
+            if ! [[ "$ref" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::set the repository variables OPENTRANSPORT_SPEC_REF and OPENTRANSPORT_NET_REF to full commit SHAs"
+              exit 1
+            fi
+          done
       - uses: actions/checkout@v4
+        with:
+          path: OpenEndpoints
+      - uses: actions/checkout@v4
+        with:
+          repository: Objective-Holdings-Inc/OpenTransport
+          ref: ${{ vars.OPENTRANSPORT_SPEC_REF }}
+          path: OpenTransport
+          token: ${{ github.token }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Objective-Holdings-Inc/OpenTransport.NET
+          ref: ${{ vars.OPENTRANSPORT_NET_REF }}
+          path: OpenTransport.NET
+          token: ${{ github.token }}
       - uses: actions/setup-dotnet@v4
         with:
-          global-json-file: global.json
+          global-json-file: OpenEndpoints/global.json
       - name: Restore tools
         run: dotnet tool restore
       - name: Format check
         run: dotnet csharpier check .
+      - name: Banned packages
+        run: dotnet Scripts/BannedTerms.cs --packages-only
       - name: Banned terms
         if: ${{ matrix.os == 'ubuntu-latest' && vars.BANNED_TERMS != '' }}
         env:
           OE_BANNED_TERMS: ${{ vars.BANNED_TERMS }}
         run: dotnet Scripts/BannedTerms.cs
       - name: Build
-        if: ${{ hashFiles('*.slnx', '*.sln') != '' }}
         run: dotnet build --configuration Release
       - name: Test
-        if: ${{ hashFiles('*.slnx', '*.sln') != '' }}
         run: dotnet test --configuration Release --no-build
+      - name: AOT publish smoke
+        run: |
+          dotnet publish tests/OpenEndpoints.AotSmoke --configuration Release --use-current-runtime \
+            -p:PublishAot=true --output artifacts/aot-smoke
+          ./artifacts/aot-smoke/OpenEndpoints.AotSmoke

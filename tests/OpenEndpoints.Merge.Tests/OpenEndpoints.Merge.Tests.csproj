@@ -30,4 +30,8 @@
       CopyToOutputDirectory="PreserveNewest"
     />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/RepoRoot.cs" Link="Shared/RepoRoot.cs" />
+    <Using Include="OpenEndpoints.TestSupport" />
+  </ItemGroup>
 </Project>

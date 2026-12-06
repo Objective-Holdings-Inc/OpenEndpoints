@@ -32,9 +32,11 @@ public static class MergeDriver
             WriteDiagnostic(diagnostics, ex.Diagnostic);
             return ExitIo;
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            diagnostics.WriteLine($"{OemCodes.MissingFile} / {ex.Message}");
+            diagnostics.WriteLine(
+                DiagnosticText.Printable($"{OemCodes.UnreadableFile} / {ex.Message}")
+            );
             return ExitIo;
         }
     }
@@ -76,5 +78,5 @@ public static class MergeDriver
     }
 
     private static void WriteDiagnostic(TextWriter writer, MergeDiagnostic diagnostic) =>
-        writer.WriteLine($"{diagnostic.Code} {diagnostic.Location} {diagnostic.Message}");
+        writer.WriteLine(DiagnosticText.Line(diagnostic));
 }

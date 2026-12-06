@@ -16,12 +16,6 @@ public sealed partial class OpenTransportDocumentKind : IApiDocumentKind
 
     public string Kind => DocumentKindNames.OpenTransport;
 
-    public bool Recognizes(JsonNode root) =>
-        root is JsonObject obj
-        && obj.ContainsKey("format")
-        && obj.ContainsKey("types")
-        && obj.ContainsKey("services");
-
     public NormalizedDocument Normalize(SourceDocument source, MergeOptions options)
     {
         ArgumentNullException.ThrowIfNull(source);

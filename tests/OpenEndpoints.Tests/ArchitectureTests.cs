@@ -1,3 +1,5 @@
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
 using OpenEndpoints.StartupExtensions;
 using TUnit.Assertions;
 using TUnit.Core;
@@ -22,11 +24,40 @@ public sealed class ArchitectureTests
         }
     }
 
+    /// <summary>
+    /// D8/D9: the runtime registers endpoints through generated code; the metadata of the runtime
+    /// assembly names no assembly scan, whatever a suppression would hide.
+    /// </summary>
+    [Test]
+    public async Task RuntimeAssemblyHasNoAssemblyScan()
+    {
+        using var stream = File.OpenRead(
+            typeof(OpenEndpointsServiceCollectionExtensions).Assembly.Location
+        );
+        using var pe = new PEReader(stream);
+        var metadata = pe.GetMetadataReader();
+        var referenced = metadata
+            .MemberReferences.Select(h => metadata.GetString(metadata.GetMemberReference(h).Name))
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (
+            var scan in new[]
+            {
+                "GetTypes",
+                "GetExportedTypes",
+                "MakeGenericMethod",
+                "MakeGenericType",
+            }
+        )
+        {
+            await Assert.That(referenced.Contains(scan)).IsFalse();
+        }
+    }
+
     private static bool IsLibraryReference(string name) =>
         name.StartsWith("System", StringComparison.Ordinal)
         || name.StartsWith("Microsoft", StringComparison.Ordinal)
         || name.StartsWith("OpenEndpoints", StringComparison.Ordinal)
-        || name.StartsWith("Raven", StringComparison.Ordinal)
-        || name.Equals("Sparrow", StringComparison.Ordinal)
+        || name.Equals("OpenTransport.Serialization", StringComparison.Ordinal)
         || name.Equals("netstandard", StringComparison.Ordinal);
 }

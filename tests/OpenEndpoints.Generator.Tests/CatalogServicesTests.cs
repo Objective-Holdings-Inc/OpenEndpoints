@@ -76,21 +76,59 @@ public sealed class CatalogServicesTests
     }
 
     [Test]
-    public async Task Duplex_listing_rest_is_OE0031_and_does_not_emit_catalog()
+    public async Task Duplex_listing_rest_is_OE0034_and_does_not_emit_catalog()
     {
         await AssertRefusesCatalog(
             Snippets.ChatHub(transports: """["rest", "websocket", "webtransport"]"""),
-            "OE0031"
+            "OE0034"
         );
     }
 
     [Test]
-    public async Task Hub_unary_on_rest_only_is_OE0031_and_does_not_emit_catalog()
+    public async Task Hub_unary_on_rest_only_is_OE0034_and_does_not_emit_catalog()
     {
         await AssertRefusesCatalog(
             Snippets.ChatHub(shape: "OperationShapes.Unary", transports: """["rest"]"""),
-            "OE0031"
+            "OE0034"
         );
+    }
+
+    [Test]
+    public async Task A_session_only_unary_hub_operation_is_refused_with_the_rule_it_breaks()
+    {
+        var (json, diagnostics, _) = CompilationHost.ComposeCatalog(
+            Snippets.ChatHub(
+                shape: "OperationShapes.Unary",
+                transports: """["websocket", "webtransport"]"""
+            )
+        );
+
+        await Assert.That(json).IsNull();
+        var diagnostic = diagnostics.Single(static d => d.Id == "OE0034");
+        await Assert
+            .That(diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture))
+            .IsEqualTo(
+                "invalid-transports: 'ChatOperation' (unary) lists [websocket, webtransport]; OT-CAT-061: a unary hub operation lists rest beside the session pair: rest, websocket, webtransport"
+            );
+        await Assert.That(diagnostics.Any(static d => d.Id == "OE0031")).IsFalse();
+    }
+
+    [Test]
+    public async Task A_duplex_hub_operation_listing_rest_is_refused_with_the_rule_it_breaks()
+    {
+        var (_, diagnostics, _) = CompilationHost.ComposeCatalog(
+            Snippets.ChatHub(transports: """["rest", "websocket", "webtransport"]""")
+        );
+
+        await Assert
+            .That(
+                diagnostics
+                    .Single(static d => d.Id == "OE0034")
+                    .GetMessage(System.Globalization.CultureInfo.InvariantCulture)
+            )
+            .IsEqualTo(
+                "invalid-transports: 'ChatOperation' (duplex) lists [rest, websocket, webtransport]; OT-CAT-061: a duplex operation is not projectable to REST and lists exactly the session pair: websocket, webtransport"
+            );
     }
 
     [Test]

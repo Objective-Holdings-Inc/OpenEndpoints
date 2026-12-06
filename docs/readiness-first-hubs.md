@@ -1,0 +1,106 @@
+# Readiness: the first consumer hubs in catalog format 1.0
+
+Issue #27, read-only. What OpenEndpoints can and cannot yet describe for the first hubs of the
+first consuming application, measured on 2026-12-05 by running the emitter on small neutral
+reproductions of their shapes. No consumer source was changed or copied: the reproductions carry
+the same member kinds and operation shapes under invented names.
+
+Inputs: OpenEndpoints `wp/first-surface`, OpenTransport.NET `8ac3e09` (generator core, codec
+runtime), spec repository `dc9def5` (`conformance/catalog/duplex-hub.catalog.json`); the decimal
+rows were rerun on 2026-12-06 with OpenTransport.NET `5b83309` (#180 merged) and the spec at
+`ac15fd8` (P81).
+
+## The three hubs
+
+| Hub (neutral name) | Shapes | Member kinds |
+| --- | --- | --- |
+| accounts-connector hub | one `duplex` operation, the same union on both directions | union of six object cases, two enums, `uuid`, nullable `uuid`, `list<object>`, `int64` |
+| catalog hub | two unary lookups and a search, one server stream | `decimal` and nullable `decimal`, `datetime` and nullable `datetime`, `uuid`, a tagged event record |
+| coverage hub | one server stream plus request records | `uuid`, `list<uuid>`, nullable `uuid`, nullable `datetime` |
+
+The accounts-connector hub is not in the consumer checkout that was read (its main branch at
+`7b4fdaa`); its shape is the one of the spec fixture `duplex-hub.catalog.json`, which stands in for
+it. `DateOnly` is not in the catalog or coverage contracts at that commit but is in other health
+contracts of the same service (nullable start and result dates), so the probe includes it.
+
+## What is described today
+
+| Kind or shape | Catalog 1.0 (`services` and `types`) | OpenAPI 3.2 document | Generated REST runtime | Evidence |
+| --- | --- | --- | --- | --- |
+| `duplex` operation, union request and response | yes, key-for-key equal to the spec fixture | n/a (session only) | n/a | `DuplexHubFixtureTests` (3 tests, services and types) |
+| union of object cases, enums, `uuid`, nullable `uuid`, `list<T>`, `int64` | yes | yes | yes | fixture test; `RuntimeEmissionTests`; AOT smoke |
+| hub `security.roles` | yes, on the hub | n/a | n/a | fixture test |
+| unary, server-stream operations, `uuid` path parameter | yes, when the transports are `rest`, `websocket`, `webtransport` | yes | yes (REST) | probe: `Get` unary `items/{id}` with `{"name":"id","type":"uuid"}`, `Search`, `Stream` server-stream |
+| `DateTimeOffset`, nullable | `datetime` | `string`, `date-time` | codec | probe |
+| `DateOnly`, nullable | `date` | `string`, `date` | codec | probe |
+| `IReadOnlyList<Guid>` | `list<uuid>` | `array` of `uuid` | codec | probe |
+
+## Gaps
+
+1. **`decimal` is the `decimal128` kind** (resolved). The owner's answer (the design lock wins:
+   money is `decimal128`, a real JSON number; no separate `decimal` kind) and the spec note P81
+   make a C# `decimal` a second C# type of the `decimal128` slot, converted at the edge.
+   OpenTransport.NET #180 (merged at `5b83309`) carries the mapping in the generator core that
+   OpenEndpoints compiles in, so the catalog says `decimal128`, `nullable<decimal128>` and
+   `list<decimal128>`, and the generated codecs write the datum exactly with its scale and refuse
+   on read, with `Range`, a datum outside `System.Decimal` (`1E+3`, 2^96, `1E-29`). Pinned by
+   `DecimalWireTests` (catalog slot, hub request and response, REST codecs compile clean) and by
+   the AOT smoke over HTTP (`1.50` and `1.5` kept apart, `decimal.MaxValue` and `MinValue`,
+   `1E-28` round trip; the three refusals). Before #180 the core refused every such member with
+   `OTS0013 no-slot: 'decimal' ... use System.Numerics.Decimal128` (the fail-first run of those
+   tests); OTS0013 remains for kinds that still have no slot.
+2. **The OpenAPI schema of `decimal128` is the slot table's projection** (fixed on this branch).
+   `decimal`, `decimal?`, `IReadOnlyList<decimal>` and `System.Numerics.Decimal128` are all
+   `{"type":"number","format":"decimal128","x-opentransport-kind":"decimal128","x-opentransport-exact":true}`
+   (nullable: `"type":["number","null"]`), exactly the `openapi.schema` of `decimal128` in
+   `spec/slots.json`; `SlotProjectionTests` reads the expected schema from that file. Before, `decimal`
+   was `{"type":"number","format":"decimal"}` and `Decimal128` an empty object.
+3. **Session-only unary and stream operations are refused.** The consumer's catalog and coverage
+   hubs serve unary and stream operations over WebTransport only. OT-CAT-061, as the hub reader
+   applies it, requires `rest` beside the session pair for every shape but `duplex` and `push`;
+   `["webtransport"]` and `["websocket","webtransport"]` are refused. Either the hubs gain a REST
+   projection or the rule is a spec question.
+4. **The refusal read as a constant problem** (fixed on this branch). It was reported as
+   `OE0031 hub-operation-metadata-not-constant: 'SearchOperation' Transports must be a constant`.
+   It is now `OE0034 invalid-transports`, which names the operation, its shape, the transports it
+   lists, OT-CAT-061 and the legal set. The refusal itself matches `spec/catalog.md` OT-CAT-061
+   ("Every other shape MUST list `rest`").
+5. **The hub programming model differs.** The consumer's hubs are classes with methods on a
+   session hub base (methods returning a reply or an async stream, roles and problems as instance
+   overrides); OpenEndpoints describes a hub as an `IHub` with nested `IHubOperation` types whose
+   metadata is constant. Producing the consumer's catalog from OpenEndpoints therefore means
+   rewriting each hub's declaration (#28, blocked on the consumer port), not only a package switch.
+6. **Strict member order on JSON bodies.** The generated REST runtime reads bodies with the
+   strict codec, which refuses members out of the wire order (`MemberOrder`, answered 422 by the
+   generated handler; AOT smoke check "members out of the one wire order"). Generated clients
+   write that order; a hand-written client that does not is refused.
+
+## The consumer's contracts, kind by kind
+
+A read-only inventory of the member kinds of the consumer's food-catalog, coverage, lab-order and
+prescription contracts (89 records, every one `[DataContract]`, every sampled enum
+`[DataContract]` with `[EnumMember]`). These are kind counts, not a compile of those types:
+
+| Kind | Members | Described today |
+| --- | --- | --- |
+| `Guid`, nullable | 124 | yes (`uuid`) |
+| `string` | 124 | yes |
+| `DateTimeOffset`, nullable | 27 | yes (`datetime`) |
+| `DateOnly`, nullable | 2 | yes (`date`) |
+| `int`, `bool`, `double` | 35 | yes |
+| `byte[]` | 1 | not probed |
+| enums, lists, nested records | many | yes (union shapes too, see the duplex row) |
+| `decimal`, nullable, in lists | 37 | yes (`decimal128`, since OpenTransport.NET #180) |
+
+So the member kinds of the food-catalog, coverage, lab-order and prescription contracts are all
+describable now (the one `byte[]` member was not probed; `bytes` is a slot of the spec). What still
+stands between those hubs and a catalog produced here is not a kind: their session-only unary and
+stream operations need a REST projection or a spec answer (gap 3), and their declarations need the
+`IHub` / `IHubOperation` form (gap 5, #28).
+
+## Reproduction
+
+The probe was a temporary test (`ReadinessProbe`) run once and deleted: it composed the
+catalog, the OpenAPI document and the generated runtime for the shapes above, once with `decimal`
+and once with `System.Numerics.Decimal128`, and wrote the outputs and diagnostics under
+`artifacts/readiness/`. The `duplex` row is a permanent test (`DuplexHubFixtureTests`).

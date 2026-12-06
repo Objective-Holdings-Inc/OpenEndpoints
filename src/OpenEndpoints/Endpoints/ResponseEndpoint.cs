@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -6,6 +7,7 @@ using Microsoft.AspNetCore.Routing;
 using OpenEndpoints.Enums;
 using OpenEndpoints.Extensions;
 using OpenEndpoints.Interfaces;
+using OpenEndpoints.Runtime;
 
 namespace OpenEndpoints.Endpoints;
 
@@ -17,13 +19,37 @@ public abstract class ResponseEndpoint<TEndpoint, TResponse> : EndpointBase, IEn
         CancellationToken cancellationToken
     );
 
+    /// <summary>
+    /// Maps the endpoint: its generated handler when the generated <c>MapOpenEndpoints()</c>
+    /// installed one, else the dynamic path while <see cref="DynamicRegistration.IsSupported"/>.
+    /// </summary>
+    [UnconditionalSuppressMessage(
+        "Trimming",
+        "IL2026",
+        Justification = DynamicRegistration.GUARDED
+    )]
+    public static RouteHandlerBuilder Register(IEndpointRouteBuilder builder)
+    {
+        if (GeneratedEndpoint<TEndpoint>.Map is { } generated)
+        {
+            return generated(builder);
+        }
+
+        if (RuntimeFeature.IsDynamicCodeSupported && DynamicRegistration.IsSupported)
+        {
+            return RegisterDynamic(builder);
+        }
+
+        throw DynamicRegistration.NotGenerated(typeof(TEndpoint).Name);
+    }
+
     [RequiresUnreferencedCode(
         "Generic MapMethods uses RequestDelegateFactory. Generated handlers replace this in a later slice. See docs/aot-baseline.md."
     )]
     [RequiresDynamicCode(
         "Generic MapMethods uses RequestDelegateFactory. Generated handlers replace this in a later slice. See docs/aot-baseline.md."
     )]
-    public static RouteHandlerBuilder Register(IEndpointRouteBuilder builder)
+    private static RouteHandlerBuilder RegisterDynamic(IEndpointRouteBuilder builder)
     {
         var handler = MapMethod(builder);
 

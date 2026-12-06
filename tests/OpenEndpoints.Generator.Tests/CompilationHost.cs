@@ -118,6 +118,68 @@ internal static class CompilationHost
         return ran.GetRunResult();
     }
 
+    /// <summary>Runs the generator and returns its result and the diagnostics of the compiled output.</summary>
+    internal static (GeneratorDriverRunResult Run, ImmutableArray<Diagnostic> Output) RunAndCompile(
+        string source,
+        IReadOnlyDictionary<string, string> properties
+    )
+    {
+        var compilation = Compile(source);
+        var driver = CSharpGeneratorDriver
+            .Create(
+                generators: [new OpenApiDocumentGenerator().AsSourceGenerator()],
+                parseOptions: (CSharpParseOptions)compilation.SyntaxTrees.First().Options
+            )
+            .WithUpdatedAnalyzerConfigOptions(new BuildProperties(properties));
+        var ran = driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);
+        return (ran.GetRunResult(), output.GetDiagnostics());
+    }
+
+    /// <summary>Runs the generator and returns its result and the compiled output compilation.</summary>
+    internal static (GeneratorDriverRunResult Run, Compilation Output) RunGeneratorFull(
+        string source,
+        IReadOnlyDictionary<string, string> properties
+    )
+    {
+        var compilation = Compile(source);
+        var driver = CSharpGeneratorDriver
+            .Create(
+                generators: [new OpenApiDocumentGenerator().AsSourceGenerator()],
+                parseOptions: (CSharpParseOptions)compilation.SyntaxTrees.First().Options
+            )
+            .WithUpdatedAnalyzerConfigOptions(new BuildProperties(properties));
+        var ran = driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);
+        return (ran.GetRunResult(), output);
+    }
+
+    /// <summary>Runs the generator with additional files; every file gets the global options.</summary>
+    internal static GeneratorDriverRunResult RunWithAdditionalFiles(
+        string source,
+        IReadOnlyDictionary<string, string> properties,
+        params (string Path, string Text)[] files
+    )
+    {
+        var compilation = Compile(source);
+        var driver = CSharpGeneratorDriver.Create(
+            generators: [new OpenApiDocumentGenerator().AsSourceGenerator()],
+            additionalTexts: files
+                .Select(static f => (AdditionalText)new InMemoryText(f.Path, f.Text))
+                .ToImmutableArray(),
+            parseOptions: (CSharpParseOptions)compilation.SyntaxTrees.First().Options,
+            optionsProvider: new BuildProperties(properties)
+        );
+        return driver.RunGenerators(compilation).GetRunResult();
+    }
+
+    private sealed class InMemoryText(string path, string text) : AdditionalText
+    {
+        public override string Path { get; } = path;
+
+        public override Microsoft.CodeAnalysis.Text.SourceText GetText(
+            CancellationToken cancellationToken = default
+        ) => Microsoft.CodeAnalysis.Text.SourceText.From(text);
+    }
+
     internal static Dictionary<string, string> Defaults() =>
         new(StringComparer.Ordinal)
         {

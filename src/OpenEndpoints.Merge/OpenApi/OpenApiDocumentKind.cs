@@ -10,11 +10,6 @@ public sealed class OpenApiDocumentKind : IApiDocumentKind
 {
     public string Kind => DocumentKindNames.OpenApi;
 
-    public bool Recognizes(JsonNode root) =>
-        root is JsonObject obj
-        && obj.TryGetPropertyValue("openapi", out var version)
-        && version is JsonValue;
-
     public NormalizedDocument Normalize(SourceDocument source, MergeOptions options)
     {
         ArgumentNullException.ThrowIfNull(source);

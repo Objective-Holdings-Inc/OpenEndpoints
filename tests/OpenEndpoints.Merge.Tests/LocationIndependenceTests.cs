@@ -199,7 +199,7 @@ public sealed class LocationIndependenceTests
         var checkout = Path.Combine(scratch, relative);
         var documents = Path.Combine(checkout, "documents");
         Directory.CreateDirectory(documents);
-        var samples = Path.Combine(FindRepoRoot(), "samples", "Sample.Gateway", "documents");
+        var samples = Path.Combine(RepoRoot.Path, "samples", "Sample.Gateway", "documents");
         foreach (var name in new[] { "orders.openapi.json", "notes.catalog.json" })
         {
             File.Copy(Path.Combine(samples, name), Path.Combine(documents, name));
@@ -217,22 +217,5 @@ public sealed class LocationIndependenceTests
         );
         Directory.CreateDirectory(scratch);
         return scratch;
-    }
-
-    private static string FindRepoRoot()
-    {
-        for (
-            var directory = new DirectoryInfo(AppContext.BaseDirectory);
-            directory is not null;
-            directory = directory.Parent
-        )
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "OpenEndpoints.slnx")))
-            {
-                return directory.FullName;
-            }
-        }
-
-        throw new InvalidOperationException("OpenEndpoints.slnx was not found.");
     }
 }

@@ -19,7 +19,20 @@ internal static class OperationBuilder
         foreach (var route in routeParameters)
         {
             routeNames.Add(route.Name);
-            var schema = SchemaForConstraint(route.Constraint);
+            // A route value bound to a request member is that member's kind (the generated binder
+            // reads its wire text); an unbound route value is described by its constraint.
+            var member =
+                endpoint.Request is not null && endpoint.UsesParameters
+                    ? FindProperty(endpoint.Request, route.Name)
+                    : null;
+            var schema = member is null
+                ? SchemaForConstraint(route.Constraint)
+                : schemas
+                    .Reference(
+                        member.Type,
+                        member.Locations.Length == 0 ? endpoint.Location : member.Locations[0]
+                    )
+                    .WithNullable(false);
             parameters.Add(new ParameterModel(route.Name, "path", required: true, schema));
         }
 
@@ -104,6 +117,19 @@ internal static class OperationBuilder
                 yield return property;
             }
         }
+    }
+
+    private static IPropertySymbol? FindProperty(ITypeSymbol type, string name)
+    {
+        foreach (var property in PublicProperties(type))
+        {
+            if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                return property;
+            }
+        }
+
+        return null;
     }
 
     private static string FromLocation(IPropertySymbol property, out string name)

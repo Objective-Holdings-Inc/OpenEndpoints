@@ -52,19 +52,37 @@ public sealed class GlobalExceptionHandlerLeakTests
         CancellationToken cancellationToken
     )
     {
-        var exception = new Raven.Client.Exceptions.ConcurrencyException(
+        var exception = new StoreConcurrencyException(
             $"Document '{SENSITIVE_TOKEN}' has change vector A:1, but Put was attempted with change vector A:2"
         );
 
         foreach (var detailed in new[] { false, true })
         {
-            var (status, body) = await HandleAsync(detailed, exception, cancellationToken);
+            var (status, body) = await HandleAsync(
+                detailed,
+                exception,
+                cancellationToken,
+                static e => e is StoreConcurrencyException
+            );
 
             await Assert.That(status).IsEqualTo(StatusCodes.Status409Conflict);
             await Assert.That(body).DoesNotContain(SENSITIVE_TOKEN);
             await Assert.That(body).DoesNotContain("change vector");
             await Assert.That(body).Contains("record-changed");
         }
+    }
+
+    [Test]
+    public async Task AStoreConflictTheHostDidNotRegister_IsNotA409AndLeaksNothing(
+        CancellationToken cancellationToken
+    )
+    {
+        var exception = new StoreConcurrencyException($"Document '{SENSITIVE_TOKEN}' changed.");
+
+        var (status, body) = await HandleAsync(detailed: false, exception, cancellationToken);
+
+        await Assert.That(status).IsEqualTo(StatusCodes.Status500InternalServerError);
+        await Assert.That(body).DoesNotContain(SENSITIVE_TOKEN);
     }
 
     [Test]
@@ -118,7 +136,8 @@ public sealed class GlobalExceptionHandlerLeakTests
     private static async Task<(int Status, string Body)> HandleAsync(
         bool detailed,
         Exception exception,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        Func<Exception, bool>? isWriteConflict = null
     )
     {
         var services = new ServiceCollection()
@@ -127,7 +146,13 @@ public sealed class GlobalExceptionHandlerLeakTests
             .BuildServiceProvider();
         var handler = new GlobalExceptionHandler(
             Microsoft.Extensions.Logging.Abstractions.NullLogger<GlobalExceptionHandler>.Instance,
-            Options.Create(new OpenEndpointsOptions { DetailedErrors = detailed }),
+            Options.Create(
+                new OpenEndpointsOptions
+                {
+                    DetailedErrors = detailed,
+                    IsWriteConflict = isWriteConflict,
+                }
+            ),
             services.GetRequiredService<IProblemDetailsService>()
         );
         using var body = new MemoryStream();
@@ -142,3 +167,6 @@ public sealed class GlobalExceptionHandlerLeakTests
         return (context.Response.StatusCode, System.Text.Encoding.UTF8.GetString(body.ToArray()));
     }
 }
+
+/// <summary>Stands in for a data store's optimistic-concurrency exception.</summary>
+file sealed class StoreConcurrencyException(string message) : Exception(message);

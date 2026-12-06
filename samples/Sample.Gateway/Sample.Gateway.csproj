@@ -1,12 +1,24 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
+    <OutputType>Exe</OutputType>
     <RootNamespace>Sample.Gateway</RootNamespace>
     <OpenEndpointsMergeOutput>wwwroot</OpenEndpointsMergeOutput>
     <OpenEndpointsMergeTitle>Platform API</OpenEndpointsMergeTitle>
     <OpenEndpointsMergeVersion>1.0.0</OpenEndpointsMergeVersion>
     <OpenEndpointsMergeServers>https://api.example.test</OpenEndpointsMergeServers>
+    <!-- Embed the merged document in the assembly: it is served from there, never read or fetched. -->
+    <OpenEndpointsMergeEmbed>true</OpenEndpointsMergeEmbed>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../src/OpenEndpoints/OpenEndpoints.csproj" />
+    <ProjectReference
+      Include="../../src/OpenEndpoints.Generator/OpenEndpoints.Generator.csproj"
+      OutputItemType="Analyzer"
+      ReferenceOutputAssembly="false"
+    >
+      <GlobalPropertiesToRemove>PublishAot;PublishTrimmed;PublishReadyToRun;RuntimeIdentifier;SelfContained</GlobalPropertiesToRemove>
+      <PrivateAssets>all</PrivateAssets>
+    </ProjectReference>
     <ProjectReference
       Include="../../src/OpenEndpoints.Merge.Build/OpenEndpoints.Merge.Build.csproj"
       ReferenceOutputAssembly="false"

@@ -30,10 +30,7 @@ public sealed class EndpointRegistrationCoverageTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await BuildAppAsync(
-            typeof(HelloGetEndpoint).Assembly,
-            cancellationToken
-        );
+        await using var app = await BuildAppAsync(cancellationToken);
         HelloGetEndpoint.Register(app);
         await app.StartAsync(cancellationToken);
 
@@ -45,14 +42,93 @@ public sealed class EndpointRegistrationCoverageTests
     }
 
     [Test]
+    [NotInParallel(nameof(OpenEndpoints.Runtime.EndpointTelemetry))]
+    public async Task Endpoint_invoke_records_a_span_and_a_duration(
+        CancellationToken cancellationToken = default
+    )
+    {
+        var spans = new List<System.Diagnostics.Activity>();
+        using var listener = new System.Diagnostics.ActivityListener
+        {
+            ShouldListenTo = static source =>
+                source.Name == OpenEndpoints.Runtime.EndpointTelemetry.NAME,
+            Sample = static (
+                ref System.Diagnostics.ActivityCreationOptions<System.Diagnostics.ActivityContext> _
+            ) => System.Diagnostics.ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = spans.Add,
+        };
+        System.Diagnostics.ActivitySource.AddActivityListener(listener);
+        var durations = new List<(double Seconds, string? Endpoint, object? Status)>();
+        using var meters = new System.Diagnostics.Metrics.MeterListener
+        {
+            InstrumentPublished = static (instrument, l) =>
+            {
+                if (instrument.Name == OpenEndpoints.Runtime.EndpointTelemetry.DURATION)
+                {
+                    l.EnableMeasurementEvents(instrument);
+                }
+            },
+        };
+        meters.SetMeasurementEventCallback<double>(
+            (_, seconds, tags, _) =>
+            {
+                string? endpoint = null;
+                object? status = null;
+                foreach (var tag in tags)
+                {
+                    if (tag.Key == "openendpoints.endpoint")
+                    {
+                        endpoint = tag.Value as string;
+                    }
+                    else if (tag.Key == "http.response.status_code")
+                    {
+                        status = tag.Value;
+                    }
+                }
+
+                lock (durations)
+                {
+                    durations.Add((seconds, endpoint, status));
+                }
+            }
+        );
+        meters.Start();
+
+        await using var app = await BuildAppAsync(cancellationToken);
+        TelemetryProbeEndpoint.Register(app);
+        await app.StartAsync(cancellationToken);
+        using var client = CreateClient(app);
+        using var response = await client.GetAsync(
+            "/telemetry-probe?secret=token-1",
+            cancellationToken
+        );
+        response.EnsureSuccessStatusCode();
+
+        var span = spans.Single(static s => s.DisplayName == nameof(TelemetryProbeEndpoint));
+        await Assert.That(span.GetTagItem("http.response.status_code")).IsEqualTo(200);
+        await Assert
+            .That(
+                span.TagObjects.Any(static t =>
+                    t.Value?.ToString()?.Contains("token-1", StringComparison.Ordinal) == true
+                )
+            )
+            .IsFalse();
+        (double Seconds, string? Endpoint, object? Status) measured;
+        lock (durations)
+        {
+            measured = durations.Single(static d => d.Endpoint == nameof(TelemetryProbeEndpoint));
+        }
+
+        await Assert.That(measured.Status).IsEqualTo(200);
+        await Assert.That(measured.Seconds).IsGreaterThan(0);
+    }
+
+    [Test]
     public async Task Request_response_endpoint_body_and_validation(
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await BuildAppAsync(
-            typeof(EchoPostEndpoint).Assembly,
-            cancellationToken
-        );
+        await using var app = await BuildAppAsync(cancellationToken);
         app.Services.GetRequiredService<IServiceProvider>(); // ensure built
         EchoPostEndpoint.Register(app);
         await app.StartAsync(cancellationToken);
@@ -82,10 +158,7 @@ public sealed class EndpointRegistrationCoverageTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await BuildAppAsync(
-            typeof(MarkPostEndpoint).Assembly,
-            cancellationToken
-        );
+        await using var app = await BuildAppAsync(cancellationToken);
         MarkPostEndpoint.Register(app);
         await app.StartAsync(cancellationToken);
 
@@ -110,10 +183,7 @@ public sealed class EndpointRegistrationCoverageTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await BuildAppAsync(
-            typeof(GreetGetEndpoint).Assembly,
-            cancellationToken
-        );
+        await using var app = await BuildAppAsync(cancellationToken);
         GreetGetEndpoint.Register(app);
         await app.StartAsync(cancellationToken);
 
@@ -136,10 +206,7 @@ public sealed class EndpointRegistrationCoverageTests
         FileCleanupEndpoint.TempPath = temp;
         try
         {
-            await using var app = await BuildAppAsync(
-                typeof(FileCleanupEndpoint).Assembly,
-                cancellationToken
-            );
+            await using var app = await BuildAppAsync(cancellationToken);
             FileCleanupEndpoint.Register(app);
             await app.StartAsync(cancellationToken);
 
@@ -168,10 +235,7 @@ public sealed class EndpointRegistrationCoverageTests
     )
     {
         FileOnCompleteEndpoint.OnCompleteInvoked = false;
-        await using var app = await BuildAppAsync(
-            typeof(FileOnCompleteEndpoint).Assembly,
-            cancellationToken
-        );
+        await using var app = await BuildAppAsync(cancellationToken);
         FileOnCompleteEndpoint.Register(app);
         await app.StartAsync(cancellationToken);
 
@@ -188,10 +252,7 @@ public sealed class EndpointRegistrationCoverageTests
     )
     {
         RequestFileOnCompleteEndpoint.OnCompleteInvoked = false;
-        await using var app = await BuildAppAsync(
-            typeof(RequestFileOnCompleteEndpoint).Assembly,
-            cancellationToken
-        );
+        await using var app = await BuildAppAsync(cancellationToken);
         RequestFileOnCompleteEndpoint.Register(app);
         await app.StartAsync(cancellationToken);
 
@@ -211,10 +272,7 @@ public sealed class EndpointRegistrationCoverageTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await BuildAppAsync(
-            typeof(FileMissingEndpoint).Assembly,
-            cancellationToken
-        );
+        await using var app = await BuildAppAsync(cancellationToken);
         FileMissingEndpoint.Register(app);
         await app.StartAsync(cancellationToken);
         using var client = CreateClient(app);
@@ -227,10 +285,7 @@ public sealed class EndpointRegistrationCoverageTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await BuildAppAsync(
-            typeof(DownloadPostEndpoint).Assembly,
-            cancellationToken
-        );
+        await using var app = await BuildAppAsync(cancellationToken);
         DownloadPostEndpoint.Register(app);
         await app.StartAsync(cancellationToken);
 
@@ -250,10 +305,7 @@ public sealed class EndpointRegistrationCoverageTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await BuildAppAsync(
-            typeof(DownloadPostEndpoint).Assembly,
-            cancellationToken
-        );
+        await using var app = await BuildAppAsync(cancellationToken);
         DownloadPostEndpoint.Register(app);
         await app.StartAsync(cancellationToken);
 
@@ -271,10 +323,7 @@ public sealed class EndpointRegistrationCoverageTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await BuildAppAsync(
-            typeof(FileCleanupEndpoint).Assembly,
-            cancellationToken
-        );
+        await using var app = await BuildAppAsync(cancellationToken);
         FileCleanupEndpoint.Register(app);
         DownloadGetEndpoint.Register(app);
         await app.StartAsync(cancellationToken);
@@ -288,7 +337,7 @@ public sealed class EndpointRegistrationCoverageTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await BuildAppAsync(typeof(DemoGroup).Assembly, cancellationToken);
+        await using var app = await BuildAppAsync(cancellationToken);
         DemoGroup.Register(app);
         await app.StartAsync(cancellationToken);
 
@@ -302,7 +351,7 @@ public sealed class EndpointRegistrationCoverageTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await BuildAppAsync(typeof(DemoGroup).Assembly, cancellationToken);
+        await using var app = await BuildAppAsync(cancellationToken);
         IGroup<DemoGroup>.Register(app);
         await app.StartAsync(cancellationToken);
 
@@ -314,7 +363,7 @@ public sealed class EndpointRegistrationCoverageTests
     [Test]
     public async Task Nested_subgroup_registers(CancellationToken cancellationToken = default)
     {
-        await using var app = await BuildAppAsync(typeof(RootGroup).Assembly, cancellationToken);
+        await using var app = await BuildAppAsync(cancellationToken);
         RootGroup.Register(app);
         await app.StartAsync(cancellationToken);
 
@@ -328,10 +377,7 @@ public sealed class EndpointRegistrationCoverageTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await BuildAppAsync(
-            typeof(MarkFormEndpoint).Assembly,
-            cancellationToken
-        );
+        await using var app = await BuildAppAsync(cancellationToken);
         MarkFormEndpoint.Register(app);
         MarkDeleteEndpoint.Register(app);
         await app.StartAsync(cancellationToken);
@@ -350,10 +396,7 @@ public sealed class EndpointRegistrationCoverageTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await BuildAppAsync(
-            typeof(DownloadGetEndpoint).Assembly,
-            cancellationToken
-        );
+        await using var app = await BuildAppAsync(cancellationToken);
         DownloadGetEndpoint.Register(app);
         DownloadFormEndpoint.Register(app);
         await app.StartAsync(cancellationToken);
@@ -373,10 +416,7 @@ public sealed class EndpointRegistrationCoverageTests
     [Test]
     public async Task Put_patch_and_tagged_endpoints(CancellationToken cancellationToken = default)
     {
-        await using var app = await BuildAppAsync(
-            typeof(EchoPutEndpoint).Assembly,
-            cancellationToken
-        );
+        await using var app = await BuildAppAsync(cancellationToken);
         EchoPutEndpoint.Register(app);
         EchoPatchEndpoint.Register(app);
         TaggedGetEndpoint.Register(app);
@@ -410,10 +450,7 @@ public sealed class EndpointRegistrationCoverageTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await BuildAppAsync(
-            typeof(MarkPostEndpoint).Assembly,
-            cancellationToken
-        );
+        await using var app = await BuildAppAsync(cancellationToken);
         MarkPostEndpoint.Register(app);
         await app.StartAsync(cancellationToken);
 
@@ -427,14 +464,40 @@ public sealed class EndpointRegistrationCoverageTests
     }
 
     [Test]
+    public async Task Validator_failure_answers_the_ValidationError_problem(
+        CancellationToken cancellationToken = default
+    )
+    {
+        await using var app = await BuildAppAsync(cancellationToken);
+        MarkPostEndpoint.Register(app);
+        await app.StartAsync(cancellationToken);
+
+        using var client = CreateClient(app);
+        using var bad = await client.PostAsJsonAsync(
+            "/mark",
+            new EchoRequest { Name = "" },
+            cancellationToken
+        );
+        using var problem = System.Text.Json.JsonDocument.Parse(
+            await bad.Content.ReadAsStringAsync(cancellationToken)
+        );
+        var root = problem.RootElement;
+        await Assert.That((int)bad.StatusCode).IsEqualTo(StatusCodes.Status422UnprocessableEntity);
+        await Assert.That(root.GetProperty("type").GetString()).IsEqualTo(nameof(ValidationError));
+        await Assert
+            .That(root.GetProperty("status").GetInt32())
+            .IsEqualTo(ValidationError.StatusCode);
+        await Assert
+            .That(root.GetProperty("errors").GetProperty("Name")[0].GetString())
+            .IsEqualTo("Name is required.");
+    }
+
+    [Test]
     public async Task Form_file_response_endpoint_registers(
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await BuildAppAsync(
-            typeof(FileFormEndpoint).Assembly,
-            cancellationToken
-        );
+        await using var app = await BuildAppAsync(cancellationToken);
         FileFormEndpoint.Register(app);
         await app.StartAsync(cancellationToken);
 
@@ -445,7 +508,7 @@ public sealed class EndpointRegistrationCoverageTests
     }
 
     [Test]
-    public async Task ConfigureEndpoints_registers_scoped_endpoints(
+    public async Task AddOpenEndpointsCore_and_explicit_endpoint_registration_resolve(
         CancellationToken cancellationToken = default
     )
     {
@@ -453,7 +516,8 @@ public sealed class EndpointRegistrationCoverageTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IHostEnvironment, TestHostEnvironment>();
-        services.ConfigureEndpoints(typeof(EchoPostEndpoint).Assembly);
+        services.AddOpenEndpointsCore();
+        AddTestEndpoints(services);
         services.AddSingleton<IRequestValidator<EchoRequest>, EchoRequestValidator>();
         await using var provider = services.BuildServiceProvider();
 
@@ -467,10 +531,7 @@ public sealed class EndpointRegistrationCoverageTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await BuildAppAsync(
-            typeof(SecureGetEndpoint).Assembly,
-            cancellationToken
-        );
+        await using var app = await BuildAppAsync(cancellationToken);
         SecureGetEndpoint.Register(app);
         AnonymousGetEndpoint.Register(app);
         await app.StartAsync(cancellationToken);
@@ -497,10 +558,7 @@ public sealed class EndpointRegistrationCoverageTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await BuildAppAsync(
-            typeof(ObsoleteGetEndpoint).Assembly,
-            cancellationToken
-        );
+        await using var app = await BuildAppAsync(cancellationToken);
         ObsoleteGetEndpoint.Register(app);
         await app.StartAsync(cancellationToken);
         using var client = CreateClient(app);
@@ -513,10 +571,7 @@ public sealed class EndpointRegistrationCoverageTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await BuildAppAsync(
-            typeof(FormEchoEndpoint).Assembly,
-            cancellationToken
-        );
+        await using var app = await BuildAppAsync(cancellationToken);
         FormEchoEndpoint.Register(app);
         await app.StartAsync(cancellationToken);
 
@@ -566,10 +621,7 @@ public sealed class EndpointRegistrationCoverageTests
             .IsTrue();
     }
 
-    private static Task<WebApplication> BuildAppAsync(
-        Assembly assembly,
-        CancellationToken cancellationToken
-    )
+    private static Task<WebApplication> BuildAppAsync(CancellationToken cancellationToken)
     {
         _ = cancellationToken;
         var builder = WebApplication.CreateSlimBuilder();
@@ -579,12 +631,11 @@ public sealed class EndpointRegistrationCoverageTests
         );
         builder.Services.AddLogging();
         builder.Services.AddHttpContextAccessor();
-        builder.Services.AddProblemDetails();
         builder.Services.AddAuthentication();
         builder.Services.AddAuthorization();
-        builder.Services.AddExceptionHandler<OpenEndpoints.Handlers.GlobalExceptionHandler>();
         builder.Services.AddSingleton<IHostEnvironment, TestHostEnvironment>();
-        builder.Services.ConfigureEndpoints(assembly);
+        builder.Services.AddOpenEndpointsCore();
+        AddTestEndpoints(builder.Services);
         builder.Services.AddSingleton<IRequestValidator<EchoRequest>, EchoRequestValidator>();
 
         var app = builder.Build();
@@ -592,6 +643,33 @@ public sealed class EndpointRegistrationCoverageTests
         app.UseAuthentication();
         app.UseAuthorization();
         return Task.FromResult(app);
+    }
+
+    private static void AddTestEndpoints(IServiceCollection services)
+    {
+        services.AddScoped<HelloGetEndpoint>();
+        services.AddScoped<TelemetryProbeEndpoint>();
+        services.AddScoped<EchoPostEndpoint>();
+        services.AddScoped<GreetGetEndpoint>();
+        services.AddScoped<MarkPostEndpoint>();
+        services.AddScoped<MarkFormEndpoint>();
+        services.AddScoped<MarkDeleteEndpoint>();
+        services.AddScoped<FileCleanupEndpoint>();
+        services.AddScoped<FileOnCompleteEndpoint>();
+        services.AddScoped<FileMissingEndpoint>();
+        services.AddScoped<FileFormEndpoint>();
+        services.AddScoped<RequestFileOnCompleteEndpoint>();
+        services.AddScoped<DownloadPostEndpoint>();
+        services.AddScoped<DownloadGetEndpoint>();
+        services.AddScoped<DownloadFormEndpoint>();
+        services.AddScoped<FormEchoEndpoint>();
+        services.AddScoped<SecureGetEndpoint>();
+        services.AddScoped<AnonymousGetEndpoint>();
+        services.AddScoped<ObsoleteGetEndpoint>();
+        services.AddScoped<EchoPutEndpoint>();
+        services.AddScoped<EchoPatchEndpoint>();
+        services.AddScoped<TaggedGetEndpoint>();
+        services.AddScoped<EmptyDisplayNameGetEndpoint>();
     }
 
     private static HttpClient CreateClient(WebApplication app)
@@ -640,6 +718,24 @@ file sealed class EchoRequestValidator : IRequestValidator<EchoRequest>
 
         return ValueTask.FromResult<IReadOnlyDictionary<string, string[]>?>(null);
     }
+}
+
+/// <summary>Only the telemetry test maps it, so its spans and measurements are that test's alone.</summary>
+file sealed class TelemetryProbeEndpoint
+    : ResponseEndpoint<TelemetryProbeEndpoint, EchoResponse>,
+        IEndpoint
+{
+    public static string Pattern => "/telemetry-probe";
+    public static EndpointMethods Method => EndpointMethods.Get;
+    public static string Name => nameof(TelemetryProbeEndpoint);
+    public static string DisplayName => "Telemetry probe";
+    public static string Description => "telemetry probe";
+    public static IReadOnlyCollection<HttpStatusCode> Problems => [];
+    public static IReadOnlyCollection<Enum>? Roles => null;
+
+    public override ValueTask<EndpointResult<EchoResponse>> HandleAsync(
+        CancellationToken cancellationToken
+    ) => ValueTask.FromResult<EndpointResult<EchoResponse>>(new EchoResponse { Name = "probe" });
 }
 
 file sealed class HelloGetEndpoint : ResponseEndpoint<HelloGetEndpoint, EchoResponse>, IEndpoint

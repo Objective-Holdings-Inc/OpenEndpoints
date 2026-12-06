@@ -23,9 +23,11 @@ internal sealed class DocumentOptions
         DocumentProfile profile,
         bool catalogEnabled,
         string catalogTitle,
-        string catalogVersion
+        string catalogVersion,
+        bool runtimeEnabled = false
     )
     {
+        RuntimeEnabled = runtimeEnabled;
         Enabled = enabled;
         Title = title;
         Version = version;
@@ -55,4 +57,7 @@ internal sealed class DocumentOptions
     internal string CatalogTitle { get; }
 
     internal string CatalogVersion { get; }
+
+    /// <summary><c>OpenEndpointsRuntime</c>: write the codecs, handlers and registration pair.</summary>
+    internal bool RuntimeEnabled { get; }
 }

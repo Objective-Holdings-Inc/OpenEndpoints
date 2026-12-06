@@ -85,6 +85,12 @@ internal static class OeDiagnostics
         "{0}"
     );
 
+    internal static readonly DiagnosticDescriptor MergedDocumentNotSingle = Create(
+        "OE0022",
+        "More than one, or an unreadable, AdditionalFiles item carries OpenEndpointsMerged",
+        "merged-document-not-single: {0} AdditionalFiles items carry OpenEndpointsMerged and {1} of them can be read; exactly one readable item may carry it"
+    );
+
     internal static readonly DiagnosticDescriptor HubMetadataNotConstant = Create(
         "OE0030",
         "Hub metadata is not a constant",
@@ -107,6 +113,24 @@ internal static class OeDiagnostics
         "OE0033",
         "A catalog id is not lowercase words joined by hyphens",
         "invalid-catalog-id: '{0}' id '{1}' is not lowercase words joined by hyphens"
+    );
+
+    internal static readonly DiagnosticDescriptor InvalidTransports = Create(
+        "OE0034",
+        "A hub operation lists transports that OT-CAT-061 refuses",
+        "invalid-transports: '{0}' ({1}) lists [{2}]; OT-CAT-061: {3}"
+    );
+
+    internal static readonly DiagnosticDescriptor ParameterNotBindable = Create(
+        "OE0301",
+        "A request member cannot be bound from a route value, the query, a header or the form",
+        "parameter-not-bindable: '{0}' member '{1}' of type '{2}' cannot be bound; use a string, bool, an integer or float kind, decimal, Decimal128, Guid, DateOnly, TimeOnly, DateTimeOffset, an enum, or a nullable of one"
+    );
+
+    internal static readonly DiagnosticDescriptor RequestNotConstructible = Create(
+        "OE0302",
+        "A request bound from parameters or a form cannot be built",
+        "request-not-constructible: '{0}' request '{1}' needs a public parameterless constructor and public settable or init properties"
     );
 
     internal static IReadOnlyList<DiagnosticDescriptor> AllDescriptors => All;

@@ -18,12 +18,23 @@ so a gateway's merged document is also a build product.
 
 | Path | What |
 | --- | --- |
-| `src/OpenEndpoints*` | runtime, abstractions, adapters (FluentValidation, AI) |
-| `src/OpenEndpoints.Generator` | the Roslyn generator and MSBuild targets (OpenAPI 3.2 at build time) |
-| `src/OpenEndpoints.Merge*` | the merge library, the OpenTransport document kind, the CLI and MSBuild integration |
-| `tests/`, `benchmarks/`, `samples/` | TUnit tests, BenchmarkDotNet and load harnesses, sample services and gateway |
+| `src/OpenEndpoints.Abstractions` | the outcome family and `IRequestValidator<T>` |
+| `src/OpenEndpoints` | the endpoint runtime: endpoints, groups, hubs, exception handler, static document serving |
+| `src/OpenEndpoints.FluentValidation`, `src/OpenEndpoints.AI` | adapters (not Native AOT compatible) |
+| `src/OpenEndpoints.Generator` | the Roslyn generator and its MSBuild targets: the OpenAPI 3.2 document, catalog `services`, and (with `OpenEndpointsRuntime`) the generated handlers and registration |
+| `src/OpenEndpoints.Build` | the extract CLI that writes the document from a built assembly |
+| `src/OpenEndpoints.Merge` | the merge library, with the OpenAPI and OpenTransport document kinds |
+| `src/OpenEndpoints.Merge.Tool`, `src/OpenEndpoints.Merge.Build` | the merge CLI and the MSBuild task |
+| `src/OpenEndpoints.Merge.Yarp` | the YARP renderer of the route table |
+| `tests/` | TUnit tests and the AOT publish smoke |
+| `benchmarks/OpenEndpoints.Benchmarks` | micro and load harness (scratch measurements, not gates) |
+| `samples/` | `Sample.Orders`, `Sample.Chat` and `Sample.Gateway` |
 | `docs/` | design notes and ADRs |
 | `DESIGN-LOCK.md` | decisions that change only with the owner's say-so |
+
+With `OpenEndpointsRuntime=true` the generator also writes the handlers. Their route, query,
+header and form parameters are read in the spec's canonical text of each kind, not every text the
+OpenAPI type admits: clients must send canonical forms (`docs/schema-conventions.md`).
 
 The runtime, abstractions, FluentValidation adapter, AI adapter and merge library pack as
 separate projects. The generator writes an OpenAPI 3.2 document at compile time into a path

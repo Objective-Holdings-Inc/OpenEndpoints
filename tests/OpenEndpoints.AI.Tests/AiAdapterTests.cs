@@ -23,7 +23,8 @@ public sealed class AiAdapterTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IHostEnvironment, TestHostEnvironment>();
-        services.ConfigureEndpoints(typeof(EchoAiEndpoint).Assembly);
+        services.AddOpenEndpointsCore();
+        services.AddScoped<EchoAiEndpoint>();
         services.AddOpenEndpointsAi(typeof(EchoAiEndpoint).Assembly);
         await using var provider = services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();

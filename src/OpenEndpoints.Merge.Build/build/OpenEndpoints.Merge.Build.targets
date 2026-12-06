@@ -46,6 +46,19 @@
         CopyToOutputDirectory="PreserveNewest"
         CopyToPublishDirectory="PreserveNewest"
       />
+      <!--
+        OpenEndpointsMergeEmbed: the generator (OpenEndpoints.Generator) embeds the merged document as the UTF-8
+        literal OpenEndpoints.Generated.OpenEndpointsMergedDocument.Utf8, byte-identical to the file above, so the
+        host serves it statically with no file read and no HTTP fetch.
+      -->
+      <AdditionalFiles
+        Include="$(MSBuildProjectDirectory)/$(OpenEndpointsMergeOutput)/openapi.json"
+        OpenEndpointsMerged="true"
+        Condition="'$(OpenEndpointsMergeEmbed)' == 'true'"
+      />
     </ItemGroup>
   </Target>
+  <ItemGroup Condition="'$(OpenEndpointsMergeEmbed)' == 'true'">
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="OpenEndpointsMerged" />
+  </ItemGroup>
 </Project>
