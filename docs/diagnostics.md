@@ -18,10 +18,13 @@ Every diagnostic is an error. The message starts with the code name.
 | OE0021 | profile-invalid | `openendpoints.profile.json` is missing, not JSON, or has a bad field |
 | OE0022 | merged-document-not-single | More than one `AdditionalFiles` item carries `OpenEndpointsMerged`, or the marked item cannot be read; exactly one readable merged document can be embedded |
 | OE0030 | hub-metadata-not-constant | Hub `Id`, `Pattern`, `Roles`, `Description`, or nested operations are not constant |
-| OE0031 | hub-operation-metadata-not-constant | Hub operation metadata is not constant, or the catalog method, OT-CAT-063 problems, or OT-CAT-080 record rules fail |
+| OE0031 | hub-operation-metadata-not-constant | Hub operation metadata (`IsAnonymous` included) is not constant, or the catalog method, OT-CAT-063 problems, or OT-CAT-080 record rules fail |
 | OE0032 | catalog-service-metadata-not-constant | Catalog service `Id`, `Pattern`, `Mount`, `Roles`, or `Description` is not constant |
 | OE0033 | invalid-catalog-id | A service or hub id is not lowercase words joined by hyphens |
 | OE0034 | invalid-transports | A hub operation's `Transports` break OT-CAT-061: `duplex` and `push` list exactly `websocket`, `webtransport`; every other shape lists `rest`, `websocket`, `webtransport`. The message names the operation, its shape, its transports and the legal set |
+| OE0035 | anonymous-on-push | A `push` hub operation is marked `IsAnonymous` (OT-CAT-120): the server calls a push and no client does |
+| OE0036 | anonymous-on-record | An operation of an `IRecordHub` is marked `IsAnonymous` (OT-CAT-120): the read and write checks of a record judge the principal of the session. A `push` of a record hub reports this and `OE0035` |
+| OE0037 | anonymous-with-roles | An `IsAnonymous` operation has effective `Roles` that are not empty (OT-CAT-121): the `Roles` of its hub, else of its service. Lift a service's gate with `Roles => []` on the hub that holds the anonymous operations |
 | OE0101 | unsafe-output | `OpenEndpointsDocumentOutput` is absolute, escapes the project, is a folder, is a symbolic link, or has a symbolic link in a folder between it and the project folder |
 | OE0102 | no-document | The assembly has no `OpenEndpointsDocument.Json` |
 | OE0103 | not-an-assembly | The extract path is not a readable managed assembly |

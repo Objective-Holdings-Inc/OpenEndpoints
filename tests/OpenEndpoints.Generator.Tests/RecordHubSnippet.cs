@@ -56,7 +56,9 @@ internal static class RecordHubSnippet
                 public static IReadOnlyCollection<string> Transports => ["websocket", "webtransport"];
                 public static IReadOnlyCollection<HttpStatusCode> Problems =>
                     [HttpStatusCode.Unauthorized, HttpStatusCode.NotFound];
+                OPEN_MEMBERS
             }
+            EXTRA_OPS
         }
         """;
 }

@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using TUnit.Assertions;
 using TUnit.Core;
@@ -134,10 +133,12 @@ public sealed class DuplexHubFixtureTests
     [Test]
     public async Task TheEmittedServicesAreTheSpecFixtureKeyByKey()
     {
-        using var fixture = JsonDocument.Parse(File.ReadAllText(FixturePath()));
+        using var fixture = JsonDocument.Parse(
+            File.ReadAllText(SpecFixture.Path("duplex-hub.catalog.json"))
+        );
         using var emitted = Emit();
 
-        var differences = Differences(
+        var differences = SpecFixture.Differences(
             fixture.RootElement.GetProperty("services"u8),
             emitted.RootElement.GetProperty("services"u8),
             "services"
@@ -149,10 +150,12 @@ public sealed class DuplexHubFixtureTests
     [Test]
     public async Task TheEmittedFormatIsTheSpecFixtures()
     {
-        using var fixture = JsonDocument.Parse(File.ReadAllText(FixturePath()));
+        using var fixture = JsonDocument.Parse(
+            File.ReadAllText(SpecFixture.Path("duplex-hub.catalog.json"))
+        );
         using var emitted = Emit();
 
-        var differences = Differences(
+        var differences = SpecFixture.Differences(
             fixture.RootElement.GetProperty("format"u8),
             emitted.RootElement.GetProperty("format"u8),
             "format"
@@ -167,7 +170,7 @@ public sealed class DuplexHubFixtureTests
         using var emitted = Emit();
         using var wrong = JsonDocument.Parse("\"9.9\"");
 
-        var differences = Differences(
+        var differences = SpecFixture.Differences(
             wrong.RootElement,
             emitted.RootElement.GetProperty("format"u8),
             "format"
@@ -179,10 +182,12 @@ public sealed class DuplexHubFixtureTests
     [Test]
     public async Task TheEmittedTypesAreTheSpecFixtureKeyByKey()
     {
-        using var fixture = JsonDocument.Parse(File.ReadAllText(FixturePath()));
+        using var fixture = JsonDocument.Parse(
+            File.ReadAllText(SpecFixture.Path("duplex-hub.catalog.json"))
+        );
         using var emitted = Emit();
 
-        var differences = Differences(
+        var differences = SpecFixture.Differences(
             fixture.RootElement.GetProperty("types"u8),
             emitted.RootElement.GetProperty("types"u8),
             "types"
@@ -194,7 +199,9 @@ public sealed class DuplexHubFixtureTests
     [Test]
     public async Task ADeliberatelyWrongFixtureCopyIsCaught()
     {
-        using var fixture = JsonDocument.Parse(File.ReadAllText(FixturePath()));
+        using var fixture = JsonDocument.Parse(
+            File.ReadAllText(SpecFixture.Path("duplex-hub.catalog.json"))
+        );
         using var emitted = Emit();
         var wrong = fixture
             .RootElement.GetProperty("services"u8)
@@ -207,7 +214,7 @@ public sealed class DuplexHubFixtureTests
             );
         using var wrongCopy = JsonDocument.Parse(wrong);
 
-        var differences = Differences(
+        var differences = SpecFixture.Differences(
             wrongCopy.RootElement,
             emitted.RootElement.GetProperty("services"u8),
             "services"
@@ -240,111 +247,5 @@ public sealed class DuplexHubFixtureTests
         }
 
         return JsonDocument.Parse(json);
-    }
-
-    private static List<string> Differences(JsonElement fixture, JsonElement emitted, string at)
-    {
-        var differences = new List<string>();
-        Compare(fixture, emitted, at, differences);
-        return differences;
-    }
-
-    private static void Compare(
-        JsonElement fixture,
-        JsonElement emitted,
-        string at,
-        List<string> differences
-    )
-    {
-        if (fixture.ValueKind != emitted.ValueKind)
-        {
-            differences.Add(
-                $"{at}: fixture {fixture.GetRawText()}, emitted {emitted.GetRawText()}"
-            );
-            return;
-        }
-
-        switch (fixture.ValueKind)
-        {
-            case JsonValueKind.Object:
-                var keys = new SortedSet<string>(StringComparer.Ordinal);
-                foreach (var property in fixture.EnumerateObject())
-                {
-                    keys.Add(property.Name);
-                }
-
-                foreach (var property in emitted.EnumerateObject())
-                {
-                    keys.Add(property.Name);
-                }
-
-                foreach (var key in keys)
-                {
-                    var inFixture = fixture.TryGetProperty(key, out var f);
-                    var inEmitted = emitted.TryGetProperty(key, out var e);
-                    if (inFixture && inEmitted)
-                    {
-                        Compare(f, e, at + "." + key, differences);
-                    }
-                    else
-                    {
-                        differences.Add(
-                            inFixture
-                                ? $"{at}.{key}: only in the fixture"
-                                : $"{at}.{key}: only emitted ({e.GetRawText()})"
-                        );
-                    }
-                }
-
-                break;
-            case JsonValueKind.Array:
-                var a = fixture.EnumerateArray().ToArray();
-                var b = emitted.EnumerateArray().ToArray();
-                if (a.Length != b.Length)
-                {
-                    differences.Add($"{at}: fixture has {a.Length} items, emitted {b.Length}");
-                }
-
-                for (var i = 0; i < Math.Min(a.Length, b.Length); i++)
-                {
-                    Compare(a[i], b[i], $"{at}[{i}]", differences);
-                }
-
-                break;
-            default:
-                if (fixture.GetRawText() != emitted.GetRawText())
-                {
-                    differences.Add(
-                        $"{at}: fixture {fixture.GetRawText()}, emitted {emitted.GetRawText()}"
-                    );
-                }
-
-                break;
-        }
-    }
-
-    // The spec checkout the test project resolved (OPENTRANSPORT_SPEC, else a sibling folder).
-    private static string FixturePath()
-    {
-        var root = typeof(DuplexHubFixtureTests)
-            .Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .FirstOrDefault(static a => a.Key == "OpenTransportSpec")
-            ?.Value;
-        if (string.IsNullOrEmpty(root))
-        {
-            throw new InvalidOperationException(
-                "The spec repository was not found: set OPENTRANSPORT_SPEC to its path."
-            );
-        }
-
-        var path = Path.Combine(root, "conformance", "catalog", "duplex-hub.catalog.json");
-        if (!File.Exists(path))
-        {
-            throw new InvalidOperationException(
-                $"{root} has no conformance/catalog/duplex-hub.catalog.json: set OPENTRANSPORT_SPEC to a spec checkout that holds it."
-            );
-        }
-
-        return path;
     }
 }

@@ -26,6 +26,15 @@ public interface IHubOperation
 
     /// <summary>The HTTP problem statuses the operation declares; 405 and 500 are implied.</summary>
     public static abstract IReadOnlyCollection<HttpStatusCode> Problems { get; }
+
+    /// <summary>
+    /// True when the operation can be called without a principal: the catalog carries
+    /// <c>security: { "anonymous": true }</c> on it (OT-CAT-120). Never inferred; the default is
+    /// false. Not allowed on a <see cref="OperationShapes.Push"/> operation, on an operation of
+    /// an <see cref="IRecordHub{TRecord, TPatch}"/>, or where the effective <c>Roles</c> of the
+    /// hub (else of the service) are not empty (OT-CAT-121): the generator refuses all three.
+    /// </summary>
+    public static virtual bool IsAnonymous => false;
 }
 
 /// <summary>A hub operation with a request frame and a response frame, and no path parameters.</summary>

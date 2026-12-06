@@ -6,7 +6,8 @@ namespace OpenEndpoints.Generator;
 /// <summary>
 /// Generator diagnostics. Every one is an error. The message starts with the code name so tests
 /// can match without parsing the whole string. Ids <c>OE0001</c> to <c>OE0010</c> are the S4
-/// walking-skeleton set.
+/// walking-skeleton set; <c>OE0035</c> to <c>OE0037</c> are the anonymous-operation rules
+/// (OT-CAT-120 and OT-CAT-121).
 /// </summary>
 internal static class OeDiagnostics
 {
@@ -119,6 +120,24 @@ internal static class OeDiagnostics
         "OE0034",
         "A hub operation lists transports that OT-CAT-061 refuses",
         "invalid-transports: '{0}' ({1}) lists [{2}]; OT-CAT-061: {3}"
+    );
+
+    internal static readonly DiagnosticDescriptor AnonymousOnPush = Create(
+        "OE0035",
+        "A push operation is marked anonymous",
+        "anonymous-on-push: '{0}' is a push operation and cannot be anonymous; OT-CAT-120: the server calls a push and no client does"
+    );
+
+    internal static readonly DiagnosticDescriptor AnonymousOnRecord = Create(
+        "OE0036",
+        "An operation of a record hub is marked anonymous",
+        "anonymous-on-record: '{0}' is an operation of record hub '{1}' and cannot be anonymous; OT-CAT-120: the read and write checks of a record judge the principal of the session"
+    );
+
+    internal static readonly DiagnosticDescriptor AnonymousWithRoles = Create(
+        "OE0037",
+        "An anonymous operation has effective roles",
+        "anonymous-with-roles: '{0}' is anonymous but its effective Roles are [{1}]; OT-CAT-121: an anonymous caller holds no role, so the Roles of the hub (else of the service) must be null or empty"
     );
 
     internal static readonly DiagnosticDescriptor ParameterNotBindable = Create(

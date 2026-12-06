@@ -24,6 +24,43 @@ public sealed class CatalogMergeTests
     }
 
     [Test]
+    public async Task AnonymousMarker_IsPartOfTheServiceSignature()
+    {
+        var marked = SampleDocuments.FromJson(
+            "orders",
+            DocumentKindNames.OpenTransport,
+            Hub(""","security":{"anonymous":true}""")
+        );
+        var same = SampleDocuments.FromJson(
+            "billing",
+            DocumentKindNames.OpenTransport,
+            Hub(""","security":{"anonymous":true}""")
+        );
+        var unmarked = SampleDocuments.FromJson("notes", DocumentKindNames.OpenTransport, Hub(""));
+        var engine = new MergeEngine(SampleDocuments.Options());
+
+        var agreeing = engine.Merge([marked, same]);
+        await Assert.That(agreeing.Succeeded).IsTrue();
+        await Assert
+            .That(
+                agreeing.Catalog!["services"]![0]!["hubs"]![0]!["operations"]![0]![
+                    "security"
+                ]!.ToJsonString()
+            )
+            .IsEqualTo("""{"anonymous":true}""");
+
+        var differing = engine.Merge([marked, unmarked]);
+        await Assert.That(differing.Succeeded).IsFalse();
+        await Assert
+            .That(
+                differing.Report.Diagnostics.Any(static d =>
+                    d.Code == OemCodes.CatalogServiceConflict
+                )
+            )
+            .IsTrue();
+    }
+
+    [Test]
     public async Task TypeShapeConflict_IsError()
     {
         var a = SampleDocuments.Catalog("orders", "Item", memberType: "uuid");
@@ -66,4 +103,10 @@ public sealed class CatalogMergeTests
             .That(result.Report.Diagnostics.Any(static d => d.Code == OemCodes.CatalogFormat))
             .IsTrue();
     }
+
+    // One catalog with the service "chat": the operation carries `securityMember` after its problems.
+    private static string Hub(string securityMember) =>
+        """
+            {"format":"1.0","info":{"title":"x","version":"1.0"},"types":[{"name":"Ack","entry":"object","members":[]}],"services":[{"id":"chat","pattern":"chat","mount":"chat","hubs":[{"id":"room","pattern":"room","operations":[{"name":"Hello","pattern":"hello","shape":"unary","method":"GET","transports":["rest","websocket","webtransport"],"parameters":[],"response":"Ack","problems":[]SECURITY}]}],"operations":[]}]}
+            """.Replace("SECURITY", securityMember, StringComparison.Ordinal);
 }

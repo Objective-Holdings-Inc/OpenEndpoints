@@ -23,6 +23,7 @@ internal static class HubReader
     internal static HubModel? Read(
         INamedTypeSymbol type,
         Compilation compilation,
+        IReadOnlyList<string>? serviceRoles,
         IList<Diagnostic> diagnostics
     )
     {
@@ -138,6 +139,22 @@ internal static class HubReader
             }
 
             operations.Add(operation);
+        }
+
+        foreach (var operation in operations)
+        {
+            if (
+                !AnonymousAllowed(
+                    operation,
+                    type,
+                    recordType is not null,
+                    roles ?? serviceRoles,
+                    diagnostics
+                )
+            )
+            {
+                failed = true;
+            }
         }
 
         if (failed)
@@ -343,6 +360,19 @@ internal static class HubReader
             problems = Array.Empty<int>();
         }
 
+        if (!TryAnonymous(type, compilation, out var anonymous, out var anonymousLocation))
+        {
+            diagnostics.Add(
+                OeDiagnostics.Error(
+                    OeDiagnostics.HubOperationMetadataNotConstant,
+                    anonymousLocation,
+                    type.Name,
+                    "IsAnonymous"
+                )
+            );
+            failed = true;
+        }
+
         ITypeSymbol? parameters = null;
         ITypeSymbol? request = null;
         ITypeSymbol? response = null;
@@ -516,6 +546,7 @@ internal static class HubReader
             omitRequest ? null : requestExpr.Text,
             responseExpr.Text,
             pathParameters,
+            anonymous,
             location
         );
     }
@@ -783,6 +814,148 @@ internal static class HubReader
         }
 
         return true;
+    }
+
+    // The marker is what the operation type declares itself: the interface default (false) or an
+    // own static property with a constant value. What the interface resolves to on the type is
+    // asked, so an inherited member and an explicit implementation (which a lookup by name misses)
+    // are unreadable, not silently false. So is any other member named IsAnonymous on the type or
+    // a base type (a field, a constant, an instance member, a method): it reads as true in C# and
+    // cannot implement the interface member.
+    private static bool TryAnonymous(
+        INamedTypeSymbol type,
+        Compilation compilation,
+        out bool anonymous,
+        out Location location
+    )
+    {
+        anonymous = false;
+        location = type.Locations.Length == 0 ? Location.None : type.Locations[0];
+        IPropertySymbol? declared = null;
+        foreach (var iface in type.AllInterfaces)
+        {
+            if (
+                string.Equals(
+                    iface.ToDisplayString(),
+                    EndpointDiscovery.HubOperationInterface,
+                    StringComparison.Ordinal
+                )
+            )
+            {
+                foreach (var member in iface.GetMembers("IsAnonymous"))
+                {
+                    declared = member as IPropertySymbol;
+                }
+            }
+        }
+
+        if (declared is null)
+        {
+            return true;
+        }
+
+        var implementation = type.FindImplementationForInterfaceMember(declared);
+        var isDefault =
+            implementation is null
+            || SymbolEqualityComparer.Default.Equals(implementation, declared);
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            foreach (var member in current.GetMembers("IsAnonymous"))
+            {
+                if (isDefault || !SymbolEqualityComparer.Default.Equals(member, implementation))
+                {
+                    if (member.Locations.Length > 0)
+                    {
+                        location = member.Locations[0];
+                    }
+
+                    return false;
+                }
+            }
+        }
+
+        if (isDefault)
+        {
+            return true;
+        }
+
+        if (implementation!.Locations.Length > 0)
+        {
+            location = implementation.Locations[0];
+        }
+
+        if (
+            implementation is not IPropertySymbol { ExplicitInterfaceImplementations.Length: 0 }
+            || !SymbolEqualityComparer.Default.Equals(implementation.ContainingType, type)
+        )
+        {
+            return false;
+        }
+
+        return ConstantMetadata.TryBool(
+            type,
+            "IsAnonymous",
+            compilation,
+            out anonymous,
+            out location
+        );
+    }
+
+    // OT-CAT-120 and OT-CAT-121: every rule that fails is reported, so a push of a record hub
+    // gets both codes (the spec's refusal case anonymous-on-push-in-record-hub).
+    private static bool AnonymousAllowed(
+        HubOperationModel operation,
+        INamedTypeSymbol hub,
+        bool recordHub,
+        IReadOnlyList<string>? effectiveRoles,
+        IList<Diagnostic> diagnostics
+    )
+    {
+        if (!operation.Anonymous)
+        {
+            return true;
+        }
+
+        var allowed = true;
+        if (operation.Shape == "push")
+        {
+            diagnostics.Add(
+                OeDiagnostics.Error(
+                    OeDiagnostics.AnonymousOnPush,
+                    operation.Location,
+                    operation.Type.Name
+                )
+            );
+            allowed = false;
+        }
+
+        if (recordHub)
+        {
+            diagnostics.Add(
+                OeDiagnostics.Error(
+                    OeDiagnostics.AnonymousOnRecord,
+                    operation.Location,
+                    operation.Type.Name,
+                    hub.Name
+                )
+            );
+            allowed = false;
+        }
+
+        if (effectiveRoles is { Count: > 0 })
+        {
+            diagnostics.Add(
+                OeDiagnostics.Error(
+                    OeDiagnostics.AnonymousWithRoles,
+                    operation.Location,
+                    operation.Type.Name,
+                    string.Join(", ", effectiveRoles)
+                )
+            );
+            allowed = false;
+        }
+
+        return allowed;
     }
 
     private static bool IsConcreteObject(ITypeSymbol? type, out INamedTypeSymbol named)

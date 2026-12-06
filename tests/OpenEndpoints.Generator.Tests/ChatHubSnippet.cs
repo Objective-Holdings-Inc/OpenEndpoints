@@ -27,7 +27,7 @@ internal static class ChatHubSnippet
             public static string Id => "chat";
             public static string Pattern => "v1";
             public static string Mount => "chat";
-            public static IReadOnlyCollection<Enum>? Roles => null;
+            public static IReadOnlyCollection<Enum>? Roles => SERVICE_ROLES;
             public static void RegisterHubs()
             {
                 MessagesHub.Register();
@@ -39,7 +39,7 @@ internal static class ChatHubSnippet
         {
             public static string Id => HUB_ID;
             public static string Pattern => "messages";
-            public static IReadOnlyCollection<Enum>? Roles => null;
+            public static IReadOnlyCollection<Enum>? Roles => HUB_ROLES;
 
             public sealed class ChatOperation : IHubOperation<ChatParams, Message, Message>
             {
@@ -49,6 +49,7 @@ internal static class ChatHubSnippet
                 public static EndpointMethods Method => METHOD;
                 public static IReadOnlyCollection<string> Transports => TRANSPORTS;
                 public static IReadOnlyCollection<HttpStatusCode> Problems => PROBLEMS;
+                CHAT_MEMBERS
             }
             EXTRA_OPS
         }

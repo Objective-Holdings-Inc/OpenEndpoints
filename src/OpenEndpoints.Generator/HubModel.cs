@@ -106,6 +106,7 @@ internal sealed class HubOperationModel
         string? requestExpression,
         string responseExpression,
         IReadOnlyList<HubPathParameter> pathParameters,
+        bool anonymous,
         Location location
     )
     {
@@ -122,6 +123,7 @@ internal sealed class HubOperationModel
         RequestExpression = requestExpression;
         ResponseExpression = responseExpression;
         PathParameters = pathParameters;
+        Anonymous = anonymous;
         Location = location;
     }
 
@@ -150,6 +152,8 @@ internal sealed class HubOperationModel
     internal string ResponseExpression { get; }
 
     internal IReadOnlyList<HubPathParameter> PathParameters { get; }
+
+    internal bool Anonymous { get; }
 
     internal Location Location { get; }
 }

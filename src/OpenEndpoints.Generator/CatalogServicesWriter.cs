@@ -131,6 +131,15 @@ internal static class CatalogServicesWriter
         json.String(operation.ResponseExpression);
         json.Name("problems");
         json.Numbers(operation.Problems);
+        if (operation.Anonymous)
+        {
+            json.Name("security");
+            json.BeginObject();
+            json.Name("anonymous");
+            json.Boolean(true);
+            json.EndObject();
+        }
+
         json.EndObject();
     }
 

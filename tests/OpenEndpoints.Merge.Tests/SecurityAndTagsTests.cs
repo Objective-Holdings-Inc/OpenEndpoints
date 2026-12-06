@@ -27,6 +27,25 @@ public sealed class SecurityAndTagsTests
     }
 
     [Test]
+    public async Task RootSecurity_KeepsTheEmptyRequirementOfAnAnonymousOperation()
+    {
+        var input = SampleDocuments.FromJson(
+            "orders",
+            DocumentKindNames.OpenApi,
+            """
+            {"openapi":"3.2.0","info":{"title":"a","version":"1"},"security":[{"bearer":[]}],"paths":{"/a":{"get":{"operationId":"A","security":[],"responses":{"200":{"description":"ok"}}}},"/b":{"get":{"operationId":"B","responses":{"200":{"description":"ok"}}}}},"components":{"securitySchemes":{"bearer":{"type":"http","scheme":"bearer"}}}}
+            """
+        );
+        var result = new MergeEngine(SampleDocuments.Options()).Merge([input]);
+        await Assert.That(result.Succeeded).IsTrue();
+        var paths = SampleDocuments.RequireOpenApi(result)["paths"]!.AsObject();
+        await Assert.That(paths["/orders/a"]!["get"]!["security"]!.ToJsonString()).IsEqualTo("[]");
+        await Assert
+            .That(paths["/orders/b"]!["get"]!["security"]!.ToJsonString())
+            .IsEqualTo("""[{"bearer":[]}]""");
+    }
+
+    [Test]
     public async Task GroupByService_AddsParentTags()
     {
         var result = new MergeEngine(SampleDocuments.Options()).Merge([

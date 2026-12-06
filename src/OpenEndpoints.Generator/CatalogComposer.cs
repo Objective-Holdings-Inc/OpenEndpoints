@@ -54,7 +54,7 @@ internal static class CatalogComposer
                     continue;
                 }
 
-                var hub = HubReader.Read(hubType, compilation, diagnostics);
+                var hub = HubReader.Read(hubType, compilation, service.Roles, diagnostics);
                 if (hub is null)
                 {
                     failed = true;

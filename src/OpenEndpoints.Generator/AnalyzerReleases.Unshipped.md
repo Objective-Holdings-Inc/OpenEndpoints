@@ -23,6 +23,9 @@ OE0031 | OpenEndpoints.OpenApi | Error | hub-operation-metadata-not-constant
 OE0032 | OpenEndpoints.OpenApi | Error | catalog-service-metadata-not-constant
 OE0033 | OpenEndpoints.OpenApi | Error | invalid-catalog-id
 OE0034 | OpenEndpoints.OpenApi | Error | invalid-transports
+OE0035 | OpenEndpoints.OpenApi | Error | anonymous-on-push
+OE0036 | OpenEndpoints.OpenApi | Error | anonymous-on-record
+OE0037 | OpenEndpoints.OpenApi | Error | anonymous-with-roles
 OE0301 | OpenEndpoints.OpenApi | Error | parameter-not-bindable
 OE0302 | OpenEndpoints.OpenApi | Error | request-not-constructible
 OTS0001 | OpenTransport.Serialization | Error | contract-missing

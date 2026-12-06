@@ -125,7 +125,10 @@ internal static class Snippets
         string shape = "OperationShapes.Duplex",
         string hubIfaces = "IHub",
         string extraTypes = "",
-        string extraOps = ""
+        string extraOps = "",
+        string serviceRoles = "null",
+        string hubRoles = "null",
+        string chatMembers = ""
     ) =>
         Usings
         + ChatHubSnippet
@@ -136,7 +139,14 @@ internal static class Snippets
             .Replace("SHAPE", shape, StringComparison.Ordinal)
             .Replace("HUB_IFACES", hubIfaces, StringComparison.Ordinal)
             .Replace("EXTRA_TYPES", extraTypes, StringComparison.Ordinal)
-            .Replace("EXTRA_OPS", extraOps, StringComparison.Ordinal);
+            .Replace("EXTRA_OPS", extraOps, StringComparison.Ordinal)
+            .Replace("SERVICE_ROLES", serviceRoles, StringComparison.Ordinal)
+            .Replace("HUB_ROLES", hubRoles, StringComparison.Ordinal)
+            .Replace("CHAT_MEMBERS", chatMembers, StringComparison.Ordinal);
 
-    internal static string RecordHub() => Usings + RecordHubSnippet.Body;
+    internal static string RecordHub(string openMembers = "", string extraOps = "") =>
+        Usings
+        + RecordHubSnippet
+            .Body.Replace("OPEN_MEMBERS", openMembers, StringComparison.Ordinal)
+            .Replace("EXTRA_OPS", extraOps, StringComparison.Ordinal);
 }
