@@ -1,5 +1,3 @@
-using System.Text.Json;
-using Json.Schema;
 using Microsoft.OpenApi;
 using TUnit.Assertions;
 using TUnit.Core;
@@ -53,33 +51,10 @@ public sealed class OpenApi32ValidationTests
     {
         var schemaPath = Path.Combine(AppContext.BaseDirectory, "Vendor", "oas-3.2-schema.json");
         await Assert.That(File.Exists(schemaPath)).IsTrue();
-        // JsonSchema.Net 9.7.1 registers the 2020-12 meta-schema's $dynamicAnchor
-        // "meta" into the same registry as this document's $defs/schema $dynamicAnchor
-        // "meta" when FromFile follows $schema. Dialect is supplied here so the
-        // official file stays byte-for-byte and the evaluator does not load that
-        // meta-schema document. Swap for the shared OpenTransport validator later.
-        var schemaText = await File.ReadAllTextAsync(schemaPath);
-        var schema = JsonSchema.FromText(
-            schemaText,
-            new BuildOptions
-            {
-                Dialect = Dialect.Draft202012,
-                SchemaRegistry = new SchemaRegistry(),
-            }
-        );
-        using var document = JsonDocument.Parse(json);
-        var result = schema.Evaluate(
-            document.RootElement,
-            new EvaluationOptions { OutputFormat = OutputFormat.List }
-        );
-        if (!result.IsValid)
+        var schema = CompiledSchema.FromText(await File.ReadAllTextAsync(schemaPath));
+        var details = schema.Explain(json);
+        if (details.Length > 0)
         {
-            var details = string.Join(
-                "\n",
-                (result.Details ?? [])
-                    .Where(static d => !d.IsValid)
-                    .Select(static d => d.ToString())
-            );
             throw new InvalidOperationException("OAS 3.2 schema refused the document:\n" + details);
         }
     }

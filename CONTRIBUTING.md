@@ -7,8 +7,8 @@
    diagnostic updates `AnalyzerReleases.Unshipped.md`.
 4. Set `git config user.email noreply@objective.holdings` in your clone before the first commit;
    no personal address appears in a commit or a file.
-5. No commercial or community-licensed test dependency (for example `FluentAssertions` and every
-   package whose id starts with it) belongs in any Objective-Holdings repository. Check it with
+5. No commercial or community-licensed dependency (for example `FluentAssertions`, `JsonSchema.Net`,
+   `JsonPointer.Net`, `Json.More.Net` and every package whose id starts with one of them) belongs in any Objective-Holdings repository. Check it with
    `dotnet Scripts/BannedTerms.cs --packages-only` (exit 0 clean, 1 a banned package with its
    `file:line`); it needs no secret and CI runs it on every build. Product, tenant and personal names
    never appear in files or commit messages: set `OE_BANNED_TERMS` to the maintainers' pattern and

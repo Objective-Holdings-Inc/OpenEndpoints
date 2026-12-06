@@ -22,6 +22,17 @@ You may obtain a copy of the License at
 - Copyright: The OpenAPI Initiative
 - Licence: Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0>)
 
+## Corvus.Text.Json.Validator (generator and merge tests)
+
+- Packages: `Corvus.Text.Json.Validator` 5.8.14, with `Corvus.Text.Json`, `Corvus.Regex.Ecma262` and
+  `NodaTime`, referenced by `tests/OpenEndpoints.Generator.Tests` and `tests/OpenEndpoints.Merge.Tests`
+  only; nothing of it is shipped.
+- Source: <https://github.com/corvus-dotnet/Corvus.JsonSchema>
+- Copyright: Endjin Ltd
+- Licence: Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0>). The package carries
+  tables under the Unicode License V3 and tables derived from regress (MIT or Apache-2.0); its own
+  `THIRD-PARTY-NOTICES.txt` lists them.
+
 ## Karpathy guidelines (agent skill)
 
 - Path: `.agents/skills/karpathy-guidelines/SKILL.md`

@@ -122,7 +122,7 @@ public sealed class HostileInputTests
             Document = StrictJsonParser.Parse(
                 """
                 {"openapi":"3.2.0","info":{"title":"a","version":"1"},"paths":{"/a":{"get":{"responses":{"200":{"description":"ok"}}}}},"components":{"schemas":{"A":{"$ref":"#/components/schemas/B"},"B":{"$ref":"#/components/schemas/A"}}}}
-                """,
+                """u8,
                 MergeOptions.Default,
                 "orders"
             ),
@@ -146,7 +146,7 @@ public sealed class HostileInputTests
             Document = StrictJsonParser.Parse(
                 """
                 {"openapi":"3.2.0","info":{"title":"a","version":"1"},"paths":{"/a":{"get":{"responses":{"200":{"description":"ok","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Item"}}}}}}}},"components":{"schemas":{"Item":{"$ref":"#/components/schemas/Item"}}}}
-                """,
+                """u8,
                 MergeOptions.Default,
                 "orders"
             ),

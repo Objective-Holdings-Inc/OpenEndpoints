@@ -1,18 +1,16 @@
-using Json.Schema;
-
 namespace OpenEndpoints.Merge.Tests;
 
 internal static class SchemaFiles
 {
     private static readonly object Gate = new();
-    private static JsonSchema? _openApi;
-    private static JsonSchema? _routes;
+    private static CompiledSchema? _openApi;
+    private static CompiledSchema? _routes;
 
-    public static JsonSchema OpenApi32()
+    public static CompiledSchema OpenApi32()
     {
         lock (Gate)
         {
-            return _openApi ??= JsonSchema.FromText(
+            return _openApi ??= CompiledSchema.FromText(
                 File.ReadAllText(
                     Path.Combine(AppContext.BaseDirectory, "Schemas", "openapi-3.2.json")
                 )
@@ -20,11 +18,11 @@ internal static class SchemaFiles
         }
     }
 
-    public static JsonSchema RouteTableV1()
+    public static CompiledSchema RouteTableV1()
     {
         lock (Gate)
         {
-            return _routes ??= JsonSchema.FromText(
+            return _routes ??= CompiledSchema.FromText(
                 File.ReadAllText(
                     Path.Combine(
                         AppContext.BaseDirectory,

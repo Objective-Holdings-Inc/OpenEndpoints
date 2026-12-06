@@ -1,6 +1,4 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
-using Json.Schema;
 using OpenEndpoints.Merge;
 using OpenEndpoints.Merge.Tests.Fixtures;
 using TUnit.Assertions;
@@ -18,13 +16,7 @@ public sealed class OpenApiSchemaTests
             SampleDocuments.Catalog("notes", "Note"),
         ]);
         await Assert.That(result.Succeeded).IsTrue();
-        var schema = SchemaFiles.OpenApi32();
-        using var document = JsonDocument.Parse(result.WriteOpenApiUtf8());
-        var evaluation = schema.Evaluate(
-            document.RootElement,
-            new EvaluationOptions { OutputFormat = OutputFormat.List }
-        );
-        await Assert.That(evaluation.IsValid).IsTrue();
+        await Assert.That(SchemaFiles.OpenApi32().IsValid(result.WriteOpenApiUtf8())).IsTrue();
     }
 
     [Test]

@@ -23,11 +23,11 @@ public sealed class SchemaEngineTests
         await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
         using var document = JsonDocument.Parse(json!);
         var finish = document
-            .RootElement.GetProperty("components")
-            .GetProperty("schemas")
-            .GetProperty("Finish");
-        await Assert.That(finish.GetProperty("type").GetString()).IsEqualTo("string");
-        await Assert.That(finish.GetProperty("enum")[0].GetString()).IsEqualTo("Matte");
+            .RootElement.GetProperty("components"u8)
+            .GetProperty("schemas"u8)
+            .GetProperty("Finish"u8);
+        await Assert.That(finish.GetProperty("type"u8).GetString()).IsEqualTo("string");
+        await Assert.That(finish.GetProperty("enum"u8)[0].GetString()).IsEqualTo("Matte");
     }
 
     [Test]
@@ -76,15 +76,15 @@ public sealed class SchemaEngineTests
         await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
         using var document = JsonDocument.Parse(json!);
         var shape = document
-            .RootElement.GetProperty("components")
-            .GetProperty("schemas")
-            .GetProperty("Shape");
-        await Assert.That(shape.GetProperty("oneOf").GetArrayLength()).IsEqualTo(2);
+            .RootElement.GetProperty("components"u8)
+            .GetProperty("schemas"u8)
+            .GetProperty("Shape"u8);
+        await Assert.That(shape.GetProperty("oneOf"u8).GetArrayLength()).IsEqualTo(2);
         await Assert
-            .That(shape.GetProperty("discriminator").GetProperty("propertyName").GetString())
+            .That(shape.GetProperty("discriminator"u8).GetProperty("propertyName"u8).GetString())
             .IsEqualTo("kind");
         await Assert
-            .That(shape.GetProperty("discriminator").TryGetProperty("defaultMapping", out _))
+            .That(shape.GetProperty("discriminator"u8).TryGetProperty("defaultMapping"u8, out _))
             .IsFalse();
     }
 
@@ -102,11 +102,11 @@ public sealed class SchemaEngineTests
         await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
         using var document = JsonDocument.Parse(json!);
         var measure = document
-            .RootElement.GetProperty("components")
-            .GetProperty("schemas")
-            .GetProperty("Result_Item");
-        await Assert.That(measure.GetProperty("x-union").GetBoolean()).IsTrue();
-        await Assert.That(measure.GetProperty("oneOf").GetArrayLength()).IsEqualTo(2);
+            .RootElement.GetProperty("components"u8)
+            .GetProperty("schemas"u8)
+            .GetProperty("Result_Item"u8);
+        await Assert.That(measure.GetProperty("x-union"u8).GetBoolean()).IsTrue();
+        await Assert.That(measure.GetProperty("oneOf"u8).GetArrayLength()).IsEqualTo(2);
     }
 
     [Test]
@@ -123,26 +123,31 @@ public sealed class SchemaEngineTests
         );
         await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
         using var document = JsonDocument.Parse(json!);
-        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
-        var closed = schemas.GetProperty("Box_Item");
+        var schemas = document.RootElement.GetProperty("components"u8).GetProperty("schemas"u8);
+        var closed = schemas.GetProperty("Box_Item"u8);
         await Assert
-            .That(closed.GetProperty("x-openendpoints-generic").GetProperty("template").GetString())
+            .That(
+                closed
+                    .GetProperty("x-openendpoints-generic"u8)
+                    .GetProperty("template"u8)
+                    .GetString()
+            )
             .IsEqualTo("Box");
-        var template = schemas.GetProperty("Box");
+        var template = schemas.GetProperty("Box"u8);
         await Assert
             .That(
                 template
-                    .GetProperty("x-openendpoints-generic-template")
-                    .GetProperty("parameters")[0]
+                    .GetProperty("x-openendpoints-generic-template"u8)
+                    .GetProperty("parameters"u8)[0]
                     .GetString()
             )
             .IsEqualTo("T");
         await Assert
             .That(
                 template
-                    .GetProperty("properties")
-                    .GetProperty("value")
-                    .GetProperty("$dynamicRef")
+                    .GetProperty("properties"u8)
+                    .GetProperty("value"u8)
+                    .GetProperty("$dynamicRef"u8)
                     .GetString()
             )
             .IsEqualTo("#T");
@@ -280,10 +285,10 @@ public sealed class SchemaEngineTests
         await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
         using var document = JsonDocument.Parse(json!);
         var required = document
-            .RootElement.GetProperty("components")
-            .GetProperty("schemas")
-            .GetProperty("ProbeDto")
-            .GetProperty("required");
+            .RootElement.GetProperty("components"u8)
+            .GetProperty("schemas"u8)
+            .GetProperty("ProbeDto"u8)
+            .GetProperty("required"u8);
         await Assert.That(required[0].GetString()).IsEqualTo("note");
     }
 
@@ -301,12 +306,12 @@ public sealed class SchemaEngineTests
         await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
         using var document = JsonDocument.Parse(json!);
         var kind = document
-            .RootElement.GetProperty("components")
-            .GetProperty("schemas")
-            .GetProperty("Kind");
-        await Assert.That(kind.GetProperty("type").GetString()).IsEqualTo("integer");
-        await Assert.That(kind.GetProperty("enum")[0].GetInt32()).IsEqualTo(1);
-        await Assert.That(kind.GetProperty("x-enum-varnames")[0].GetString()).IsEqualTo("Alpha");
+            .RootElement.GetProperty("components"u8)
+            .GetProperty("schemas"u8)
+            .GetProperty("Kind"u8);
+        await Assert.That(kind.GetProperty("type"u8).GetString()).IsEqualTo("integer");
+        await Assert.That(kind.GetProperty("enum"u8)[0].GetInt32()).IsEqualTo(1);
+        await Assert.That(kind.GetProperty("x-enum-varnames"u8)[0].GetString()).IsEqualTo("Alpha");
     }
 
     [Test]
@@ -325,13 +330,13 @@ public sealed class SchemaEngineTests
         await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
         using var document = JsonDocument.Parse(json!);
         var tags = document
-            .RootElement.GetProperty("components")
-            .GetProperty("schemas")
-            .GetProperty("ProbeDto")
-            .GetProperty("properties")
-            .GetProperty("tags");
-        await Assert.That(tags.GetProperty("type").GetString()).IsEqualTo("array");
-        await Assert.That(tags.GetProperty("uniqueItems").GetBoolean()).IsTrue();
+            .RootElement.GetProperty("components"u8)
+            .GetProperty("schemas"u8)
+            .GetProperty("ProbeDto"u8)
+            .GetProperty("properties"u8)
+            .GetProperty("tags"u8);
+        await Assert.That(tags.GetProperty("type"u8).GetString()).IsEqualTo("array");
+        await Assert.That(tags.GetProperty("uniqueItems"u8).GetBoolean()).IsTrue();
     }
 
     [Test]
@@ -350,14 +355,14 @@ public sealed class SchemaEngineTests
         await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
         using var document = JsonDocument.Parse(json!);
         var counts = document
-            .RootElement.GetProperty("components")
-            .GetProperty("schemas")
-            .GetProperty("ProbeDto")
-            .GetProperty("properties")
-            .GetProperty("counts");
-        await Assert.That(counts.GetProperty("type").GetString()).IsEqualTo("object");
+            .RootElement.GetProperty("components"u8)
+            .GetProperty("schemas"u8)
+            .GetProperty("ProbeDto"u8)
+            .GetProperty("properties"u8)
+            .GetProperty("counts"u8);
+        await Assert.That(counts.GetProperty("type"u8).GetString()).IsEqualTo("object");
         await Assert
-            .That(counts.GetProperty("additionalProperties").GetProperty("type").GetString())
+            .That(counts.GetProperty("additionalProperties"u8).GetProperty("type"u8).GetString())
             .IsEqualTo("integer");
     }
 
@@ -383,14 +388,14 @@ public sealed class SchemaEngineTests
         await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
         using var document = JsonDocument.Parse(json!);
         var files = document
-            .RootElement.GetProperty("components")
-            .GetProperty("schemas")
-            .GetProperty("UploadManyRequest")
-            .GetProperty("properties")
-            .GetProperty("files");
-        await Assert.That(files.GetProperty("type").GetString()).IsEqualTo("array");
+            .RootElement.GetProperty("components"u8)
+            .GetProperty("schemas"u8)
+            .GetProperty("UploadManyRequest"u8)
+            .GetProperty("properties"u8)
+            .GetProperty("files"u8);
+        await Assert.That(files.GetProperty("type"u8).GetString()).IsEqualTo("array");
         await Assert
-            .That(files.GetProperty("items").GetProperty("format").GetString())
+            .That(files.GetProperty("items"u8).GetProperty("format"u8).GetString())
             .IsEqualTo("binary");
     }
 
@@ -424,17 +429,17 @@ public sealed class SchemaEngineTests
         await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
         using var document = JsonDocument.Parse(json!);
         var content = document
-            .RootElement.GetProperty("paths")
-            .GetProperty("/file")
-            .GetProperty("get")
-            .GetProperty("responses")
-            .GetProperty("200")
-            .GetProperty("content");
+            .RootElement.GetProperty("paths"u8)
+            .GetProperty("/file"u8)
+            .GetProperty("get"u8)
+            .GetProperty("responses"u8)
+            .GetProperty("200"u8)
+            .GetProperty("content"u8);
         await Assert
-            .That(content.TryGetProperty("application/octet-stream", out var octet))
+            .That(content.TryGetProperty("application/octet-stream"u8, out var octet))
             .IsTrue();
         await Assert
-            .That(octet.GetProperty("schema").GetProperty("format").GetString())
+            .That(octet.GetProperty("schema"u8).GetProperty("format"u8).GetString())
             .IsEqualTo("binary");
     }
 
@@ -457,13 +462,13 @@ public sealed class SchemaEngineTests
         await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
         using var document = JsonDocument.Parse(json!);
         var properties = document
-            .RootElement.GetProperty("components")
-            .GetProperty("schemas")
-            .GetProperty("ProbeDto")
-            .GetProperty("properties");
-        await Assert.That(properties.TryGetProperty("n", out _)).IsTrue();
-        await Assert.That(properties.TryGetProperty("hidden", out _)).IsFalse();
-        await Assert.That(properties.TryGetProperty("name", out _)).IsFalse();
+            .RootElement.GetProperty("components"u8)
+            .GetProperty("schemas"u8)
+            .GetProperty("ProbeDto"u8)
+            .GetProperty("properties"u8);
+        await Assert.That(properties.TryGetProperty("n"u8, out _)).IsTrue();
+        await Assert.That(properties.TryGetProperty("hidden"u8, out _)).IsFalse();
+        await Assert.That(properties.TryGetProperty("name"u8, out _)).IsFalse();
     }
 
     [Test]
@@ -483,12 +488,12 @@ public sealed class SchemaEngineTests
         await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
         using var document = JsonDocument.Parse(json!);
         var properties = document
-            .RootElement.GetProperty("components")
-            .GetProperty("schemas")
-            .GetProperty("ProbeDto")
-            .GetProperty("properties");
-        await Assert.That(properties.TryGetProperty("n", out _)).IsTrue();
-        await Assert.That(properties.TryGetProperty("name", out _)).IsFalse();
+            .RootElement.GetProperty("components"u8)
+            .GetProperty("schemas"u8)
+            .GetProperty("ProbeDto"u8)
+            .GetProperty("properties"u8);
+        await Assert.That(properties.TryGetProperty("n"u8, out _)).IsTrue();
+        await Assert.That(properties.TryGetProperty("name"u8, out _)).IsFalse();
     }
 
     [Test]
@@ -500,10 +505,10 @@ public sealed class SchemaEngineTests
         await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
         using var document = JsonDocument.Parse(json!);
         var types = document
-            .RootElement.GetProperty("components")
-            .GetProperty("schemas")
-            .GetProperty("ProblemDetails")
-            .GetProperty("x-problem-types");
+            .RootElement.GetProperty("components"u8)
+            .GetProperty("schemas"u8)
+            .GetProperty("ProblemDetails"u8)
+            .GetProperty("x-problem-types"u8);
         var names = types.EnumerateArray().Select(e => e.GetString()).ToHashSet();
         await Assert.That(names.Contains("NotFound")).IsTrue();
         await Assert.That(names.Contains("Conflict")).IsTrue();
@@ -528,15 +533,15 @@ public sealed class SchemaEngineTests
         await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
         using var document = JsonDocument.Parse(json!);
         var properties = document
-            .RootElement.GetProperty("components")
-            .GetProperty("schemas")
-            .GetProperty("ProbeDto")
-            .GetProperty("properties");
+            .RootElement.GetProperty("components"u8)
+            .GetProperty("schemas"u8)
+            .GetProperty("ProbeDto"u8)
+            .GetProperty("properties"u8);
         await Assert
-            .That(properties.GetProperty("left").GetProperty("$ref").GetString())
+            .That(properties.GetProperty("left"u8).GetProperty("$ref"u8).GetString())
             .IsEqualTo("#/components/schemas/Kind");
         await Assert
-            .That(properties.GetProperty("right").GetProperty("$ref").GetString())
+            .That(properties.GetProperty("right"u8).GetProperty("$ref"u8).GetString())
             .IsEqualTo("#/components/schemas/Kind");
     }
 
@@ -561,15 +566,15 @@ public sealed class SchemaEngineTests
         await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
         using var document = JsonDocument.Parse(json!);
         var properties = document
-            .RootElement.GetProperty("components")
-            .GetProperty("schemas")
-            .GetProperty("ChildDto")
-            .GetProperty("properties");
+            .RootElement.GetProperty("components"u8)
+            .GetProperty("schemas"u8)
+            .GetProperty("ChildDto"u8)
+            .GetProperty("properties"u8);
         await Assert
-            .That(properties.GetProperty("name").GetProperty("type").GetString())
+            .That(properties.GetProperty("name"u8).GetProperty("type"u8).GetString())
             .IsEqualTo("string");
         await Assert
-            .That(properties.GetProperty("count").GetProperty("type").GetString())
+            .That(properties.GetProperty("count"u8).GetProperty("type"u8).GetString())
             .IsEqualTo("integer");
     }
 
@@ -594,34 +599,34 @@ public sealed class SchemaEngineTests
         );
         await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
         using var document = JsonDocument.Parse(json!);
-        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
-        var discriminator = schemas.GetProperty("Shape").GetProperty("discriminator");
-        await Assert.That(discriminator.TryGetProperty("defaultMapping", out _)).IsFalse();
+        var schemas = document.RootElement.GetProperty("components"u8).GetProperty("schemas"u8);
+        var discriminator = schemas.GetProperty("Shape"u8).GetProperty("discriminator"u8);
+        await Assert.That(discriminator.TryGetProperty("defaultMapping"u8, out _)).IsFalse();
         await Assert
-            .That(discriminator.GetProperty("mapping").GetProperty("circle").GetString())
+            .That(discriminator.GetProperty("mapping"u8).GetProperty("circle"u8).GetString())
             .IsEqualTo("#/components/schemas/Circle");
         await Assert
-            .That(discriminator.GetProperty("mapping").GetProperty("square").GetString())
+            .That(discriminator.GetProperty("mapping"u8).GetProperty("square"u8).GetString())
             .IsEqualTo("#/components/schemas/Square");
-        var circle = schemas.GetProperty("Circle").GetProperty("properties");
+        var circle = schemas.GetProperty("Circle"u8).GetProperty("properties"u8);
         await Assert
-            .That(circle.GetProperty("kind").GetProperty("const").GetString())
+            .That(circle.GetProperty("kind"u8).GetProperty("const"u8).GetString())
             .IsEqualTo("circle");
         await Assert
-            .That(circle.GetProperty("label").GetProperty("type").GetString())
+            .That(circle.GetProperty("label"u8).GetProperty("type"u8).GetString())
             .IsEqualTo("string");
         await Assert
-            .That(circle.GetProperty("radius").GetProperty("type").GetString())
+            .That(circle.GetProperty("radius"u8).GetProperty("type"u8).GetString())
             .IsEqualTo("integer");
-        var square = schemas.GetProperty("Square").GetProperty("properties");
+        var square = schemas.GetProperty("Square"u8).GetProperty("properties"u8);
         await Assert
-            .That(square.GetProperty("kind").GetProperty("const").GetString())
+            .That(square.GetProperty("kind"u8).GetProperty("const"u8).GetString())
             .IsEqualTo("square");
         await Assert
-            .That(square.GetProperty("label").GetProperty("type").GetString())
+            .That(square.GetProperty("label"u8).GetProperty("type"u8).GetString())
             .IsEqualTo("string");
         await Assert
-            .That(square.GetProperty("side").GetProperty("type").GetString())
+            .That(square.GetProperty("side"u8).GetProperty("type"u8).GetString())
             .IsEqualTo("integer");
     }
 }

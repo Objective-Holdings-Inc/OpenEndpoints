@@ -2,7 +2,6 @@ using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Json.Schema;
 using Microsoft.AspNetCore.Http;
 using Microsoft.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
@@ -166,6 +165,12 @@ public sealed class ParameterAgreementTests
         private readonly MethodInfo _handler;
         private readonly IServiceProvider _services;
 
+        // one compile per distinct constraint set: every compiled schema stays in the library's process-wide cache
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<
+            string,
+            CompiledSchema
+        > _compiled = new(StringComparer.Ordinal);
+
         private Probe(JsonElement document, MethodInfo handler, IServiceProvider services)
         {
             _document = document;
@@ -219,16 +224,16 @@ public sealed class ParameterAgreementTests
         {
             var schema = Resolve(
                 _document
-                    .GetProperty("paths")
-                    .GetProperty("/tones/{tone}")
-                    .GetProperty("get")
-                    .GetProperty("parameters")
+                    .GetProperty("paths"u8)
+                    .GetProperty("/tones/{tone}"u8)
+                    .GetProperty("get"u8)
+                    .GetProperty("parameters"u8)
                     .EnumerateArray()
-                    .Single(p => p.GetProperty("name").GetString() == parameter)
-                    .GetProperty("schema")
+                    .Single(p => p.GetProperty("name"u8).GetString() == parameter)
+                    .GetProperty("schema"u8)
             );
             var type =
-                schema.TryGetProperty("type", out var t) && t.ValueKind == JsonValueKind.String
+                schema.TryGetProperty("type"u8, out var t) && t.ValueKind == JsonValueKind.String
                     ? t.GetString()
                     : null;
             JsonElement value;
@@ -271,19 +276,11 @@ public sealed class ParameterAgreementTests
                 constraints.Remove(name);
             }
 
-            // JSON Schema patterns are ECMA-262, where `$` is the end of the text; in .NET `$` also
-            // matches before a final \n, so the harness evaluates a trailing `$` as `\z`.
-            if (
-                constraints["pattern"] is System.Text.Json.Nodes.JsonValue pattern
-                && pattern.GetValue<string>() is { } text0
-                && text0.Length > 0
-                && text0[^1] == '$'
-            )
-            {
-                constraints["pattern"] = text0[..^1] + "\\z";
-            }
-
-            return JsonSchema.FromText(constraints.ToJsonString()).Evaluate(value).IsValid;
+            // Patterns are ECMA-262 in the validator, where `$` is the end of the text.
+            var constraintsText = constraints.ToJsonString();
+            return _compiled
+                .GetOrAdd(constraintsText, static text => CompiledSchema.FromText(text))
+                .IsValid(value);
         }
 
         internal async Task<bool> BinderAcceptsAsync(string parameter, string text)
@@ -312,28 +309,28 @@ public sealed class ParameterAgreementTests
         // the parameter's own schema: a component reference resolved, the null branch of a nullable dropped
         private JsonElement Resolve(JsonElement schema)
         {
-            if (schema.TryGetProperty("anyOf", out var anyOf))
+            if (schema.TryGetProperty("anyOf"u8, out var anyOf))
             {
                 schema = anyOf
                     .EnumerateArray()
                     .First(static s =>
-                        !(s.TryGetProperty("type", out var t) && t.GetString() == "null")
+                        !(s.TryGetProperty("type"u8, out var t) && t.GetString() == "null")
                     );
             }
 
-            if (schema.TryGetProperty("$ref", out var reference))
+            if (schema.TryGetProperty("$ref"u8, out var reference))
             {
                 var name = reference.GetString()!;
                 return Resolve(
                     _document
-                        .GetProperty("components")
-                        .GetProperty("schemas")
+                        .GetProperty("components"u8)
+                        .GetProperty("schemas"u8)
                         .GetProperty(name[(name.LastIndexOf('/', StringComparison.Ordinal) + 1)..])
                 );
             }
 
             if (
-                schema.TryGetProperty("type", out var type)
+                schema.TryGetProperty("type"u8, out var type)
                 && type.ValueKind == JsonValueKind.Array
             )
             {

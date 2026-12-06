@@ -85,16 +85,16 @@ public sealed class LocationIndependenceTests
             using var report = JsonDocument.Parse(
                 File.ReadAllBytes(Path.Combine(first, "wwwroot", MergeSession.ReportFileName))
             );
-            await Assert.That(report.RootElement.GetProperty("hasErrors").GetBoolean()).IsTrue();
+            await Assert.That(report.RootElement.GetProperty("hasErrors"u8).GetBoolean()).IsTrue();
             var messages = report
-                .RootElement.GetProperty("diagnostics")
+                .RootElement.GetProperty("diagnostics"u8)
                 .EnumerateArray()
                 .ToDictionary(
-                    static d => d.GetProperty("sourceA").GetString()!,
+                    static d => d.GetProperty("sourceA"u8).GetString()!,
                     static d =>
                         (
-                            Code: d.GetProperty("code").GetString()!,
-                            Message: d.GetProperty("message").GetString()!
+                            Code: d.GetProperty("code"u8).GetString()!,
+                            Message: d.GetProperty("message"u8).GetString()!
                         ),
                     StringComparer.Ordinal
                 );

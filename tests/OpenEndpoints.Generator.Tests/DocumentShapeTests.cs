@@ -60,7 +60,7 @@ public sealed class DocumentShapeTests
         await Assert.That(json.Contains("ThingDto", StringComparison.Ordinal)).IsTrue();
         await Assert.That(json.Contains("\"bearer\"", StringComparison.Ordinal)).IsTrue();
         using var document = JsonDocument.Parse(json);
-        await Assert.That(document.RootElement.TryGetProperty("servers", out _)).IsFalse();
+        await Assert.That(document.RootElement.TryGetProperty("servers"u8, out _)).IsFalse();
         await Assert.That(json.Contains("localhost", StringComparison.OrdinalIgnoreCase)).IsFalse();
         await Assert.That(json.Contains("127.0.0.1", StringComparison.Ordinal)).IsFalse();
     }
@@ -87,22 +87,22 @@ public sealed class DocumentShapeTests
         await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
         using var document = JsonDocument.Parse(json!);
         var properties = document
-            .RootElement.GetProperty("components")
-            .GetProperty("schemas")
-            .GetProperty("ProbeDto")
-            .GetProperty("properties");
-        var parent = properties.GetProperty("parent");
-        await Assert.That(parent.TryGetProperty("$ref", out _)).IsFalse();
-        var anyOf = parent.GetProperty("anyOf");
+            .RootElement.GetProperty("components"u8)
+            .GetProperty("schemas"u8)
+            .GetProperty("ProbeDto"u8)
+            .GetProperty("properties"u8);
+        var parent = properties.GetProperty("parent"u8);
+        await Assert.That(parent.TryGetProperty("$ref"u8, out _)).IsFalse();
+        var anyOf = parent.GetProperty("anyOf"u8);
         await Assert.That(anyOf.GetArrayLength()).IsEqualTo(2);
         await Assert
-            .That(anyOf[0].GetProperty("$ref").GetString())
+            .That(anyOf[0].GetProperty("$ref"u8).GetString())
             .IsEqualTo("#/components/schemas/OrderDto");
-        await Assert.That(anyOf[1].GetProperty("type").GetString()).IsEqualTo("null");
-        var note = properties.GetProperty("note");
-        await Assert.That(note.TryGetProperty("$ref", out _)).IsFalse();
-        await Assert.That(note.GetProperty("type")[0].GetString()).IsEqualTo("string");
-        await Assert.That(note.GetProperty("type")[1].GetString()).IsEqualTo("null");
+        await Assert.That(anyOf[1].GetProperty("type"u8).GetString()).IsEqualTo("null");
+        var note = properties.GetProperty("note"u8);
+        await Assert.That(note.TryGetProperty("$ref"u8, out _)).IsFalse();
+        await Assert.That(note.GetProperty("type"u8)[0].GetString()).IsEqualTo("string");
+        await Assert.That(note.GetProperty("type"u8)[1].GetString()).IsEqualTo("null");
     }
 
     [Test]
@@ -113,10 +113,10 @@ public sealed class DocumentShapeTests
         await Assert.That(json).IsNotNull();
         using var document = JsonDocument.Parse(json!);
         var security = document
-            .RootElement.GetProperty("paths")
-            .GetProperty("/probe")
-            .GetProperty("get")
-            .GetProperty("security");
+            .RootElement.GetProperty("paths"u8)
+            .GetProperty("/probe"u8)
+            .GetProperty("get"u8)
+            .GetProperty("security"u8);
         await Assert.That(security.ValueKind).IsEqualTo(JsonValueKind.Array);
         await Assert.That(security.GetArrayLength()).IsEqualTo(0);
     }

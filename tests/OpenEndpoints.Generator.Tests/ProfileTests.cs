@@ -1,5 +1,3 @@
-using System.Text.Json;
-using Json.Schema;
 using TUnit.Assertions;
 using TUnit.Core;
 
@@ -22,16 +20,8 @@ public sealed class ProfileTests
             "Sample.Orders",
             "openendpoints.profile.json"
         );
-        var schema = JsonSchema.FromText(
-            await File.ReadAllTextAsync(schemaPath),
-            new BuildOptions
-            {
-                Dialect = Dialect.Draft202012,
-                SchemaRegistry = new SchemaRegistry(),
-            }
-        );
-        using var document = JsonDocument.Parse(await File.ReadAllTextAsync(profilePath));
-        var result = schema.Evaluate(document.RootElement);
-        await Assert.That(result.IsValid).IsTrue();
+        var schema = CompiledSchema.FromText(await File.ReadAllTextAsync(schemaPath));
+        var profile = await File.ReadAllTextAsync(profilePath);
+        await Assert.That(schema.IsValid(profile)).IsTrue();
     }
 }

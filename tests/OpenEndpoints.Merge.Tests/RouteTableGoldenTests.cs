@@ -1,6 +1,4 @@
 using System.Text;
-using System.Text.Json;
-using Json.Schema;
 using OpenEndpoints.Merge;
 using OpenEndpoints.Merge.Routing;
 using OpenEndpoints.Merge.Tests.Fixtures;
@@ -71,12 +69,6 @@ public sealed class RouteTableGoldenTests
         var expected = File.ReadAllText(goldenPath).Replace("\r\n", "\n", StringComparison.Ordinal);
         await Assert.That(actual).IsEqualTo(expected);
 
-        var schema = SchemaFiles.RouteTableV1();
-        using var document = JsonDocument.Parse(actual);
-        var evaluation = schema.Evaluate(
-            document.RootElement,
-            new EvaluationOptions { OutputFormat = OutputFormat.List }
-        );
-        await Assert.That(evaluation.IsValid).IsTrue();
+        await Assert.That(SchemaFiles.RouteTableV1().IsValid(actual)).IsTrue();
     }
 }

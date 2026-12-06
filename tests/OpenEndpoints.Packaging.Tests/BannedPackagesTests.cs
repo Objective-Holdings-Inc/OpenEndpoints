@@ -81,6 +81,42 @@ public sealed class BannedPackagesTests
                 "#!/usr/bin/env dotnet\n#:package FluentAssertions@8.0.0\nSystem.Console.WriteLine();\n",
                 2
             );
+        yield return () =>
+            (
+                "a.csproj",
+                Project("""<PackageReference Include="JsonSchema.Net" Version="9.7.1" />"""),
+                3
+            );
+        yield return () =>
+            (
+                "a.csproj",
+                Project("""<PackageReference Include="JsonPointer.Net" Version="7.1.0" />"""),
+                3
+            );
+        yield return () =>
+            (
+                "a.csproj",
+                Project("""<PackageReference Include="Json.More.Net" Version="3.1.0" />"""),
+                3
+            );
+        yield return () =>
+            (
+                "Directory.Packages.props",
+                Project("""<PackageVersion Include="JsonSchema.Net" Version="9.7.1" />"""),
+                3
+            );
+        yield return () =>
+            (
+                "packages.lock.json",
+                "{\n  \"version\": 1,\n  \"dependencies\": {\n    \"net11.0\": {\n      \"JsonPointer.Net\": { \"type\": \"Transitive\" }\n    }\n  }\n}\n",
+                5
+            );
+        yield return () =>
+            (
+                "Tool.cs",
+                "#!/usr/bin/env dotnet\n#:package Json.More.Net@3.1.0\nSystem.Console.WriteLine();\n",
+                2
+            );
     }
 
     [Test]

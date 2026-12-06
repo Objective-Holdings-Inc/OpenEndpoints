@@ -44,7 +44,7 @@ public sealed class ServerAddressTests
                     { "serviceId": "orders", "kind": "openapi", "path": "orders.json" }
                   ]
                 }
-                """
+                """u8
             )!,
             AppContext.BaseDirectory,
             "merge.json",

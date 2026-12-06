@@ -138,8 +138,8 @@ public sealed class DuplexHubFixtureTests
         using var emitted = Emit();
 
         var differences = Differences(
-            fixture.RootElement.GetProperty("services"),
-            emitted.RootElement.GetProperty("services"),
+            fixture.RootElement.GetProperty("services"u8),
+            emitted.RootElement.GetProperty("services"u8),
             "services"
         );
 
@@ -153,8 +153,8 @@ public sealed class DuplexHubFixtureTests
         using var emitted = Emit();
 
         var differences = Differences(
-            fixture.RootElement.GetProperty("format"),
-            emitted.RootElement.GetProperty("format"),
+            fixture.RootElement.GetProperty("format"u8),
+            emitted.RootElement.GetProperty("format"u8),
             "format"
         );
 
@@ -169,7 +169,7 @@ public sealed class DuplexHubFixtureTests
 
         var differences = Differences(
             wrong.RootElement,
-            emitted.RootElement.GetProperty("format"),
+            emitted.RootElement.GetProperty("format"u8),
             "format"
         );
 
@@ -183,8 +183,8 @@ public sealed class DuplexHubFixtureTests
         using var emitted = Emit();
 
         var differences = Differences(
-            fixture.RootElement.GetProperty("types"),
-            emitted.RootElement.GetProperty("types"),
+            fixture.RootElement.GetProperty("types"u8),
+            emitted.RootElement.GetProperty("types"u8),
             "types"
         );
 
@@ -197,7 +197,7 @@ public sealed class DuplexHubFixtureTests
         using var fixture = JsonDocument.Parse(File.ReadAllText(FixturePath()));
         using var emitted = Emit();
         var wrong = fixture
-            .RootElement.GetProperty("services")
+            .RootElement.GetProperty("services"u8)
             .GetRawText()
             .Replace("\"pattern\": \"stream\"", "\"pattern\": \"Stream\"", StringComparison.Ordinal)
             .Replace(
@@ -209,7 +209,7 @@ public sealed class DuplexHubFixtureTests
 
         var differences = Differences(
             wrongCopy.RootElement,
-            emitted.RootElement.GetProperty("services"),
+            emitted.RootElement.GetProperty("services"u8),
             "services"
         );
 

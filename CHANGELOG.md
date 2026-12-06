@@ -41,11 +41,16 @@ plus a beta number once the `beta` branch exists.
   starts with it) in a tracked project, props, targets, `packages.lock.json` or `#:package`
   directive, with or without the term pattern; `--packages-only` runs that check alone, and CI runs
   it on every build.
+- `Scripts/BannedTerms.cs` also bans `JsonSchema.Net`, `JsonPointer.Net` and `Json.More.Net` (Open
+  Source Maintenance Fee licence), with gate tests for each (spec issue #87).
 - `docs/readiness-first-hubs.md`: what catalog format 1.0 can and cannot yet describe for the
   first consumer hubs (#27).
 
 ### Changed
 
+- The generator and merge tests validate with Corvus.Text.Json.Validator 5.8.14 (Apache-2.0, test-only)
+  instead of JsonSchema.Net; the harness no longer rewrites a trailing `$` in a parameter pattern to
+  `\z`, because the validator reads patterns as ECMA-262 (spec issue #87).
 - A validator failure answers the `ValidationError` problem (type and title `ValidationError`,
   422), the same vocabulary as a returned `ValidationError` (#34).
 - `ProcessException` with detail off answers a fixed title and detail per status, never the

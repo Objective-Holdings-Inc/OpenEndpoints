@@ -1,6 +1,6 @@
 #!/usr/bin/env dotnet
 // Two gates over the tracked files (git ls-files):
-// 1. Banned packages, first and always: no commercial or community-licensed test dependency in any
+// 1. Banned packages, first and always: no commercial or community-licensed dependency in any
 //    Objective-Holdings repository. Every tracked *.csproj, *.fsproj, *.vbproj, *.props and *.targets file
 //    is parsed as XML (the whole file, so attribute order, quote style and line breaks do not matter):
 //    a PackageReference, PackageVersion or GlobalPackageReference whose Include or Update names, alone or
@@ -25,9 +25,16 @@ using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 
-// Package ids that never ship in a dependency graph here (licence terms); an id that starts with one is
-// banned too (FluentAssertions.Json). Extend this array.
-string[] bannedPackages = ["FluentAssertions"];
+// Package ids that never ship in a dependency graph here (licence terms: FluentAssertions; the Open Source
+// Maintenance Fee licence: the three json-everything packages); an id that starts with one is banned too
+// (FluentAssertions.Json). Extend this array.
+string[] bannedPackages =
+[
+    "FluentAssertions",
+    "JsonSchema.Net",
+    "JsonPointer.Net",
+    "Json.More.Net",
+];
 
 if (args.Length > 1 || (args.Length == 1 && args[0] != "--packages-only"))
 {

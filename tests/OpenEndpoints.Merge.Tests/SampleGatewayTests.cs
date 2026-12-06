@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Json.Schema;
 using TUnit.Assertions;
 using TUnit.Core;
 
@@ -50,19 +49,15 @@ public sealed class SampleGatewayTests
         await Assert.That(File.Exists(reportPath)).IsTrue();
         await Assert.That(File.Exists(routesPath)).IsTrue();
 
-        var schema = SchemaFiles.OpenApi32();
-        using var document = JsonDocument.Parse(File.ReadAllBytes(openApiPath));
-        var evaluation = schema.Evaluate(
-            document.RootElement,
-            new EvaluationOptions { OutputFormat = OutputFormat.List }
-        );
-        await Assert.That(evaluation.IsValid).IsTrue();
+        var openApiBytes = File.ReadAllBytes(openApiPath);
+        await Assert.That(SchemaFiles.OpenApi32().IsValid(openApiBytes)).IsTrue();
+        using var document = JsonDocument.Parse(openApiBytes);
 
         using var report = JsonDocument.Parse(File.ReadAllText(reportPath));
-        await Assert.That(report.RootElement.GetProperty("hasErrors").GetBoolean()).IsFalse();
-        var links = report.RootElement.GetProperty("entityLinks");
+        await Assert.That(report.RootElement.GetProperty("hasErrors"u8).GetBoolean()).IsFalse();
+        var links = report.RootElement.GetProperty("entityLinks"u8);
         await Assert.That(links.GetArrayLength()).IsEqualTo(1);
-        await Assert.That(links[0].GetProperty("name").GetString()).IsEqualTo("Item");
+        await Assert.That(links[0].GetProperty("name"u8).GetString()).IsEqualTo("Item");
 
         var openApiText = File.ReadAllText(openApiPath);
         await Assert
@@ -72,8 +67,8 @@ public sealed class SampleGatewayTests
 
         var names = new HashSet<string>(StringComparer.Ordinal);
         if (
-            document.RootElement.TryGetProperty("components", out var components)
-            && components.TryGetProperty("schemas", out var schemas)
+            document.RootElement.TryGetProperty("components"u8, out var components)
+            && components.TryGetProperty("schemas"u8, out var schemas)
         )
         {
             foreach (var property in schemas.EnumerateObject())

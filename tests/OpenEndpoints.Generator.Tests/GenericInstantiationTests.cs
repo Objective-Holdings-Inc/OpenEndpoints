@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Json.Schema;
 using TUnit.Assertions;
 using TUnit.Core;
 
@@ -51,14 +50,15 @@ public sealed class GenericInstantiationTests
             """;
         using var instance = JsonDocument.Parse("""{"value":"ok"}""");
         using var bad = JsonDocument.Parse("""{"value":1}""");
-        var expandedSchema = JsonSchema.FromText(expanded);
-        var templateSchema = JsonSchema.FromText(template);
-        var boundSchema = JsonSchema.FromText(bound);
-        _ = templateSchema;
-        await Assert.That(expandedSchema.Evaluate(instance.RootElement).IsValid).IsTrue();
-        await Assert.That(expandedSchema.Evaluate(bad.RootElement).IsValid).IsFalse();
-        await Assert.That(boundSchema.Evaluate(instance.RootElement).IsValid).IsTrue();
-        await Assert.That(boundSchema.Evaluate(bad.RootElement).IsValid).IsFalse();
+        var expandedSchema = CompiledSchema.FromText(expanded);
+        var boundSchema = CompiledSchema.FromText(
+            bound,
+            new Dictionary<string, string> { ["https://openendpoints.test/box"] = template }
+        );
+        await Assert.That(expandedSchema.IsValid(instance.RootElement)).IsTrue();
+        await Assert.That(expandedSchema.IsValid(bad.RootElement)).IsFalse();
+        await Assert.That(boundSchema.IsValid(instance.RootElement)).IsTrue();
+        await Assert.That(boundSchema.IsValid(bad.RootElement)).IsFalse();
     }
 
     [Test]
@@ -75,21 +75,24 @@ public sealed class GenericInstantiationTests
         );
         await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
         using var document = JsonDocument.Parse(json!);
-        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
-        var expanded = schemas.GetProperty("Box_Item");
-        var template = schemas.GetProperty("Box");
-        var item = schemas.GetProperty("Item");
+        var schemas = document.RootElement.GetProperty("components"u8).GetProperty("schemas"u8);
+        var expanded = schemas.GetProperty("Box_Item"u8);
+        var template = schemas.GetProperty("Box"u8);
+        var item = schemas.GetProperty("Item"u8);
         await Assert
             .That(
-                expanded.GetProperty("x-openendpoints-generic").GetProperty("template").GetString()
+                expanded
+                    .GetProperty("x-openendpoints-generic"u8)
+                    .GetProperty("template"u8)
+                    .GetString()
             )
             .IsEqualTo("Box");
         await Assert
             .That(
                 template
-                    .GetProperty("$defs")
-                    .GetProperty("T")
-                    .GetProperty("$dynamicAnchor")
+                    .GetProperty("$defs"u8)
+                    .GetProperty("T"u8)
+                    .GetProperty("$dynamicAnchor"u8)
                     .GetString()
             )
             .IsEqualTo("T");
@@ -99,18 +102,18 @@ public sealed class GenericInstantiationTests
         {
             ["$id"] = "https://openendpoints.test/generated-expanded",
             ["$schema"] = "https://json-schema.org/draft/2020-12/schema",
-            ["type"] = expanded.GetProperty("type").GetString(),
-            ["required"] = JsonNode.Parse(expanded.GetProperty("required").GetRawText()),
+            ["type"] = expanded.GetProperty("type"u8).GetString(),
+            ["required"] = JsonNode.Parse(expanded.GetProperty("required"u8).GetRawText()),
             ["properties"] = new JsonObject { ["value"] = itemNode.DeepClone() },
         };
         var templateRoot = new JsonObject
         {
             ["$id"] = "https://openendpoints.test/generated-box",
             ["$schema"] = "https://json-schema.org/draft/2020-12/schema",
-            ["type"] = template.GetProperty("type").GetString(),
-            ["required"] = JsonNode.Parse(template.GetProperty("required").GetRawText()),
-            ["properties"] = JsonNode.Parse(template.GetProperty("properties").GetRawText()),
-            ["$defs"] = JsonNode.Parse(template.GetProperty("$defs").GetRawText()),
+            ["type"] = template.GetProperty("type"u8).GetString(),
+            ["required"] = JsonNode.Parse(template.GetProperty("required"u8).GetRawText()),
+            ["properties"] = JsonNode.Parse(template.GetProperty("properties"u8).GetRawText()),
+            ["$defs"] = JsonNode.Parse(template.GetProperty("$defs"u8).GetRawText()),
         };
         var boundT = itemNode.DeepClone().AsObject();
         boundT["$dynamicAnchor"] = "T";
@@ -123,49 +126,45 @@ public sealed class GenericInstantiationTests
         };
         using var instance = JsonDocument.Parse("""{"value":{"name":"ok"}}""");
         using var bad = JsonDocument.Parse("""{"value":1}""");
-        var expandedSchema = JsonSchema.FromText(expandedRoot.ToJsonString());
-        var templateSchema = JsonSchema.FromText(templateRoot.ToJsonString());
-        var boundSchema = JsonSchema.FromText(boundRoot.ToJsonString());
-        _ = templateSchema;
-        await Assert.That(expandedSchema.Evaluate(instance.RootElement).IsValid).IsTrue();
-        await Assert.That(expandedSchema.Evaluate(bad.RootElement).IsValid).IsFalse();
-        await Assert.That(boundSchema.Evaluate(instance.RootElement).IsValid).IsTrue();
-        await Assert.That(boundSchema.Evaluate(bad.RootElement).IsValid).IsFalse();
+        var expandedSchema = CompiledSchema.FromText(expandedRoot.ToJsonString());
+        var boundSchema = CompiledSchema.FromText(
+            boundRoot.ToJsonString(),
+            new Dictionary<string, string>
+            {
+                ["https://openendpoints.test/generated-box"] = templateRoot.ToJsonString(),
+            }
+        );
+        await Assert.That(expandedSchema.IsValid(instance.RootElement)).IsTrue();
+        await Assert.That(expandedSchema.IsValid(bad.RootElement)).IsFalse();
+        await Assert.That(boundSchema.IsValid(instance.RootElement)).IsTrue();
+        await Assert.That(boundSchema.IsValid(bad.RootElement)).IsFalse();
     }
 
     [Test]
     public async Task Bound_envelope_of_box_list_matches_expanded_instances()
     {
         var schemas = ComposeNestedGenericSchemas();
-        var options = new BuildOptions
-        {
-            Dialect = Dialect.Draft202012,
-            SchemaRegistry = new SchemaRegistry(),
-        };
-        var registered = RegisterComponents(schemas, options);
-        var expanded = registered["Envelope_Item"];
-        var bound = BindTemplate(schemas, "Envelope", [("T", ItemAnchor(schemas))], options);
+        var documents = ComponentDocuments(schemas);
+        var expanded = CompiledSchema.FromText(documents[ComponentId("Envelope_Item")], documents);
+        var bound = BindTemplate("Envelope", [("T", ItemAnchor(schemas))], documents);
         using var accepted = JsonDocument.Parse("""{"inner":{"value":[{"name":"ok"}]}}""");
         using var rejected = JsonDocument.Parse("""{"inner":{"value":{"name":"ok"}}}""");
-        await Assert.That(expanded.Evaluate(accepted.RootElement).IsValid).IsTrue();
-        await Assert.That(expanded.Evaluate(rejected.RootElement).IsValid).IsFalse();
-        await Assert.That(bound.Evaluate(accepted.RootElement).IsValid).IsTrue();
-        await Assert.That(bound.Evaluate(rejected.RootElement).IsValid).IsFalse();
+        await Assert.That(expanded.IsValid(accepted.RootElement)).IsTrue();
+        await Assert.That(expanded.IsValid(rejected.RootElement)).IsFalse();
+        await Assert.That(bound.IsValid(accepted.RootElement)).IsTrue();
+        await Assert.That(bound.IsValid(rejected.RootElement)).IsFalse();
     }
 
     [Test]
     public async Task Bound_swap_of_permuted_pair_matches_expanded_instances()
     {
         var schemas = ComposeNestedGenericSchemas();
-        var options = new BuildOptions
-        {
-            Dialect = Dialect.Draft202012,
-            SchemaRegistry = new SchemaRegistry(),
-        };
-        var registered = RegisterComponents(schemas, options);
-        var expanded = registered["Swap_Item_Int32"];
+        var documents = ComponentDocuments(schemas);
+        var expanded = CompiledSchema.FromText(
+            documents[ComponentId("Swap_Item_Int32")],
+            documents
+        );
         var bound = BindTemplate(
-            schemas,
             "Swap",
             [
                 ("T", ItemAnchor(schemas)),
@@ -179,14 +178,14 @@ public sealed class GenericInstantiationTests
                     }
                 ),
             ],
-            options
+            documents
         );
         using var accepted = JsonDocument.Parse("""{"flipped":{"left":1,"right":{"name":"ok"}}}""");
         using var rejected = JsonDocument.Parse("""{"flipped":{"left":{"name":"ok"},"right":1}}""");
-        await Assert.That(expanded.Evaluate(accepted.RootElement).IsValid).IsTrue();
-        await Assert.That(expanded.Evaluate(rejected.RootElement).IsValid).IsFalse();
-        await Assert.That(bound.Evaluate(accepted.RootElement).IsValid).IsTrue();
-        await Assert.That(bound.Evaluate(rejected.RootElement).IsValid).IsFalse();
+        await Assert.That(expanded.IsValid(accepted.RootElement)).IsTrue();
+        await Assert.That(expanded.IsValid(rejected.RootElement)).IsFalse();
+        await Assert.That(bound.IsValid(accepted.RootElement)).IsTrue();
+        await Assert.That(bound.IsValid(rejected.RootElement)).IsFalse();
     }
 
     [Test]
@@ -197,59 +196,71 @@ public sealed class GenericInstantiationTests
         );
         await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
         using var document = JsonDocument.Parse(json!);
-        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
-        var inner = schemas.GetProperty("Envelope").GetProperty("properties").GetProperty("inner");
-        await Assert.That(inner.TryGetProperty("$ref", out _)).IsFalse();
-        await Assert.That(inner.GetProperty("type").GetString()).IsEqualTo("object");
+        var schemas = document.RootElement.GetProperty("components"u8).GetProperty("schemas"u8);
+        var inner = schemas
+            .GetProperty("Envelope"u8)
+            .GetProperty("properties"u8)
+            .GetProperty("inner"u8);
+        await Assert.That(inner.TryGetProperty("$ref"u8, out _)).IsFalse();
+        await Assert.That(inner.GetProperty("type"u8).GetString()).IsEqualTo("object");
         await Assert
             .That(
-                inner.GetProperty("properties").GetProperty("value").GetProperty("type").GetString()
+                inner
+                    .GetProperty("properties"u8)
+                    .GetProperty("value"u8)
+                    .GetProperty("type"u8)
+                    .GetString()
             )
             .IsEqualTo("array");
         await Assert
             .That(
                 inner
-                    .GetProperty("properties")
-                    .GetProperty("value")
-                    .GetProperty("items")
-                    .GetProperty("$dynamicRef")
+                    .GetProperty("properties"u8)
+                    .GetProperty("value"u8)
+                    .GetProperty("items"u8)
+                    .GetProperty("$dynamicRef"u8)
                     .GetString()
             )
             .IsEqualTo("#T");
         await Assert
-            .That(inner.GetProperty("x-openendpoints-generic").GetProperty("template").GetString())
+            .That(
+                inner.GetProperty("x-openendpoints-generic"u8).GetProperty("template"u8).GetString()
+            )
             .IsEqualTo("Box");
-        var innerArgs = inner.GetProperty("x-openendpoints-generic").GetProperty("args");
+        var innerArgs = inner.GetProperty("x-openendpoints-generic"u8).GetProperty("args"u8);
         await Assert.That(innerArgs.GetArrayLength()).IsEqualTo(1);
-        await Assert.That(innerArgs[0].GetProperty("type").GetString()).IsEqualTo("array");
+        await Assert.That(innerArgs[0].GetProperty("type"u8).GetString()).IsEqualTo("array");
         await Assert
-            .That(innerArgs[0].GetProperty("items").GetProperty("$dynamicRef").GetString())
+            .That(innerArgs[0].GetProperty("items"u8).GetProperty("$dynamicRef"u8).GetString())
             .IsEqualTo("#T");
-        var flipped = schemas.GetProperty("Swap").GetProperty("properties").GetProperty("flipped");
-        await Assert.That(flipped.TryGetProperty("$ref", out _)).IsFalse();
-        await Assert.That(flipped.GetProperty("type").GetString()).IsEqualTo("object");
+        var flipped = schemas
+            .GetProperty("Swap"u8)
+            .GetProperty("properties"u8)
+            .GetProperty("flipped"u8);
+        await Assert.That(flipped.TryGetProperty("$ref"u8, out _)).IsFalse();
+        await Assert.That(flipped.GetProperty("type"u8).GetString()).IsEqualTo("object");
         await Assert
             .That(
                 flipped
-                    .GetProperty("properties")
-                    .GetProperty("left")
-                    .GetProperty("$dynamicRef")
+                    .GetProperty("properties"u8)
+                    .GetProperty("left"u8)
+                    .GetProperty("$dynamicRef"u8)
                     .GetString()
             )
             .IsEqualTo("#U");
         await Assert
             .That(
                 flipped
-                    .GetProperty("properties")
-                    .GetProperty("right")
-                    .GetProperty("$dynamicRef")
+                    .GetProperty("properties"u8)
+                    .GetProperty("right"u8)
+                    .GetProperty("$dynamicRef"u8)
                     .GetString()
             )
             .IsEqualTo("#T");
-        var flippedArgs = flipped.GetProperty("x-openendpoints-generic").GetProperty("args");
+        var flippedArgs = flipped.GetProperty("x-openendpoints-generic"u8).GetProperty("args"u8);
         await Assert.That(flippedArgs.GetArrayLength()).IsEqualTo(2);
-        await Assert.That(flippedArgs[0].GetProperty("$dynamicRef").GetString()).IsEqualTo("#U");
-        await Assert.That(flippedArgs[1].GetProperty("$dynamicRef").GetString()).IsEqualTo("#T");
+        await Assert.That(flippedArgs[0].GetProperty("$dynamicRef"u8).GetString()).IsEqualTo("#U");
+        await Assert.That(flippedArgs[1].GetProperty("$dynamicRef"u8).GetString()).IsEqualTo("#T");
     }
 
     [Test]
@@ -267,16 +278,16 @@ public sealed class GenericInstantiationTests
         await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
         using var document = JsonDocument.Parse(json!);
         var value = document
-            .RootElement.GetProperty("components")
-            .GetProperty("schemas")
-            .GetProperty("Box")
-            .GetProperty("properties")
-            .GetProperty("value");
-        await Assert.That(value.TryGetProperty("$dynamicRef", out _)).IsFalse();
-        var anyOf = value.GetProperty("anyOf");
+            .RootElement.GetProperty("components"u8)
+            .GetProperty("schemas"u8)
+            .GetProperty("Box"u8)
+            .GetProperty("properties"u8)
+            .GetProperty("value"u8);
+        await Assert.That(value.TryGetProperty("$dynamicRef"u8, out _)).IsFalse();
+        var anyOf = value.GetProperty("anyOf"u8);
         await Assert.That(anyOf.GetArrayLength()).IsEqualTo(2);
-        await Assert.That(anyOf[0].GetProperty("$dynamicRef").GetString()).IsEqualTo("#T");
-        await Assert.That(anyOf[1].GetProperty("type").GetString()).IsEqualTo("null");
+        await Assert.That(anyOf[0].GetProperty("$dynamicRef"u8).GetString()).IsEqualTo("#T");
+        await Assert.That(anyOf[1].GetProperty("type"u8).GetString()).IsEqualTo("null");
     }
 
     private const string NestedGenericTypes = """
@@ -307,14 +318,13 @@ public sealed class GenericInstantiationTests
         }
 
         using var document = JsonDocument.Parse(json!);
-        return document.RootElement.GetProperty("components").GetProperty("schemas").Clone();
+        return document.RootElement.GetProperty("components"u8).GetProperty("schemas"u8).Clone();
     }
 
-    private static JsonSchema BindTemplate(
-        JsonElement schemas,
+    private static CompiledSchema BindTemplate(
         string template,
         (string Name, JsonObject Schema)[] anchors,
-        BuildOptions options
+        Dictionary<string, string> documents
     )
     {
         var defs = new JsonObject();
@@ -330,31 +340,30 @@ public sealed class GenericInstantiationTests
             ["$ref"] = ComponentId(template),
             ["$defs"] = defs,
         };
-        return JsonSchema.FromText(bound.ToJsonString(), options);
+        return CompiledSchema.FromText(bound.ToJsonString(), documents);
     }
 
     private static JsonObject ItemAnchor(JsonElement schemas)
     {
-        var item = JsonNode.Parse(schemas.GetProperty("Item").GetRawText())!.AsObject();
+        var item = JsonNode.Parse(schemas.GetProperty("Item"u8).GetRawText())!.AsObject();
         item["$dynamicAnchor"] = "T";
         return item;
     }
 
-    private static Dictionary<string, JsonSchema> RegisterComponents(
-        JsonElement schemas,
-        BuildOptions options
-    )
+    /// <summary>The component schemas by absolute <c>$id</c>: what a bound template's <c>$ref</c> resolves against.</summary>
+    private static Dictionary<string, string> ComponentDocuments(JsonElement schemas)
     {
-        var registered = new Dictionary<string, JsonSchema>(StringComparer.Ordinal);
+        var documents = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var schema in schemas.EnumerateObject())
         {
-            registered[schema.Name] = JsonSchema.FromText(
-                SchemaWithId(schema.Value, ComponentId(schema.Name)).ToJsonString(),
-                options
-            );
+            documents[ComponentId(schema.Name)] = SchemaWithId(
+                    schema.Value,
+                    ComponentId(schema.Name)
+                )
+                .ToJsonString();
         }
 
-        return registered;
+        return documents;
     }
 
     private static JsonObject SchemaWithId(JsonElement schema, string id)

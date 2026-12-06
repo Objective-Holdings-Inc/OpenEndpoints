@@ -101,25 +101,25 @@ public sealed class ParameterFormTests
         ];
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
-        var parameters = root.GetProperty("paths")
-            .GetProperty("/tones/{tone}")
-            .GetProperty("get")
-            .GetProperty("parameters")
+        var parameters = root.GetProperty("paths"u8)
+            .GetProperty("/tones/{tone}"u8)
+            .GetProperty("get"u8)
+            .GetProperty("parameters"u8)
             .EnumerateArray()
             .ToDictionary(
-                static p => p.GetProperty("name").GetString()!,
-                static p => p.GetProperty("schema")
+                static p => p.GetProperty("name"u8).GetString()!,
+                static p => p.GetProperty("schema"u8)
             );
 
         // integer enums: the documented values are exactly the texts the binder accepts
         foreach (var (name, type) in new[] { ("tone", "Tone"), ("bits", "Bits") })
         {
             var schema = Component(root, parameters[name]);
-            await Assert.That(schema.GetProperty("type").GetString()).IsEqualTo("integer");
+            await Assert.That(schema.GetProperty("type"u8).GetString()).IsEqualTo("integer");
             var documented = string.Join(
                 ", ",
                 schema
-                    .GetProperty("enum")
+                    .GetProperty("enum"u8)
                     .EnumerateArray()
                     .Select(static v => "\"" + v.GetRawText() + "\"")
             );
@@ -128,13 +128,13 @@ public sealed class ParameterFormTests
         }
 
         await Assert
-            .That(Values(Component(root, parameters["tone"]).GetProperty("enum")))
+            .That(Values(Component(root, parameters["tone"]).GetProperty("enum"u8)))
             .IsEqualTo("-1,0,4");
 
         // a string enum: documented and bound by name
         var mode = Component(root, parameters["mode"]);
-        await Assert.That(mode.GetProperty("type").GetString()).IsEqualTo("string");
-        await Assert.That(Values(mode.GetProperty("enum"))).IsEqualTo("\"Fast\",\"Slow\"");
+        await Assert.That(mode.GetProperty("type"u8).GetString()).IsEqualTo("string");
+        await Assert.That(Values(mode.GetProperty("enum"u8))).IsEqualTo("\"Fast\",\"Slow\"");
         await Assert.That(binder).Contains("TryEnum<global::Probe.Mode>(");
 
         // scalars: the reader of the documented kind
@@ -160,14 +160,14 @@ public sealed class ParameterFormTests
 
     private static JsonElement Component(JsonElement root, JsonElement schema)
     {
-        if (schema.TryGetProperty("anyOf", out var anyOf))
+        if (schema.TryGetProperty("anyOf"u8, out var anyOf))
         {
-            schema = anyOf.EnumerateArray().First(static s => s.TryGetProperty("$ref", out _));
+            schema = anyOf.EnumerateArray().First(static s => s.TryGetProperty("$ref"u8, out _));
         }
 
-        var reference = schema.GetProperty("$ref").GetString()!;
-        return root.GetProperty("components")
-            .GetProperty("schemas")
+        var reference = schema.GetProperty("$ref"u8).GetString()!;
+        return root.GetProperty("components"u8)
+            .GetProperty("schemas"u8)
             .GetProperty(reference[(reference.LastIndexOf('/', StringComparison.Ordinal) + 1)..]);
     }
 

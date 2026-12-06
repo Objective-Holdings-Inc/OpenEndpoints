@@ -32,15 +32,15 @@ public sealed class SlotProjectionTests
 
         await Assert.That(diagnostics.Length).IsEqualTo(0);
         using var document = JsonDocument.Parse(json!);
-        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
-        var properties = schemas.GetProperty("PriceDto").GetProperty("properties");
+        var schemas = document.RootElement.GetProperty("components"u8).GetProperty("schemas"u8);
+        var properties = schemas.GetProperty("PriceDto"u8).GetProperty("properties"u8);
 
-        await Assert.That(Same(properties.GetProperty("amount"), expected)).IsTrue();
-        await Assert.That(Same(properties.GetProperty("exact"), expected)).IsTrue();
+        await Assert.That(Same(properties.GetProperty("amount"u8), expected)).IsTrue();
+        await Assert.That(Same(properties.GetProperty("exact"u8), expected)).IsTrue();
         await Assert
-            .That(Same(properties.GetProperty("tiers").GetProperty("items"), expected))
+            .That(Same(properties.GetProperty("tiers"u8).GetProperty("items"u8), expected))
             .IsTrue();
-        await Assert.That(schemas.TryGetProperty("Decimal128", out _)).IsFalse();
+        await Assert.That(schemas.TryGetProperty("Decimal128"u8, out _)).IsFalse();
     }
 
     [Test]
@@ -53,13 +53,13 @@ public sealed class SlotProjectionTests
 
         using var document = JsonDocument.Parse(json!);
         var discount = document
-            .RootElement.GetProperty("components")
-            .GetProperty("schemas")
-            .GetProperty("PriceDto")
-            .GetProperty("properties")
-            .GetProperty("discount");
+            .RootElement.GetProperty("components"u8)
+            .GetProperty("schemas"u8)
+            .GetProperty("PriceDto"u8)
+            .GetProperty("properties"u8)
+            .GetProperty("discount"u8);
 
-        var type = discount.GetProperty("type");
+        var type = discount.GetProperty("type"u8);
         await Assert.That(type.ValueKind).IsEqualTo(JsonValueKind.Array);
         await Assert
             .That(string.Join(",", type.EnumerateArray().Select(static t => t.GetString())))
@@ -115,10 +115,10 @@ public sealed class SlotProjectionTests
         await Assert.That(diagnostics.Length).IsEqualTo(0);
         using var document = JsonDocument.Parse(json!);
         var properties = document
-            .RootElement.GetProperty("components")
-            .GetProperty("schemas")
-            .GetProperty("Scalars")
-            .GetProperty("properties");
+            .RootElement.GetProperty("components"u8)
+            .GetProperty("schemas"u8)
+            .GetProperty("Scalars"u8)
+            .GetProperty("properties"u8);
         foreach (var (member, _, kind) in kinds)
         {
             await Assert
@@ -150,14 +150,14 @@ public sealed class SlotProjectionTests
             .That(string.Join("\n", diagnostics.Select(static d => d.ToString())))
             .IsEqualTo(string.Empty);
         using var document = JsonDocument.Parse(json!);
-        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+        var schemas = document.RootElement.GetProperty("components"u8).GetProperty("schemas"u8);
         await Assert
             .That(
                 string.Join(
                     ",",
                     schemas
-                        .GetProperty("Big")
-                        .GetProperty("enum")
+                        .GetProperty("Big"u8)
+                        .GetProperty("enum"u8)
                         .EnumerateArray()
                         .Select(static v => v.GetRawText())
                 )
@@ -168,8 +168,8 @@ public sealed class SlotProjectionTests
                 string.Join(
                     ",",
                     schemas
-                        .GetProperty("Huge")
-                        .GetProperty("enum")
+                        .GetProperty("Huge"u8)
+                        .GetProperty("enum"u8)
                         .EnumerateArray()
                         .Select(static v => v.GetRawText())
                 )
@@ -196,11 +196,11 @@ public sealed class SlotProjectionTests
         using var slots = JsonDocument.Parse(
             File.ReadAllText(Path.Combine(root, "spec", "slots.json"))
         );
-        foreach (var slot in slots.RootElement.GetProperty("kinds").EnumerateArray())
+        foreach (var slot in slots.RootElement.GetProperty("kinds"u8).EnumerateArray())
         {
-            if (slot.GetProperty("id").GetString() == kind)
+            if (slot.GetProperty("id"u8).GetString() == kind)
             {
-                return slot.GetProperty("openapi").GetProperty("schema").Clone();
+                return slot.GetProperty("openapi"u8).GetProperty("schema"u8).Clone();
             }
         }
 

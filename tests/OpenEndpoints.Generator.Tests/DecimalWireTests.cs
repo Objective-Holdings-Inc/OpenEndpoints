@@ -75,15 +75,15 @@ public sealed class DecimalWireTests
             .IsEqualTo(string.Empty);
         using var catalog = JsonDocument.Parse(json!);
         var members = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var type in catalog.RootElement.GetProperty("types").EnumerateArray())
+        foreach (var type in catalog.RootElement.GetProperty("types"u8).EnumerateArray())
         {
-            foreach (var member in type.GetProperty("members").EnumerateArray())
+            foreach (var member in type.GetProperty("members"u8).EnumerateArray())
             {
                 members[
-                    type.GetProperty("name").GetString()
+                    type.GetProperty("name"u8).GetString()
                         + "."
-                        + member.GetProperty("name").GetString()
-                ] = member.GetProperty("type").GetString()!;
+                        + member.GetProperty("name"u8).GetString()
+                ] = member.GetProperty("type"u8).GetString()!;
             }
         }
 
@@ -92,11 +92,11 @@ public sealed class DecimalWireTests
         await Assert.That(members["Quote.tiers"]).IsEqualTo("list<decimal128>");
         await Assert.That(members["QuoteRequest.budget"]).IsEqualTo("decimal128");
         var operation = catalog
-            .RootElement.GetProperty("services")[0]
-            .GetProperty("hubs")[0]
-            .GetProperty("operations")[0];
-        await Assert.That(operation.GetProperty("request").GetString()).IsEqualTo("QuoteRequest");
-        await Assert.That(operation.GetProperty("response").GetString()).IsEqualTo("Quote");
+            .RootElement.GetProperty("services"u8)[0]
+            .GetProperty("hubs"u8)[0]
+            .GetProperty("operations"u8)[0];
+        await Assert.That(operation.GetProperty("request"u8).GetString()).IsEqualTo("QuoteRequest");
+        await Assert.That(operation.GetProperty("response"u8).GetString()).IsEqualTo("Quote");
     }
 
     [Test]
