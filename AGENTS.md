@@ -78,6 +78,23 @@ dotnet test
 dotnet Scripts/BannedTerms.cs
 ```
 
+## Recorded deviations from the shared standards
+
+Owner decision (2026-12-06, issue #9): this repository stays on its newer tool pins. The shared standards of the
+first consuming application pin TUnit 1.76.45 and csharpier 1.3.0 and use central package management. Here:
+
+| Item | Shared standard | This repository |
+| --- | --- | --- |
+| TUnit | 1.76.45 | 1.90.0, set in each `tests/*/*.csproj` (no central package management, so there is no `Directory.Packages.props`) |
+| csharpier | 1.3.0 | 1.4.2 (`.config/dotnet-tools.json`); `dotnet csharpier check .` is clean on it |
+| Package versions | central package management | inline `Version` in each project file |
+
+Reason: the suites are written and run against TUnit 1.90.0 and the tree is formatted by csharpier 1.4.2; both are
+downgrades if aligned, which would reformat the tree and retarget the suites for no gain. The consuming application moves up
+instead. Not part of this decision, still open on issue #9: `.editorconfig`, `Directory.Build.props` (this repository sets
+`AnalysisLevel` `latest-all` and `TreatWarningsAsErrors`, which rule 12 and the AOT rule depend on) and renaming the
+non-public `const` fields that are not yet SCREAMING_SNAKE (rule 11).
+
 ## Sibling repositories
 
 The generator compiles the OpenTransport.NET generator core into itself, and its tests use the
