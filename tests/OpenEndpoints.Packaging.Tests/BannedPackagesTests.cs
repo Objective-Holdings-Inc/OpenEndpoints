@@ -138,7 +138,7 @@ public sealed class BannedPackagesTests
         }
         finally
         {
-            Directory.Delete(repo, recursive: true);
+            RepoRoot.DeleteTempFolder(repo);
         }
     }
 
@@ -158,7 +158,7 @@ public sealed class BannedPackagesTests
         }
         finally
         {
-            Directory.Delete(repo, recursive: true);
+            RepoRoot.DeleteTempFolder(repo);
         }
     }
 
@@ -182,7 +182,7 @@ public sealed class BannedPackagesTests
         }
         finally
         {
-            Directory.Delete(repo, recursive: true);
+            RepoRoot.DeleteTempFolder(repo);
         }
     }
 
@@ -204,8 +204,8 @@ public sealed class BannedPackagesTests
         }
         finally
         {
-            Directory.Delete(clean, recursive: true);
-            Directory.Delete(banned, recursive: true);
+            RepoRoot.DeleteTempFolder(clean);
+            RepoRoot.DeleteTempFolder(banned);
         }
     }
 

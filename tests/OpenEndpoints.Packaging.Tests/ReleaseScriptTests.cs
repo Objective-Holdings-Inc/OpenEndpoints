@@ -33,7 +33,7 @@ public sealed class ReleaseScriptTests
         }
         finally
         {
-            Directory.Delete(repo, recursive: true);
+            RepoRoot.DeleteTempFolder(repo);
         }
     }
 
@@ -49,7 +49,7 @@ public sealed class ReleaseScriptTests
         }
         finally
         {
-            Directory.Delete(repo, recursive: true);
+            RepoRoot.DeleteTempFolder(repo);
         }
     }
 
@@ -73,7 +73,7 @@ public sealed class ReleaseScriptTests
         }
         finally
         {
-            Directory.Delete(repo, recursive: true);
+            RepoRoot.DeleteTempFolder(repo);
         }
     }
 
@@ -96,7 +96,7 @@ public sealed class ReleaseScriptTests
         }
         finally
         {
-            Directory.Delete(repo, recursive: true);
+            RepoRoot.DeleteTempFolder(repo);
         }
     }
 
@@ -121,7 +121,7 @@ public sealed class ReleaseScriptTests
         }
         finally
         {
-            Directory.Delete(repo, recursive: true);
+            RepoRoot.DeleteTempFolder(repo);
         }
     }
 

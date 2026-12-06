@@ -89,6 +89,15 @@ plus a beta number once the `beta` branch exists.
 - Every package carries the repository README (#37).
 - CI checks out the spec repository and OpenTransport.NET at pinned commits (#45).
 
+### Fixed
+
+- Merge on Windows: a drive root (`C:\`) lost its separator and became `C:`, which is relative to
+  the current folder of that drive, so every merge input was looked up under the current folder
+  (`OEM0002`) and the output folder was created there. The root is now kept whole, and on Windows
+  the allowed-root check ignores the case of ASCII letters only (#57).
+- `OpenEndpoints.Packaging.Tests` clear the read-only attribute git sets on its object files
+  before they delete their scratch repository, so the tests pass on Windows (#58).
+
 ### Removed
 
 - `ConfigureEndpoints(params Assembly[])` and its `Assembly.GetTypes` scan (#20).
