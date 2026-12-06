@@ -1,6 +1,6 @@
 ---
-lockVersion: 4
-date: 2026-12-01
+lockVersion: 5
+date: 2026-12-06
 owner: the owner
 built: false
 ---
@@ -71,7 +71,7 @@ exactly that name.
 ### D7. MIT, private until the owner says public
 
 - Decision: MIT licence; the repository stays private and nothing is published until the owner says so.
-- Owner words: "licence MIT for all of these repos"; "Your repo stays PRIVATE until James says public" (relayed, 2026-11-30 and 2026-12-01)
+- Owner words: "licence MIT for all of these repos"; "Your repo stays PRIVATE until [the owner] says public" (relayed, 2026-11-30 and 2026-12-01)
 - Date: 2026-11-30
 - Ports: none
 - Guard: `Scripts/BannedTerms.cs::exists`
@@ -138,3 +138,10 @@ exactly that name.
 - Date: 2026-12-01
 - Owner instruction: the D10 ruling stands; the OpenTransport owner accepted the shared core with two amendments (REST-only types have no catalog entry; reads take a `ReadOnlySequence<byte>`, writes an `IBufferWriter<byte>`).
 - Evidence: none (design agreement; nothing built)
+
+### C5. Publication bump
+
+- Date: 2026-12-06
+- Owner instruction: owner decision, 2026-12-06: `lockVersion` moves once, at publication, with every change accepted since the last bump (lockVersion 4, 2026-12-01); and no personal names in files.
+- Change: `lockVersion` 4 to 5. The text of D1 to D11 is unchanged except that a personal name inside the owner words of D7 is replaced by `[the owner]`. The one bump covers the owner decisions of 2026-12-06 that the repository records: (1) issue #9: this repository stays on its newer tool pins (TUnit 1.90.0 and csharpier 1.4.2, no central package management), recorded as a deviation from the shared standards in `AGENTS.md` (#50, 34f5040). (2) Issue #46, option (a): `decimal128` has one REST form, a JSON number (schema `type: number`, nullable `["number","null"]`, no string alternative), a quoted text is not a form of the kind and is refused, and a route, query, header or form parameter carries the same number text, so there is one strict form on every wire (`docs/schema-conventions.md`; #50, 34f5040); D10 and D11 are unchanged, and the mapping of a C# `decimal` to the `decimal128` slot in the first surface (91b27cd) follows the owner's answer that the lock wins. Not included: the anonymous operation marker (pull request #56) is open and not on main, so it is recorded by the change that merges it; the Windows path fix (#57, #58, #59), the banned-package gate and the Corvus test dependency (#55) and the rest of the first surface (91b27cd) build decisions that are already locked.
+- Evidence: none to run: no test pins `lockVersion`, and the guards of D1 to D11 are unchanged. Each cited commit carries its own tests.
