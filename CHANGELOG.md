@@ -37,7 +37,7 @@ plus a beta number once the `beta` branch exists.
 - The emitted duplex hub catalog is pinned against the spec fixture
   `conformance/catalog/duplex-hub.catalog.json` (OpenEndpoints-archive#41).
 - The anonymous-operation marker (OpenEndpoints-archive#51, spec OT-CAT-120 and OT-CAT-121, rules of spec commit
-  `4e2fc8f8d74ee4cd85a4efb125c760b6139e874c`): a hub operation sets `IsAnonymous => true` and the
+  `abfab399d5907009cdf3e29795ae3431cd674554`): a hub operation sets `IsAnonymous => true` and the
   catalog carries `security: { "anonymous": true }` on it and on no other operation (never inferred
   from `Roles`). A `push` is `OE0035`, an operation of a record hub `OE0036`, and an anonymous
   operation with effective roles `OE0037`. The emitted catalog is pinned against

@@ -2,7 +2,7 @@
 
 What this library owns of the spec's anonymous operation (`catalog.md` OT-CAT-120 and OT-CAT-121,
 `session.md` OT-SES-226, OT-SES-316 and OT-SES-830), and what it leaves to the host. The rules are those of
-spec commit `4e2fc8f8d74ee4cd85a4efb125c760b6139e874c`; the tests read the conformance fixture from the
+spec commit `abfab399d5907009cdf3e29795ae3431cd674554`; the tests read the conformance fixture from the
 spec checkout that `OPENTRANSPORT_SPEC` names (see `AGENTS.md`), at that commit or a later one.
 
 ## The two authoring forms
