@@ -122,6 +122,12 @@ internal static class OeDiagnostics
         "invalid-transports: '{0}' ({1}) lists [{2}]; OT-CAT-061: {3}"
     );
 
+    internal static readonly DiagnosticDescriptor RouteCollision = Create(
+        "OE0038",
+        "The route of a session-only hub operation is taken",
+        "route-collision: '{0}' is a hub operation that lists no rest and answers 405 at '{1}', which is also {2}; OT-CAT-061: its composed path is still a route that no other operation may take"
+    );
+
     internal static readonly DiagnosticDescriptor AnonymousOnPush = Create(
         "OE0035",
         "A push operation is marked anonymous",

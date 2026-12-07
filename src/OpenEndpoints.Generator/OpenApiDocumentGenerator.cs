@@ -205,6 +205,12 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
             options.CatalogVersion,
             options.RuntimeEnabled
         );
+        // The hubs are read once for the catalog and for the generated runtime (the 405 routes of
+        // the operations that list no rest), so each refusal is reported once.
+        var hubServices =
+            options.CatalogEnabled || options.RuntimeEnabled
+                ? CatalogComposer.Read(compilation, services, diagnostics)
+                : null;
         if (options.Enabled || options.RuntimeEnabled)
         {
             var graph = DocumentComposer.Route(compilation, endpoints, groups);
@@ -228,7 +234,8 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
                 var (sources, runtimeDiagnostics) = RuntimeComposer.Compose(
                     compilation,
                     graph,
-                    options.Enabled
+                    options.Enabled,
+                    hubServices ?? []
                 );
                 diagnostics.AddRange(runtimeDiagnostics);
                 foreach (var (hintName, source) in sources)
@@ -242,7 +249,7 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
         {
             var (catalogJson, catalogDiagnostics) = CatalogComposer.Compose(
                 compilation,
-                services,
+                hubServices,
                 options
             );
             diagnostics.AddRange(catalogDiagnostics);

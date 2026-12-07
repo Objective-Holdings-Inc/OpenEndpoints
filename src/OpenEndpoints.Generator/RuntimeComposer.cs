@@ -31,10 +31,17 @@ internal static class RuntimeComposer
     internal static (
         IReadOnlyList<(string HintName, string Source)> Sources,
         ImmutableArray<Diagnostic> Diagnostics
-    ) Compose(Compilation compilation, RouteGraph graph, bool document)
+    ) Compose(
+        Compilation compilation,
+        RouteGraph graph,
+        bool document,
+        IReadOnlyList<CatalogServiceModel> services
+    )
     {
         var none = Array.Empty<(string, string)>();
         var diagnostics = new List<Diagnostic>();
+        var notAllowed = NotAllowedRoutes(services);
+        CheckNotAllowedRoutes(notAllowed, services, graph, diagnostics);
         var endpoints = new List<RoutedEndpoint>();
         var seen = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
         foreach (var route in graph.Routes)
@@ -83,7 +90,7 @@ internal static class RuntimeComposer
         file.Line("[global::Microsoft.CodeAnalysis.EmbeddedAttribute]");
         file.Open("internal static class OpenEndpointsRegistration");
         WriteAdd(file, endpoints);
-        WriteMap(file, endpoints, graph);
+        WriteMap(file, endpoints, graph, notAllowed);
         if (document)
         {
             file.Line();
@@ -118,6 +125,108 @@ internal static class RuntimeComposer
         return (sources, diagnostics.ToImmutableArray());
     }
 
+    /// <summary>
+    /// The composed path of the catalog (OT-CAT-070) of every hub operation that lists no
+    /// <c>rest</c>: the route that answers 405 <c>not-allowed</c> (OT-SES-800).
+    /// </summary>
+    private static List<NotAllowedRoute> NotAllowedRoutes(
+        IReadOnlyList<CatalogServiceModel> services
+    )
+    {
+        var routes = new List<NotAllowedRoute>();
+        foreach (var service in services)
+        {
+            foreach (var hub in service.ResolvedHubs)
+            {
+                foreach (var operation in hub.Operations)
+                {
+                    if (operation.Transports.Contains("rest"))
+                    {
+                        continue;
+                    }
+
+                    var path = string.Join(
+                        "/",
+                        new[] { service.Pattern, hub.Pattern, operation.Pattern }.Where(
+                            static segment => segment.Length > 0
+                        )
+                    );
+                    routes.Add(new NotAllowedRoute("/" + path, operation));
+                }
+            }
+        }
+
+        return routes;
+    }
+
+    /// <summary>
+    /// Refuses a 405 route that another route already takes (OT-CAT-061: the composed path of a
+    /// session-only operation is still a route that no other operation may take): another 405
+    /// route, an endpoint of this assembly, or a session mount, whose WebSocket fallback is
+    /// <c>&lt;mount&gt;-ws</c>. ASP.NET would answer 500 at run time for a route that two
+    /// endpoints share, and the 405 route has no method to tell them apart.
+    /// </summary>
+    private static void CheckNotAllowedRoutes(
+        IReadOnlyList<NotAllowedRoute> notAllowed,
+        IReadOnlyList<CatalogServiceModel> services,
+        RouteGraph graph,
+        List<Diagnostic> diagnostics
+    )
+    {
+        if (notAllowed.Count == 0)
+        {
+            return;
+        }
+
+        var taken = new Dictionary<string, string>(StringComparer.Ordinal);
+        void Take(string template, string owner)
+        {
+            var key = RoutePatterns.CollisionKey(template);
+            if (!taken.ContainsKey(key))
+            {
+                taken.Add(key, owner);
+            }
+        }
+
+        foreach (var route in graph.Routes)
+        {
+            Take(route.Pattern, "the route of endpoint '" + route.Endpoint.Type.Name + "'");
+        }
+
+        foreach (var service in services)
+        {
+            Take("/" + service.Mount, "the session mount of service '" + service.Id + "'");
+            Take(
+                "/" + service.Mount + "-ws",
+                "the WebSocket route of the session mount of service '" + service.Id + "'"
+            );
+        }
+
+        foreach (var route in notAllowed)
+        {
+            var key = RoutePatterns.CollisionKey(route.Path);
+            if (taken.TryGetValue(key, out var owner))
+            {
+                diagnostics.Add(
+                    OeDiagnostics.Error(
+                        OeDiagnostics.RouteCollision,
+                        route.Operation.Location,
+                        route.Operation.Type.Name,
+                        route.Path,
+                        owner
+                    )
+                );
+            }
+            else
+            {
+                taken.Add(
+                    key,
+                    "the 405 route of hub operation '" + route.Operation.Type.Name + "'"
+                );
+            }
+        }
+    }
+
     private static void WriteAdd(Code file, IReadOnlyList<RoutedEndpoint> endpoints)
     {
         file.Line(
@@ -145,12 +254,13 @@ internal static class RuntimeComposer
     private static void WriteMap(
         Code file,
         IReadOnlyList<RoutedEndpoint> endpoints,
-        RouteGraph graph
+        RouteGraph graph,
+        IReadOnlyList<NotAllowedRoute> notAllowed
     )
     {
         file.Line();
         file.Line(
-            "/// <summary>Installs every generated handler and maps the root groups and the endpoints no group registers.</summary>"
+            "/// <summary>Installs every generated handler, maps the root groups and the endpoints no group registers, and answers 405 not-allowed at the path of every hub operation that lists no rest.</summary>"
         );
         file.Open(
             "internal static global::Microsoft.AspNetCore.Routing.IEndpointRouteBuilder MapOpenEndpoints(this global::Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints)"
@@ -182,6 +292,11 @@ internal static class RuntimeComposer
         foreach (var endpoint in graph.Ungrouped)
         {
             file.Line(Spell(endpoint.Type) + ".Register(endpoints);");
+        }
+
+        foreach (var route in notAllowed)
+        {
+            file.Line(HANDLERS + ".MapNotAllowed(endpoints, " + Quote(route.Path) + ");");
         }
 
         file.Line("return endpoints;");
@@ -761,4 +876,18 @@ internal static class RuntimeComposer
 
         public override string ToString() => _text.ToString();
     }
+}
+
+/// <summary>A hub operation that lists no rest and the path at which REST answers 405 for it.</summary>
+internal sealed class NotAllowedRoute
+{
+    internal NotAllowedRoute(string path, HubOperationModel operation)
+    {
+        Path = path;
+        Operation = operation;
+    }
+
+    internal string Path { get; }
+
+    internal HubOperationModel Operation { get; }
 }

@@ -26,7 +26,7 @@ internal static class ChatHubSnippet
         {
             public static string Id => "chat";
             public static string Pattern => "v1";
-            public static string Mount => "chat";
+            public static string Mount => SERVICE_MOUNT;
             public static IReadOnlyCollection<Enum>? Roles => SERVICE_ROLES;
             public static void RegisterHubs()
             {

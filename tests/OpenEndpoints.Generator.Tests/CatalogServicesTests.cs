@@ -94,12 +94,82 @@ public sealed class CatalogServicesTests
     }
 
     [Test]
-    public async Task A_session_only_unary_hub_operation_is_refused_with_the_rule_it_breaks()
+    [Arguments("OperationShapes.Unary", "unary", "EndpointMethods.Get")]
+    [Arguments("OperationShapes.ServerStream", "server-stream", "EndpointMethods.Post")]
+    [Arguments("OperationShapes.ClientStream", "client-stream", "EndpointMethods.Post")]
+    public async Task A_hub_operation_of_a_non_duplex_shape_may_list_the_session_pair_only(
+        string shape,
+        string wireShape,
+        string method
+    )
+    {
+        var (json, diagnostics, _) = CompilationHost.ComposeCatalog(
+            Snippets.ChatHub(
+                shape: shape,
+                method: method,
+                transports: """["websocket", "webtransport"]"""
+            )
+        );
+
+        await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
+        await Assert.That(json).IsNotNull();
+        var operation = OperationsOf(json!).Single();
+        await Assert.That((string)operation["shape"]!).IsEqualTo(wireShape);
+        await Assert
+            .That(operation["transports"]!.AsArray().Select(static t => (string)t!))
+            .IsEquivalentTo(new[] { "websocket", "webtransport" });
+        await AssertCatalogCheck(json!);
+    }
+
+    [Test]
+    public async Task A_hub_keeps_rest_on_the_operations_that_list_it_beside_session_only_ones()
     {
         var (json, diagnostics, _) = CompilationHost.ComposeCatalog(
             Snippets.ChatHub(
                 shape: "OperationShapes.Unary",
-                transports: """["websocket", "webtransport"]"""
+                transports: """["websocket", "webtransport"]""",
+                extraOps: Snippets.SessionOnlyAndRestOperations
+            )
+        );
+
+        await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
+        var transports = OperationsOf(json!)
+            .ToDictionary(
+                static o => (string)o["name"]!,
+                static o =>
+                    string.Join(",", o["transports"]!.AsArray().Select(static t => (string)t!)),
+                StringComparer.Ordinal
+            );
+        await Assert.That(transports["Chat"]).IsEqualTo("websocket,webtransport");
+        await Assert.That(transports["Collect"]).IsEqualTo("websocket,webtransport");
+        await Assert.That(transports["Follow"]).IsEqualTo("websocket,webtransport");
+        await Assert.That(transports["Total"]).IsEqualTo("rest,websocket,webtransport");
+        await Assert.That(transports["Watch"]).IsEqualTo("websocket,webtransport");
+        await AssertCatalogCheck(json!);
+    }
+
+    [Test]
+    public async Task The_shared_validator_accepts_the_spec_fixture_of_session_only_hub_operations()
+    {
+        await AssertCatalogCheck(
+            await File.ReadAllTextAsync(SpecFixture.Path("session-only-hub.catalog.json"))
+        );
+    }
+
+    [Test]
+    [Arguments("OperationShapes.Unary", "unary")]
+    [Arguments("OperationShapes.ServerStream", "server-stream")]
+    [Arguments("OperationShapes.ClientStream", "client-stream")]
+    public async Task A_hub_operation_that_lists_rest_without_the_session_pair_is_refused_with_the_rule_it_breaks(
+        string shape,
+        string wireShape
+    )
+    {
+        var (json, diagnostics, _) = CompilationHost.ComposeCatalog(
+            Snippets.ChatHub(
+                shape: shape,
+                method: "EndpointMethods.Post",
+                transports: """["rest"]"""
             )
         );
 
@@ -108,7 +178,7 @@ public sealed class CatalogServicesTests
         await Assert
             .That(diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture))
             .IsEqualTo(
-                "invalid-transports: 'ChatOperation' (unary) lists [websocket, webtransport]; OT-CAT-061: a unary hub operation lists rest beside the session pair: rest, websocket, webtransport"
+                $"invalid-transports: 'ChatOperation' ({wireShape}) lists [rest]; OT-CAT-061: a {wireShape} hub operation is on the session pair and may also list rest: websocket, webtransport or rest, websocket, webtransport"
             );
         await Assert.That(diagnostics.Any(static d => d.Id == "OE0031")).IsFalse();
     }
@@ -397,6 +467,15 @@ public sealed class CatalogServicesTests
                 .IsFalse();
         }
     }
+
+    // The operations of the one hub of the one service of an emitted catalog.
+    private static JsonObject[] OperationsOf(string catalog) =>
+        JsonNode.Parse(catalog)!.AsObject()["services"]![0]!.AsObject()["hubs"]![0]!.AsObject()[
+            "operations"
+        ]!
+            .AsArray()
+            .Select(static o => o!.AsObject())
+            .ToArray();
 
     private static async Task AssertCatalogCheck(string catalog)
     {

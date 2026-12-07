@@ -62,6 +62,40 @@ internal static class RoutePatterns
         return builder.ToString();
     }
 
+    /// <summary>
+    /// The key under which two route templates can match one request: a leading <c>~</c>, a
+    /// leading or trailing slash and the case are ignored, as are the name and the constraint of a
+    /// parameter, so <c>/A/{id:guid}</c>, <c>a/{x}/</c> and <c>~/a/{y}</c> have one key. ASP.NET
+    /// ranks a constrained parameter above an unconstrained one, so the templates of two such
+    /// routes are not always ambiguous; they are refused all the same, because one request can
+    /// match both.
+    /// </summary>
+    internal static string CollisionKey(string template)
+    {
+        var trimmed = template.StartsWith("~", StringComparison.Ordinal)
+            ? template.Substring(1)
+            : template;
+        var builder = new StringBuilder("/");
+        var path = TrimSlashes(trimmed);
+        var i = 0;
+        while (i < path.Length)
+        {
+            var c = path[i];
+            var close = c == '{' ? path.IndexOf('}', i + 1) : -1;
+            if (close < 0)
+            {
+                builder.Append(char.ToLowerInvariant(c));
+                i++;
+                continue;
+            }
+
+            builder.Append("{}");
+            i = close + 1;
+        }
+
+        return builder.ToString();
+    }
+
     private static string TrimSlashes(string value)
     {
         if (value.Length == 0)

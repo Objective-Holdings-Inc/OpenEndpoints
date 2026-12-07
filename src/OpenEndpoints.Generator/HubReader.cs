@@ -671,36 +671,18 @@ internal static class HubReader
 
     private static bool IsLegalHubTransports(string shape, IReadOnlyList<string> transports)
     {
-        if (!IsCatalogTransportSet(transports))
-        {
-            return false;
-        }
-
-        var rest = false;
-        var websocket = false;
-        var webtransport = false;
-        for (var i = 0; i < transports.Count; i++)
-        {
-            switch (transports[i])
-            {
-                case "rest":
-                    rest = true;
-                    break;
-                case "websocket":
-                    websocket = true;
-                    break;
-                case "webtransport":
-                    webtransport = true;
-                    break;
-            }
-        }
-
-        if (!websocket || !webtransport)
-        {
-            return false;
-        }
-
-        return shape is "duplex" or "push" ? !rest : rest;
+        // A hub operation lists the session pair, with rest before it only when it is also
+        // exposed as REST; a duplex and a push are not projectable to REST.
+        var session =
+            transports.Count == 2
+            && transports[0] == "websocket"
+            && transports[1] == "webtransport";
+        var withRest =
+            transports.Count == 3
+            && transports[0] == "rest"
+            && transports[1] == "websocket"
+            && transports[2] == "webtransport";
+        return session || (withRest && shape is not ("duplex" or "push"));
     }
 
     /// <summary>What OT-CAT-061 requires of a hub operation of <paramref name="shape"/>.</summary>
@@ -711,29 +693,7 @@ internal static class HubReader
                 + " operation is not projectable to REST and lists exactly the session pair: websocket, webtransport"
             : "a "
                 + shape
-                + " hub operation lists rest beside the session pair: rest, websocket, webtransport";
-
-    private static bool IsCatalogTransportSet(IReadOnlyList<string> transports)
-    {
-        if (transports.Count == 1 && transports[0] == "rest")
-        {
-            return true;
-        }
-
-        if (
-            transports.Count == 2
-            && transports[0] == "websocket"
-            && transports[1] == "webtransport"
-        )
-        {
-            return true;
-        }
-
-        return transports.Count == 3
-            && transports[0] == "rest"
-            && transports[1] == "websocket"
-            && transports[2] == "webtransport";
-    }
+                + " hub operation is on the session pair and may also list rest: websocket, webtransport or rest, websocket, webtransport";
 
     private static string ShapeName(string enumName) =>
         enumName switch

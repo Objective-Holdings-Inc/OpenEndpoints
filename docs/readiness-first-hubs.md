@@ -8,7 +8,8 @@ the same member kinds and operation shapes under invented names.
 Inputs: OpenEndpoints `wp/first-surface`, OpenTransport.NET `c0f6a47` (generator core, codec
 runtime), spec repository `eb30113` (`conformance/catalog/duplex-hub.catalog.json`); the decimal
 rows were rerun on 2026-12-06 with OpenTransport.NET `08ab229` (OpenTransport.NET-archive#180 merged) and the spec at
-`e01caee` (P81).
+`e01caee` (P81); the session-only rows were added on 2026-12-07 against the spec at `b0c1f42` and
+OpenTransport.NET `391b9f5`.
 
 ## The three hubs
 
@@ -31,6 +32,7 @@ contracts of the same service (nullable start and result dates), so the probe in
 | union of object cases, enums, `uuid`, nullable `uuid`, `list<T>`, `int64` | yes | yes | yes | fixture test; `RuntimeEmissionTests`; AOT smoke |
 | hub `security.roles` | yes, on the hub | n/a | n/a | fixture test |
 | unary, server-stream operations, `uuid` path parameter | yes, when the transports are `rest`, `websocket`, `webtransport` | yes | yes (REST) | probe: `Get` unary `items/{id}` with `{"name":"id","type":"uuid"}`, `Search`, `Stream` server-stream |
+| unary, server-stream and client-stream operations of a hub that list the session pair only | yes, `transports: ["websocket", "webtransport"]` (OT-CAT-061, spec `b0c1f42`) | not written (no REST route) | 405 `not-allowed` at the composed path | `CatalogServicesTests`, `SessionOnlyHubRuntimeTests`, `NotAllowedRouteTests` |
 | `DateTimeOffset`, nullable | `datetime` | `string`, `date-time` | codec | probe |
 | `DateOnly`, nullable | `date` | `string`, `date` | codec | probe |
 | `IReadOnlyList<Guid>` | `list<uuid>` | `array` of `uuid` | codec | probe |
@@ -55,11 +57,23 @@ contracts of the same service (nullable start and result dates), so the probe in
    (nullable: `"type":["number","null"]`), exactly the `openapi.schema` of `decimal128` in
    `spec/slots.json`; `SlotProjectionTests` reads the expected schema from that file. Before, `decimal`
    was `{"type":"number","format":"decimal"}` and `Decimal128` an empty object.
-3. **Session-only unary and stream operations are refused.** The consumer's catalog and coverage
-   hubs serve unary and stream operations over WebTransport only. OT-CAT-061, as the hub reader
-   applies it, requires `rest` beside the session pair for every shape but `duplex` and `push`;
-   `["webtransport"]` and `["websocket","webtransport"]` are refused. Either the hubs gain a REST
-   projection or the rule is a spec question.
+3. **Session-only unary and stream operations** (resolved). The consumer's catalog and coverage
+   hubs serve unary and stream operations over WebTransport only. OT-CAT-061 used to require
+   `rest` beside the session pair for every shape but `duplex` and `push`, and the hub reader
+   refused `["websocket","webtransport"]` with `OE0034`. The owner decision of 2026-12-07 (spec
+   commit `b0c1f42`, design lock D1 amended) lets a `unary`, `server-stream` or `client-stream`
+   operation of a hub list the session pair only. The reader now accepts it, the catalog writes
+   `transports: ["websocket", "webtransport"]`, and `OE0034` remains for a hub operation that
+   lists `rest` without the session pair and for a `duplex` or `push` that lists `rest`. An
+   application declares such an operation by listing exactly the session pair in the constant
+   `Transports` of its `IHubOperation`; there is no other switch. The operation has no REST
+   route: the generated `MapOpenEndpoints()` maps its composed path to 405 `not-allowed`
+   (OT-SES-800, before the credentials are judged), the OpenAPI document does not name it.
+   In the first consuming application's committed catalog (commit `7b4fdaa`: 9 hubs, 59 hub
+   operations) 6 operations are `duplex` and the other 53 (50 `unary`, 3 `server-stream`) list
+   only `websocket` and `webtransport`: all 53 are describable as they are, with no REST
+   projection to design. A service-level operation outside a hub still lists `rest` (not
+   declarable here: `services[].operations` is written empty, OpenEndpoints#31).
 4. **The refusal read as a constant problem** (fixed on this branch). It was reported as
    `OE0031 hub-operation-metadata-not-constant: 'SearchOperation' Transports must be a constant`.
    It is now `OE0034 invalid-transports`, which names the operation, its shape, the transports it
@@ -93,10 +107,10 @@ prescription contracts (89 records, every one `[DataContract]`, every sampled en
 | `decimal`, nullable, in lists | 37 | yes (`decimal128`, since OpenTransport.NET-archive#180) |
 
 So the member kinds of the food-catalog, coverage, lab-order and prescription contracts are all
-describable now (the one `byte[]` member was not probed; `bytes` is a slot of the spec). What still
-stands between those hubs and a catalog produced here is not a kind: their session-only unary and
-stream operations need a REST projection or a spec answer (gap 3), and their declarations need the
-`IHub` / `IHubOperation` form (gap 5, OpenEndpoints-archive#28).
+describable now (the one `byte[]` member was not probed; `bytes` is a slot of the spec), and so are
+the session-only unary and stream operations of the 53 (gap 3). What still stands between those hubs
+and a catalog produced here is their declarations: they need the `IHub` / `IHubOperation` form (gap
+5, OpenEndpoints-archive#28).
 
 ## Reproduction
 

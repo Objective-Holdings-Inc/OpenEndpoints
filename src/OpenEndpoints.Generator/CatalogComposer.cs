@@ -11,18 +11,17 @@ namespace OpenEndpoints.Generator;
 /// </summary>
 internal static class CatalogComposer
 {
-    internal static (string? Json, ImmutableArray<Diagnostic> Diagnostics) Compose(
+    /// <summary>
+    /// Reads every service and its hubs once, so the catalog and the generated runtime share one
+    /// reading and one set of diagnostics. Null when any service or hub is refused (the
+    /// diagnostics are added); otherwise the services ordered by id.
+    /// </summary>
+    internal static IReadOnlyList<CatalogServiceModel>? Read(
         Compilation compilation,
         ImmutableArray<INamedTypeSymbol> serviceSymbols,
-        DocumentOptions options
+        IList<Diagnostic> diagnostics
     )
     {
-        var diagnostics = new List<Diagnostic>();
-        if (!options.CatalogEnabled)
-        {
-            return (null, ImmutableArray<Diagnostic>.Empty);
-        }
-
         var services = new List<CatalogServiceModel>();
         var failed = false;
         foreach (var symbol in Distinct(serviceSymbols))
@@ -71,10 +70,25 @@ internal static class CatalogComposer
 
         if (failed)
         {
-            return (null, diagnostics.ToImmutableArray());
+            return null;
         }
 
         services.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
+        return services;
+    }
+
+    internal static (string? Json, ImmutableArray<Diagnostic> Diagnostics) Compose(
+        Compilation compilation,
+        IReadOnlyList<CatalogServiceModel>? services,
+        DocumentOptions options
+    )
+    {
+        var diagnostics = new List<Diagnostic>();
+        if (!options.CatalogEnabled || services is null)
+        {
+            return (null, ImmutableArray<Diagnostic>.Empty);
+        }
+
         var roots = CollectRoots(services);
         var result = WireGenerator.Generate(
             compilation,

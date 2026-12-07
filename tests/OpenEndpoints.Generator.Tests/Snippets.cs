@@ -117,6 +117,52 @@ internal static class Snippets
             {{extraGroups}}
             """;
 
+    /// <summary>
+    /// Operations to put beside the <c>Chat</c> operation of <see cref="ChatHub"/>: a server stream and a
+    /// client stream on the session pair only, a unary that also lists <c>rest</c>, and a duplex.
+    /// </summary>
+    internal const string SessionOnlyAndRestOperations = """
+        public sealed class FollowOperation : IHubOperation<Message, Message>
+        {
+            public static string Name => "Follow";
+            public static string Pattern => "follow";
+            public static OperationShapes Shape => OperationShapes.ServerStream;
+            public static EndpointMethods Method => EndpointMethods.Post;
+            public static IReadOnlyCollection<string> Transports => ["websocket", "webtransport"];
+            public static IReadOnlyCollection<HttpStatusCode> Problems => [];
+        }
+
+        public sealed class CollectOperation : IHubOperation<Message, Message>
+        {
+            public static string Name => "Collect";
+            public static string Pattern => "collect";
+            public static OperationShapes Shape => OperationShapes.ClientStream;
+            public static EndpointMethods Method => EndpointMethods.Post;
+            public static IReadOnlyCollection<string> Transports => ["websocket", "webtransport"];
+            public static IReadOnlyCollection<HttpStatusCode> Problems => [];
+        }
+
+        public sealed class TotalOperation : IHubOperation<Message, Message>
+        {
+            public static string Name => "Total";
+            public static string Pattern => "total";
+            public static OperationShapes Shape => OperationShapes.Unary;
+            public static EndpointMethods Method => EndpointMethods.Get;
+            public static IReadOnlyCollection<string> Transports => ["rest", "websocket", "webtransport"];
+            public static IReadOnlyCollection<HttpStatusCode> Problems => [];
+        }
+
+        public sealed class WatchOperation : IHubOperation<Message, Message>
+        {
+            public static string Name => "Watch";
+            public static string Pattern => "watch";
+            public static OperationShapes Shape => OperationShapes.Duplex;
+            public static EndpointMethods Method => EndpointMethods.Get;
+            public static IReadOnlyCollection<string> Transports => ["websocket", "webtransport"];
+            public static IReadOnlyCollection<HttpStatusCode> Problems => [];
+        }
+        """;
+
     internal static string ChatHub(
         string hubId = "\"messages\"",
         string transports = """["websocket", "webtransport"]""",
@@ -128,7 +174,8 @@ internal static class Snippets
         string extraOps = "",
         string serviceRoles = "null",
         string hubRoles = "null",
-        string chatMembers = ""
+        string chatMembers = "",
+        string serviceMount = "\"chat\""
     ) =>
         Usings
         + ChatHubSnippet
@@ -142,7 +189,8 @@ internal static class Snippets
             .Replace("EXTRA_OPS", extraOps, StringComparison.Ordinal)
             .Replace("SERVICE_ROLES", serviceRoles, StringComparison.Ordinal)
             .Replace("HUB_ROLES", hubRoles, StringComparison.Ordinal)
-            .Replace("CHAT_MEMBERS", chatMembers, StringComparison.Ordinal);
+            .Replace("CHAT_MEMBERS", chatMembers, StringComparison.Ordinal)
+            .Replace("SERVICE_MOUNT", serviceMount, StringComparison.Ordinal);
 
     internal static string RecordHub(string openMembers = "", string extraOps = "") =>
         Usings

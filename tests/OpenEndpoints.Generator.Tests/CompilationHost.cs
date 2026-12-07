@@ -80,9 +80,14 @@ internal static class CompilationHost
     ) ComposeCatalog(DocumentOptions options, params string[] sources)
     {
         var compilation = Compile(sources);
-        var services = DiscoverCatalogServices(compilation);
-        var (json, diagnostics) = CatalogComposer.Compose(compilation, services, options);
-        return (json, diagnostics, compilation);
+        var diagnostics = new List<Diagnostic>();
+        var services = CatalogComposer.Read(
+            compilation,
+            DiscoverCatalogServices(compilation),
+            diagnostics
+        );
+        var (json, composeDiagnostics) = CatalogComposer.Compose(compilation, services, options);
+        return (json, [.. diagnostics, .. composeDiagnostics], compilation);
     }
 
     internal static (

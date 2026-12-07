@@ -44,6 +44,19 @@ plus a beta number once the `beta` branch exists.
   `conformance/catalog/anonymous.catalog.json`. The OpenAPI document and the REST mapping of an
   endpoint with `Roles` null were already `security: []` and allow-anonymous; the host contract for
   the `Authorization` header is `docs/rest-authentication.md`.
+- Session-only hub operations (OpenEndpoints#34, OpenEndpoints#36, spec OT-CAT-061 amended, spec commit
+  `b0c1f42b24dfd0998075685706bddd3c164e1fc6`, OpenTransport.NET `391b9f5468616216084c5e625b2a3e9ef36e831c`): a
+  `unary`, `server-stream` or `client-stream` operation of a hub may list the session pair only
+  (`Transports => ["websocket", "webtransport"]`, the constant it already declares). The catalog carries that
+  list and no REST route exists for it: with `OpenEndpointsRuntime` on, the generated `MapOpenEndpoints()`
+  maps the composed path of every hub operation that lists no `rest` (these shapes, `duplex` and `push`) to
+  405 `not-allowed` for any method and without a token (OT-SES-800, OT-SES-803 step 1), and an unknown path
+  stays 404. A CORS preflight to that path is answered 405 too (this library has no CORS handling). The
+  hubs are now read when only the runtime is on, so a malformed hub fails such a build too, and a composed
+  path that another 405 route, an endpoint or a session mount (`<mount>`, `<mount>-ws`) already takes is
+  `OE0038 route-collision`. The OpenAPI document does not name such an operation. The 53 session-only unary and
+  server-stream operations of the first consuming application's catalog are describable
+  (`docs/readiness-first-hubs.md`, gap 3).
 - Agent skills `karpathy-guidelines` and `openendpoints-csharp-coding-standards` (OpenEndpoints-archive#10).
 - `Scripts/BannedTerms.cs` first fails on a banned package id (`FluentAssertions` and every id that
   starts with it) in a tracked project, props, targets, `packages.lock.json` or `#:package`
@@ -74,6 +87,9 @@ plus a beta number once the `beta` branch exists.
   folder (OpenEndpoints-archive#43).
 - A hub operation whose transports break OT-CAT-061 is `OE0034 invalid-transports`, naming the
   operation, its shape, its transports and the legal set; it was `OE0031 ... must be a constant`.
+  Since spec commit `b0c1f42` a `unary`, `server-stream` or `client-stream` hub operation that lists the
+  session pair only is legal; `OE0034` is now a hub operation that lists `rest` without the session pair
+  (its message says the session pair, with or without `rest`), and a `duplex` or `push` that lists `rest`.
 - `decimal` and `System.Numerics.Decimal128` members are described as the spec's `decimal128`
   kind (`type: number`, `format: decimal128`, `x-opentransport-kind`, `x-opentransport-exact`); a
   `decimal` was `format: decimal` and `Decimal128` an empty object. With OpenTransport.NET-archive#180 a

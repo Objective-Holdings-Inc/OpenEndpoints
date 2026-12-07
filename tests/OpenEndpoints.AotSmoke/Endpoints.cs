@@ -359,3 +359,60 @@ public sealed class EchoQuoteEndpoint
         CancellationToken cancellationToken
     ) => ValueTask.FromResult<EndpointResult<Quote>>(request);
 }
+
+// A hub whose operations list the session pair only (OT-CAT-061): the generated MapOpenEndpoints()
+// answers 405 not-allowed at their composed paths, /v1/local/latest and /v1/local/follow.
+public sealed class LocalService : ICatalogService
+{
+    public static string Id => "local";
+
+    public static string Pattern => "v1";
+
+    public static string Mount => "local";
+
+    public static IReadOnlyCollection<Enum>? Roles => null;
+
+    public static void RegisterHubs()
+    {
+        LocalHub.Register();
+    }
+}
+
+public sealed class LocalHub : Hub<LocalHub>, IHub
+{
+    public static string Id => "local";
+
+    public static string Pattern => "local";
+
+    public static IReadOnlyCollection<Enum>? Roles => null;
+
+    internal sealed class LatestOperation : IHubOperation<HealthDto, HealthDto>
+    {
+        public static string Name => "Latest";
+
+        public static string Pattern => "latest";
+
+        public static OperationShapes Shape => OperationShapes.Unary;
+
+        public static EndpointMethods Method => EndpointMethods.Get;
+
+        public static IReadOnlyCollection<string> Transports => ["websocket", "webtransport"];
+
+        public static IReadOnlyCollection<HttpStatusCode> Problems => [];
+    }
+
+    internal sealed class FollowOperation : IHubOperation<HealthDto, HealthDto>
+    {
+        public static string Name => "Follow";
+
+        public static string Pattern => "follow";
+
+        public static OperationShapes Shape => OperationShapes.ServerStream;
+
+        public static EndpointMethods Method => EndpointMethods.Post;
+
+        public static IReadOnlyCollection<string> Transports => ["websocket", "webtransport"];
+
+        public static IReadOnlyCollection<HttpStatusCode> Problems => [];
+    }
+}

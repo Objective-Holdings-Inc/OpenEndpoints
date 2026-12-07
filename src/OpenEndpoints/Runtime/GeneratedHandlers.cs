@@ -65,6 +65,9 @@ public static partial class GeneratedHandlers
 
     private static readonly byte[] EmptyObject = "{}"u8.ToArray();
 
+    private static readonly byte[] NotAllowedProblem =
+        """{"type":"https://opentransport.dev/problems/not-allowed","title":"not-allowed","status":405}"""u8.ToArray();
+
     /// <summary>
     /// Maps <paramref name="handler"/> at the endpoint's pattern and method with the endpoint's
     /// problems, security, name, description, tags, obsolescence and <c>Configure</c> hook, the
@@ -95,6 +98,30 @@ public static partial class GeneratedHandlers
         mapped.ApplyMetadata<TEndpoint>();
         TEndpoint.Configure(mapped);
         return mapped;
+    }
+
+    /// <summary>
+    /// Maps <paramref name="pattern"/>, the composed path of a hub operation that lists no
+    /// <c>rest</c> (OT-CAT-061), for every method to the 405 <c>not-allowed</c> problem of OT-SES-800.
+    /// The route allows anonymous callers, so the answer comes before any credential is judged
+    /// (OT-SES-803), and it is left out of the host's own API description.
+    /// </summary>
+    public static IEndpointConventionBuilder MapNotAllowed(
+        IEndpointRouteBuilder builder,
+        string pattern
+    )
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentException.ThrowIfNullOrEmpty(pattern);
+        return builder.Map(pattern, NotAllowed).AllowAnonymous().ExcludeFromDescription();
+    }
+
+    private static async Task NotAllowed(HttpContext context)
+    {
+        context.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
+        context.Response.ContentType = "application/problem+json";
+        context.Response.ContentLength = NotAllowedProblem.Length;
+        await context.Response.BodyWriter.WriteAsync(NotAllowedProblem, context.RequestAborted);
     }
 
     /// <summary>

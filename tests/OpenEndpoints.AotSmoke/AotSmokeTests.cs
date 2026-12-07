@@ -268,6 +268,29 @@ internal static class AotSmokeTests
             }
         }
 
+        foreach (
+            var (method, path) in new[]
+            {
+                ("GET", "/v1/local/latest"),
+                ("POST", "/v1/local/follow"),
+            }
+        )
+        {
+            await Check(
+                $"session-only hub operation {method} {path}",
+                new HttpRequestMessage(new HttpMethod(method), new Uri(path, UriKind.Relative)),
+                405,
+                null,
+                static b =>
+                    Same(
+                        b,
+                        """{"type":"https://opentransport.dev/problems/not-allowed","title":"not-allowed","status":405}"""
+                    )
+            );
+        }
+
+        await Check("unknown path below a hub", Get("/v1/local/unknown"), 404, null);
+
         return failures;
     }
 
