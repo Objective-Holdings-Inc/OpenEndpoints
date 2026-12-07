@@ -6,7 +6,7 @@ namespace OpenEndpoints.Generator.Tests;
 
 /// <summary>
 /// Pins the emitter against the spec fixture <c>conformance/catalog/duplex-hub.catalog.json</c>
-/// (issue #41): the fixture stands in for a producer-emitted catalog, so it must hold nothing the
+/// (issue OpenEndpoints-archive#41): the fixture stands in for a producer-emitted catalog, so it must hold nothing the
 /// emitter does not write for the equivalent hub. The comparison is key by key, arrays in order.
 /// </summary>
 public sealed class DuplexHubFixtureTests

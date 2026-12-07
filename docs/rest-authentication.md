@@ -41,4 +41,4 @@ The spec's rule (OT-SES-830) is:
 The second rule is the host's. With the stock ASP.NET Core pipeline a request with a refused token
 reaches an allow-anonymous endpoint as an unauthenticated user, so a host that serves an anonymous
 operation has to answer 401 for a present header whose authentication failed. This library does not
-do it and no test of this repository covers it: issue #53 records the gap and the options.
+do it and no test of this repository covers it: issue OpenEndpoints-archive#53 records the gap and the options.

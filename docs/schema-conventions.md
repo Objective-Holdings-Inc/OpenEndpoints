@@ -68,7 +68,7 @@ Every scalar is its OpenTransport kind, and its schema is that kind's `openapi.s
 `decimal128` has one REST form: a JSON number. The schema is `type: number` (nullable: `["number","null"]`) with no
 string alternative, a quoted text such as `"1.50"` is not a form of the kind, and the reader refuses it (spec vector `decimal128.refuse.text.quoted`). A route, query,
 header or form parameter carries the same number text (`1.50`), unquoted by nature. Owner decision (2026-12-06,
-issue #46, option a): one strict form on every wire.
+issue OpenEndpoints-archive#46, option a): one strict form on every wire.
 
 Route, query, header and form parameters are read in the spec's canonical text of their kind
 (`spec/number-text.md`, `spec/protocol.md`), the text a JSON body carries, not every text the

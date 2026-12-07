@@ -1,13 +1,13 @@
 # Readiness: the first consumer hubs in catalog format 1.0
 
-Issue #27, read-only. What OpenEndpoints can and cannot yet describe for the first hubs of the
+Issue OpenEndpoints-archive#27, read-only. What OpenEndpoints can and cannot yet describe for the first hubs of the
 first consuming application, measured on 2026-12-05 by running the emitter on small neutral
 reproductions of their shapes. No consumer source was changed or copied: the reproductions carry
 the same member kinds and operation shapes under invented names.
 
 Inputs: OpenEndpoints `wp/first-surface`, OpenTransport.NET `8ac3e09` (generator core, codec
 runtime), spec repository `dc9def5` (`conformance/catalog/duplex-hub.catalog.json`); the decimal
-rows were rerun on 2026-12-06 with OpenTransport.NET `5b83309` (#180 merged) and the spec at
+rows were rerun on 2026-12-06 with OpenTransport.NET `5b83309` (OpenTransport.NET-archive#180 merged) and the spec at
 `ac15fd8` (P81).
 
 ## The three hubs
@@ -40,13 +40,13 @@ contracts of the same service (nullable start and result dates), so the probe in
 1. **`decimal` is the `decimal128` kind** (resolved). The owner's answer (the design lock wins:
    money is `decimal128`, a real JSON number; no separate `decimal` kind) and the spec note P81
    make a C# `decimal` a second C# type of the `decimal128` slot, converted at the edge.
-   OpenTransport.NET #180 (merged at `5b83309`) carries the mapping in the generator core that
+   OpenTransport.NET-archive#180 (merged at `5b83309`) carries the mapping in the generator core that
    OpenEndpoints compiles in, so the catalog says `decimal128`, `nullable<decimal128>` and
    `list<decimal128>`, and the generated codecs write the datum exactly with its scale and refuse
    on read, with `Range`, a datum outside `System.Decimal` (`1E+3`, 2^96, `1E-29`). Pinned by
    `DecimalWireTests` (catalog slot, hub request and response, REST codecs compile clean) and by
    the AOT smoke over HTTP (`1.50` and `1.5` kept apart, `decimal.MaxValue` and `MinValue`,
-   `1E-28` round trip; the three refusals). Before #180 the core refused every such member with
+   `1E-28` round trip; the three refusals). Before OpenTransport.NET-archive#180 the core refused every such member with
    `OTS0013 no-slot: 'decimal' ... use System.Numerics.Decimal128` (the fail-first run of those
    tests); OTS0013 remains for kinds that still have no slot.
 2. **The OpenAPI schema of `decimal128` is the slot table's projection** (fixed on this branch).
@@ -69,7 +69,7 @@ contracts of the same service (nullable start and result dates), so the probe in
    session hub base (methods returning a reply or an async stream, roles and problems as instance
    overrides); OpenEndpoints describes a hub as an `IHub` with nested `IHubOperation` types whose
    metadata is constant. Producing the consumer's catalog from OpenEndpoints therefore means
-   rewriting each hub's declaration (#28, blocked on the consumer port), not only a package switch.
+   rewriting each hub's declaration (OpenEndpoints-archive#28, blocked on the consumer port), not only a package switch.
 6. **Strict member order on JSON bodies.** The generated REST runtime reads bodies with the
    strict codec, which refuses members out of the wire order (`MemberOrder`, answered 422 by the
    generated handler; AOT smoke check "members out of the one wire order"). Generated clients
@@ -90,13 +90,13 @@ prescription contracts (89 records, every one `[DataContract]`, every sampled en
 | `int`, `bool`, `double` | 35 | yes |
 | `byte[]` | 1 | not probed |
 | enums, lists, nested records | many | yes (union shapes too, see the duplex row) |
-| `decimal`, nullable, in lists | 37 | yes (`decimal128`, since OpenTransport.NET #180) |
+| `decimal`, nullable, in lists | 37 | yes (`decimal128`, since OpenTransport.NET-archive#180) |
 
 So the member kinds of the food-catalog, coverage, lab-order and prescription contracts are all
 describable now (the one `byte[]` member was not probed; `bytes` is a slot of the spec). What still
 stands between those hubs and a catalog produced here is not a kind: their session-only unary and
 stream operations need a REST projection or a spec answer (gap 3), and their declarations need the
-`IHub` / `IHubOperation` form (gap 5, #28).
+`IHub` / `IHubOperation` form (gap 5, OpenEndpoints-archive#28).
 
 ## Reproduction
 

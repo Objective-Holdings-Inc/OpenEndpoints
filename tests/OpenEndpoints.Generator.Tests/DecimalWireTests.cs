@@ -6,7 +6,7 @@ using TUnit.Core;
 namespace OpenEndpoints.Generator.Tests;
 
 /// <summary>
-/// #46 with OpenTransport.NET #180 (spec P81): a C# <c>decimal</c> is the <c>decimal128</c> slot in
+/// OpenEndpoints-archive#46 with OpenTransport.NET-archive#180 (spec P81): a C# <c>decimal</c> is the <c>decimal128</c> slot in
 /// the catalog and in the generated codecs, nullable and in lists, in a hub operation's request and
 /// response and in a REST body. The codec behaviour (exact write, scale kept, range refusals) is
 /// pinned over HTTP by the AOT smoke.

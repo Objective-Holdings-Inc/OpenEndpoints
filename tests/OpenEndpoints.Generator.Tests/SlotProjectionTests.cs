@@ -6,7 +6,7 @@ using TUnit.Core;
 namespace OpenEndpoints.Generator.Tests;
 
 /// <summary>
-/// #46: a C# <c>decimal</c> is the spec's <c>decimal128</c> kind (D11, D12), so its schema is the
+/// OpenEndpoints-archive#46: a C# <c>decimal</c> is the spec's <c>decimal128</c> kind (D11, D12), so its schema is the
 /// slot table's OpenAPI projection of that kind, read from the spec's <c>slots.json</c> here and
 /// never copied; <c>System.Numerics.Decimal128</c> is the same kind and the same schema.
 /// </summary>

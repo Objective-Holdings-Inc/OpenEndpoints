@@ -20,7 +20,7 @@ using TUnit.Core;
 namespace OpenEndpoints.Tests;
 
 /// <summary>
-/// What this library owns of REST authentication for an anonymous operation (issue #51): an
+/// What this library owns of REST authentication for an anonymous operation (issue OpenEndpoints-archive#51): an
 /// endpoint with <c>Roles</c> null is mapped allow-anonymous and one with roles requires them. The
 /// judgment of an <c>Authorization</c> header (a missing, malformed or refused token) belongs to
 /// the host's authentication handler; <c>docs/rest-authentication.md</c> states that contract. The

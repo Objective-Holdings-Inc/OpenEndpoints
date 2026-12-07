@@ -6,7 +6,7 @@ using TUnit.Core;
 namespace OpenEndpoints.Generator.Tests;
 
 /// <summary>
-/// The anonymous-operation marker (spec catalog.md OT-CAT-120 and OT-CAT-121, issue #51): the
+/// The anonymous-operation marker (spec catalog.md OT-CAT-120 and OT-CAT-121, issue OpenEndpoints-archive#51): the
 /// emitter writes <c>security: { "anonymous": true }</c> on an operation the contract marks with
 /// <c>IsAnonymous</c> and on nothing else, and refuses at generation time what the catalog check
 /// refuses.

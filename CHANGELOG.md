@@ -7,36 +7,36 @@ plus a beta number once the `beta` branch exists.
 
 ### Added
 
-- Generated runtime (S6, #20): with `OpenEndpointsRuntime=true` the generator writes the codec of
+- Generated runtime (S6, OpenEndpoints-archive#20): with `OpenEndpointsRuntime=true` the generator writes the codec of
   every JSON request body and response (the OpenTransport serialization core, D10), one request
   delegate per endpoint (route, query, header and form binding in each kind's one wire text, the
   validator, the handler, the result through the codec; refused input answers the declared 422
   `ValidationError`), and the `AddOpenEndpoints()` / `MapOpenEndpoints()` pair, plus
   `MapOpenEndpointsDocument(pattern)` when the document is on. Binding failures the generator can see are `OE0301` and `OE0302`.
 - `AddOpenEndpointsCore()` adds options, the exception handler and problem details without
-  scanning an assembly (#20).
+  scanning an assembly (OpenEndpoints-archive#20).
 - The dynamic registration path is a feature switch (`OpenEndpoints.DynamicRegistration.IsSupported`);
-  the runtime package's build targets turn it off for trimmed and AOT publishes (#20).
+  the runtime package's build targets turn it off for trimmed and AOT publishes (OpenEndpoints-archive#20).
 - The AOT publish smoke (`tests/OpenEndpoints.AotSmoke`) serves every endpoint kind and the
   embedded document and checks each body against the generated document (D8 guard
-  `PublishedBinaryServesEveryEndpointKind`), and runs in CI (#20).
+  `PublishedBinaryServesEveryEndpointKind`), and runs in CI (OpenEndpoints-archive#20).
 - `OpenEndpointsOptions.IsWriteConflict` recognizes a host's store write conflict (409
-  `record-changed`, no store text) (#31, #13).
+  `record-changed`, no store text) (OpenEndpoints-archive#31, OpenEndpoints-archive#13).
 - `MapOpenEndpointsDocument(pattern, json)` and `MapOpenEndpointsDocument(pattern, utf8)` serve a
-  document held in the assembly with a strong ETag and 304 (#20, #24).
-- Compile-time merge embedding (S10, #24): `OpenEndpointsMergeEmbed=true` compiles the merged
+  document held in the assembly with a strong ETag and 304 (OpenEndpoints-archive#20, OpenEndpoints-archive#24).
+- Compile-time merge embedding (S10, OpenEndpoints-archive#24): `OpenEndpointsMergeEmbed=true` compiles the merged
   `openapi.json` into the gateway as `OpenEndpointsMergedDocument.Utf8`, byte-identical to the
   file; the gateway sample serves it.
-- `OEM0004`: a merge input that exists but cannot be read (#43).
+- `OEM0004`: a merge input that exists but cannot be read (OpenEndpoints-archive#43).
 - Endpoint invoke telemetry: the `OpenEndpoints` activity source and meter
-  (`openendpoints.endpoint.duration`), see `docs/telemetry.md` (#12).
+  (`openendpoints.endpoint.duration`), see `docs/telemetry.md` (OpenEndpoints-archive#12).
 - `Scripts/Release.cs`: the beta numbering and the production beta-tag check the release
-  workflows run, and a local dry-run into a folder feed (#26).
+  workflows run, and a local dry-run into a folder feed (OpenEndpoints-archive#26).
 - `benchmarks/OpenEndpoints.Benchmarks` (micro and open-loop load harness) and deterministic
-  allocation gates for static serving and merge (#25).
+  allocation gates for static serving and merge (OpenEndpoints-archive#25).
 - The emitted duplex hub catalog is pinned against the spec fixture
-  `conformance/catalog/duplex-hub.catalog.json` (#41).
-- The anonymous-operation marker (#51, spec OT-CAT-120 and OT-CAT-121, rules of spec commit
+  `conformance/catalog/duplex-hub.catalog.json` (OpenEndpoints-archive#41).
+- The anonymous-operation marker (OpenEndpoints-archive#51, spec OT-CAT-120 and OT-CAT-121, rules of spec commit
   `4e2fc8f8d74ee4cd85a4efb125c760b6139e874c`): a hub operation sets `IsAnonymous => true` and the
   catalog carries `security: { "anonymous": true }` on it and on no other operation (never inferred
   from `Roles`). A `push` is `OE0035`, an operation of a record hub `OE0036`, and an anonymous
@@ -44,42 +44,42 @@ plus a beta number once the `beta` branch exists.
   `conformance/catalog/anonymous.catalog.json`. The OpenAPI document and the REST mapping of an
   endpoint with `Roles` null were already `security: []` and allow-anonymous; the host contract for
   the `Authorization` header is `docs/rest-authentication.md`.
-- Agent skills `karpathy-guidelines` and `openendpoints-csharp-coding-standards` (#10).
+- Agent skills `karpathy-guidelines` and `openendpoints-csharp-coding-standards` (OpenEndpoints-archive#10).
 - `Scripts/BannedTerms.cs` first fails on a banned package id (`FluentAssertions` and every id that
   starts with it) in a tracked project, props, targets, `packages.lock.json` or `#:package`
   directive, with or without the term pattern; `--packages-only` runs that check alone, and CI runs
   it on every build.
 - `Scripts/BannedTerms.cs` also bans `JsonSchema.Net`, `JsonPointer.Net` and `Json.More.Net` (Open
-  Source Maintenance Fee licence), with gate tests for each (spec issue #87).
+  Source Maintenance Fee licence), with gate tests for each (spec issue OpenTransport-archive#87).
 - `docs/readiness-first-hubs.md`: what catalog format 1.0 can and cannot yet describe for the
-  first consumer hubs (#27).
+  first consumer hubs (OpenEndpoints-archive#27).
 
 ### Changed
 
 - The generator and merge tests validate with Corvus.Text.Json.Validator 5.8.14 (Apache-2.0, test-only)
   instead of JsonSchema.Net; the harness no longer rewrites a trailing `$` in a parameter pattern to
-  `\z`, because the validator reads patterns as ECMA-262 (spec issue #87).
+  `\z`, because the validator reads patterns as ECMA-262 (spec issue OpenTransport-archive#87).
 - A validator failure answers the `ValidationError` problem (type and title `ValidationError`,
-  422), the same vocabulary as a returned `ValidationError` (#34).
+  422), the same vocabulary as a returned `ValidationError` (OpenEndpoints-archive#34).
 - `ProcessException` with detail off answers a fixed title and detail per status, never the
-  exception's type or message (#30).
+  exception's type or message (OpenEndpoints-archive#30).
 - The `DetailedErrors` default (`IsDevelopment()`) runs before every host options callback, so a
-  host setting wins whether it is registered before or after (#33).
-- The FluentValidation adapter runs every registered `IValidator<T>` and merges their fields (#35).
-- `CA2225` and `CA1065` are suppressed only at the union members that need them (#32).
+  host setting wins whether it is registered before or after (OpenEndpoints-archive#33).
+- The FluentValidation adapter runs every registered `IValidator<T>` and merges their fields (OpenEndpoints-archive#35).
+- `CA2225` and `CA1065` are suppressed only at the union members that need them (OpenEndpoints-archive#32).
 - A merge source that names an unregistered document kind is `OEM1012` naming the source and the
-  kind; content is no longer used to guess a kind (#23).
-- Console and MSBuild merge diagnostics escape control characters (#43).
+  kind; content is no longer used to guess a kind (OpenEndpoints-archive#23).
+- Console and MSBuild merge diagnostics escape control characters (OpenEndpoints-archive#43).
 - The extract task refuses an output under a symbolic-link folder anywhere below the project
-  folder (#43).
+  folder (OpenEndpoints-archive#43).
 - A hub operation whose transports break OT-CAT-061 is `OE0034 invalid-transports`, naming the
   operation, its shape, its transports and the legal set; it was `OE0031 ... must be a constant`.
 - `decimal` and `System.Numerics.Decimal128` members are described as the spec's `decimal128`
   kind (`type: number`, `format: decimal128`, `x-opentransport-kind`, `x-opentransport-exact`); a
-  `decimal` was `format: decimal` and `Decimal128` an empty object. With OpenTransport.NET #180 a
+  `decimal` was `format: decimal` and `Decimal128` an empty object. With OpenTransport.NET-archive#180 a
   C# `decimal` is the `decimal128` slot in the catalog and the generated codecs (exact write,
   scale kept, `Range` refusal outside `System.Decimal`), pinned by `DecimalWireTests` and the AOT
-  smoke (#46).
+  smoke (OpenEndpoints-archive#46).
 - Route, query, header and form values are read in the form the document gives them: an integer
   enum by its member values (`?view=1`; a name is refused), a `JsonStringEnumConverter` enum by
   name, and every scalar in its kind's one wire text through the OpenTransport readers (`decimal`
@@ -94,20 +94,20 @@ plus a beta number once the `beta` branch exists.
 - A second embedded merged document is `OE0022 merged-document-not-single` (it borrowed `OE0009`).
 - `Scripts/Release.cs` passes every process argument on its own, refuses a `--rev` that starts
   with `-` and a `--feed` holding `"` or `;`; the beta workflow checks the version it computes.
-- Every package carries the repository README (#37).
-- CI checks out the spec repository and OpenTransport.NET at pinned commits (#45).
+- Every package carries the repository README (OpenEndpoints-archive#37).
+- CI checks out the spec repository and OpenTransport.NET at pinned commits (OpenEndpoints-archive#45).
 
 ### Fixed
 
 - Merge on Windows: a drive root (`C:\`) lost its separator and became `C:`, which is relative to
   the current folder of that drive, so every merge input was looked up under the current folder
   (`OEM0002`) and the output folder was created there. The root is now kept whole, and on Windows
-  the allowed-root check ignores the case of ASCII letters only (#57).
+  the allowed-root check ignores the case of ASCII letters only (OpenEndpoints-archive#57).
 - `OpenEndpoints.Packaging.Tests` clear the read-only attribute git sets on its object files
-  before they delete their scratch repository, so the tests pass on Windows (#58).
+  before they delete their scratch repository, so the tests pass on Windows (OpenEndpoints-archive#58).
 
 ### Removed
 
-- `ConfigureEndpoints(params Assembly[])` and its `Assembly.GetTypes` scan (#20).
-- The `RavenDB.Client` dependency of the runtime package (#31, #13).
-- `IApiDocumentKind.Recognizes` (#23).
+- `ConfigureEndpoints(params Assembly[])` and its `Assembly.GetTypes` scan (OpenEndpoints-archive#20).
+- The `RavenDB.Client` dependency of the runtime package (OpenEndpoints-archive#31, OpenEndpoints-archive#13).
+- `IApiDocumentKind.Recognizes` (OpenEndpoints-archive#23).

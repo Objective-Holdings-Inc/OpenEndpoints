@@ -7,7 +7,7 @@ using TUnit.Core.Enums;
 namespace OpenEndpoints.Merge.Tests;
 
 /// <summary>
-/// The root handling of <see cref="PathScope"/> (#57). The pure part runs on every platform with the
+/// The root handling of <see cref="PathScope"/> (OpenEndpoints-archive#57). The pure part runs on every platform with the
 /// path and the root as Windows reports them (<c>Path.GetFullPath</c>, then <c>Path.GetPathRoot</c>),
 /// so a Windows root is tested on Linux too. The Windows-only part runs the real code from another
 /// current folder: a drive root that loses its separator (<c>C:</c>) is relative to the current

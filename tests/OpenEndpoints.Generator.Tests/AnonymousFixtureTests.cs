@@ -6,7 +6,7 @@ namespace OpenEndpoints.Generator.Tests;
 
 /// <summary>
 /// Pins the emitter against the spec fixture <c>conformance/catalog/anonymous.catalog.json</c>
-/// (issue #51, OT-CAT-120 and OT-CAT-121): the hubs and the service members the emitter writes for
+/// (issue OpenEndpoints-archive#51, OT-CAT-120 and OT-CAT-121): the hubs and the service members the emitter writes for
 /// the equivalent contract equal the fixture key by key. The fixture's own operations of a service
 /// (Ping, Register, Status) have no authoring surface here: a service writes <c>operations: []</c>,
 /// so they are not compared.
@@ -199,7 +199,7 @@ public sealed class AnonymousFixtureTests
     }
 
     // The one fixture type the contract above does not write: SignUp is the request of Register,
-    // an operation of the service itself (issue #54), which has no authoring surface here.
+    // an operation of the service itself (issue OpenEndpoints-archive#54), which has no authoring surface here.
     [Test]
     public async Task TheFixtureTypesTheEmitterDoesNotWriteAreExactlySignUp()
     {
