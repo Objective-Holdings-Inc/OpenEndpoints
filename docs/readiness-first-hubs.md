@@ -5,10 +5,10 @@ first consuming application, measured on 2026-12-05 by running the emitter on sm
 reproductions of their shapes. No consumer source was changed or copied: the reproductions carry
 the same member kinds and operation shapes under invented names.
 
-Inputs: OpenEndpoints `wp/first-surface`, OpenTransport.NET `8ac3e09` (generator core, codec
-runtime), spec repository `dc9def5` (`conformance/catalog/duplex-hub.catalog.json`); the decimal
-rows were rerun on 2026-12-06 with OpenTransport.NET `5b83309` (OpenTransport.NET-archive#180 merged) and the spec at
-`ac15fd8` (P81).
+Inputs: OpenEndpoints `wp/first-surface`, OpenTransport.NET `c0f6a47` (generator core, codec
+runtime), spec repository `eb30113` (`conformance/catalog/duplex-hub.catalog.json`); the decimal
+rows were rerun on 2026-12-06 with OpenTransport.NET `08ab229` (OpenTransport.NET-archive#180 merged) and the spec at
+`e01caee` (P81).
 
 ## The three hubs
 
@@ -40,7 +40,7 @@ contracts of the same service (nullable start and result dates), so the probe in
 1. **`decimal` is the `decimal128` kind** (resolved). The owner's answer (the design lock wins:
    money is `decimal128`, a real JSON number; no separate `decimal` kind) and the spec note P81
    make a C# `decimal` a second C# type of the `decimal128` slot, converted at the edge.
-   OpenTransport.NET-archive#180 (merged at `5b83309`) carries the mapping in the generator core that
+   OpenTransport.NET-archive#180 (merged at `08ab229`) carries the mapping in the generator core that
    OpenEndpoints compiles in, so the catalog says `decimal128`, `nullable<decimal128>` and
    `list<decimal128>`, and the generated codecs write the datum exactly with its scale and refuse
    on read, with `Range`, a datum outside `System.Decimal` (`1E+3`, 2^96, `1E-29`). Pinned by
