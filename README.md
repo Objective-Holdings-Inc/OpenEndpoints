@@ -28,7 +28,7 @@ so a gateway's merged document is also a build product.
 | `src/OpenEndpoints.Merge.Yarp` | the YARP renderer of the route table |
 | `tests/` | TUnit tests and the AOT publish smoke |
 | `benchmarks/OpenEndpoints.Benchmarks` | micro and load harness (scratch measurements, not gates) |
-| `samples/` | `Sample.Orders`, `Sample.Chat` and `Sample.Gateway` |
+| `samples/` | `Sample.Orders`, `Sample.Chat`, `Sample.Gateway` and `Sample.Connectors` (a catalog producer) |
 | `docs/` | design notes and ADRs |
 | `DESIGN-LOCK.md` | decisions that change only with the owner's say-so |
 
@@ -43,7 +43,8 @@ relative to the project (`OpenEndpointsDocumentOutput`, for example
 `docs/aot-baseline.md`. Schema naming shared with OpenTransport is in
 `docs/schema-conventions.md`. The anonymous operation and the host's part of REST authentication
 are in `docs/rest-authentication.md`. Merge rules are in `docs/merge-rules.md`. The proxy-neutral
-route table is in `docs/route-table.md`. The optional `openendpoints.profile.json` (see
+route table is in `docs/route-table.md`. Writing a catalog producer (format 1.0, `samples/Sample.Connectors`) is in
+`docs/catalog-producer.md`; moving a precursor-dialect producer is in `docs/migrating-a-catalog-producer.md`. The optional `openendpoints.profile.json` (see
 `docs/profile.md`) is AdditionalFiles: info, servers, naming, type map, extra schemas and
 security schemes.
 

@@ -60,7 +60,7 @@ public sealed class DuplexHubFixtureTests
         public sealed record AccountAuthorize : AccountStreamMessage
         {
             [DataMember] public required Guid AccountId { get; init; }
-            [DataMember] public required string AuthorizeUrl { get; init; }
+            [DataMember] public required Uri AuthorizeUrl { get; init; }
         }
 
         [System.ComponentModel.Description("The client asks to connect a new account.")]

@@ -7,6 +7,13 @@ plus a beta number once the `beta` branch exists.
 
 ### Added
 
+- `samples/Sample.Connectors`, a sample catalog producer (format 1.0: one service, one hub, one `duplex`
+  operation `v1/connectors/stream`, a union of six cases) that equals the spec's duplex fixture and passes
+  `SpecAssert`; `docs/catalog-producer.md`; `docs/migrating-a-catalog-producer.md` lists what a consuming
+  application's precursor-dialect producer swaps and what it cannot yet describe (OpenEndpoints#13). The
+  precursor dialect is refused by `SpecAssert` and by the merge reader (`OEM1106`). The URL member of the
+  union, `AccountAuthorize.AuthorizeUrl`, is a `System.Uri` (the `uri` kind, spec `a60e383`, OpenTransport.NET
+  `f0ad18a`) with no analyzer suppression; `DuplexHubFixtureTests` declares it the same way (OpenEndpoints#39).
 - Generated runtime (S6, OpenEndpoints-archive#20): with `OpenEndpointsRuntime=true` the generator writes the codec of
   every JSON request body and response (the OpenTransport serialization core, D10), one request
   delegate per endpoint (route, query, header and form binding in each kind's one wire text, the

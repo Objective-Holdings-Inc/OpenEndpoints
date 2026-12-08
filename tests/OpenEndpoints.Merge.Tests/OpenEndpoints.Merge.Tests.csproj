@@ -33,6 +33,7 @@
   <ItemGroup>
     <Compile Include="../Shared/RepoRoot.cs" Link="Shared/RepoRoot.cs" />
     <Compile Include="../Shared/CompiledSchema.cs" Link="Shared/CompiledSchema.cs" />
+    <Compile Include="../Shared/PrecursorCatalog.cs" Link="Shared/PrecursorCatalog.cs" />
     <Using Include="OpenEndpoints.TestSupport" />
   </ItemGroup>
 </Project>

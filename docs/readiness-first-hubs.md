@@ -10,13 +10,16 @@ runtime), spec repository `eb30113` (`conformance/catalog/duplex-hub.catalog.jso
 rows were rerun on 2026-12-06 with OpenTransport.NET `08ab229` (OpenTransport.NET-archive#180 merged) and the spec at
 `e01caee` (P81); the session-only rows were added on 2026-12-07 against the spec at `b0c1f42` and
 OpenTransport.NET `391b9f5`; the `uri` rows were added on 2026-12-08 against the spec at `5728bc4` and OpenTransport.NET
-`f0ad18a` (OpenEndpoints#35).
+`f0ad18a` (OpenEndpoints#35). The decimal rows were rerun on 2026-12-07 on the rewritten histories (OpenEndpoints
+`59d9837`, OpenTransport.NET `6b7fc05`, spec `ef8cf4e`): the decimal tests pass there (OpenEndpoints#17). The producer sample
+(OpenEndpoints#13) and its `uri` member were checked on 2026-12-08 against the spec at `a60e383` (the duplex fixture models
+`authorizeUrl` as `uri`) and OpenTransport.NET `f0ad18a` (OpenEndpoints#39).
 
 ## The three hubs
 
 | Hub (neutral name) | Shapes | Member kinds |
 | --- | --- | --- |
-| accounts-connector hub | one `duplex` operation, the same union on both directions | union of six object cases, two enums, `uuid`, nullable `uuid`, `list<object>`, `int64` |
+| accounts-connector hub | one `duplex` operation, the same union on both directions | union of six object cases, two enums, `uuid`, nullable `uuid`, `uri`, `list<object>`, `int64` |
 | catalog hub | two unary lookups and a search, one server stream | `decimal` and nullable `decimal`, `datetime` and nullable `datetime`, `uuid`, a tagged event record |
 | coverage hub | one server stream plus request records | `uuid`, `list<uuid>`, nullable `uuid`, nullable `datetime` |
 
@@ -29,7 +32,7 @@ contracts of the same service (nullable start and result dates), so the probe in
 
 | Kind or shape | Catalog 1.0 (`services` and `types`) | OpenAPI 3.2 document | Generated REST runtime | Evidence |
 | --- | --- | --- | --- | --- |
-| `duplex` operation, union request and response | yes, key-for-key equal to the spec fixture | n/a (session only) | n/a | `DuplexHubFixtureTests` (3 tests, services and types) |
+| `duplex` operation, union request and response, a `uri` member (`System.Uri`, no suppression) | yes, key-for-key equal to the spec fixture; written by a real build of `samples/Sample.Connectors` and accepted by `SpecAssert` | n/a (session only) | n/a | `DuplexHubFixtureTests`; `ProducerSampleTests` (`docs/catalog-producer.md`) |
 | union of object cases, enums, `uuid`, nullable `uuid`, `list<T>`, `int64` | yes | yes | yes | fixture test; `RuntimeEmissionTests`; AOT smoke |
 | hub `security.roles` | yes, on the hub | n/a | n/a | fixture test |
 | unary, server-stream operations, `uuid` path parameter | yes, when the transports are `rest`, `websocket`, `webtransport` | yes | yes (REST) | probe: `Get` unary `items/{id}` with `{"name":"id","type":"uuid"}`, `Search`, `Stream` server-stream |

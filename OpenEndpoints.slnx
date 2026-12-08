@@ -27,6 +27,7 @@
   <Folder Name="/samples/">
     <Project Path="samples/Sample.Orders/Sample.Orders.csproj" />
     <Project Path="samples/Sample.Chat/Sample.Chat.csproj" />
+    <Project Path="samples/Sample.Connectors/Sample.Connectors.csproj" />
     <Project Path="samples/Sample.Gateway/Sample.Gateway.csproj" />
   </Folder>
 </Solution>

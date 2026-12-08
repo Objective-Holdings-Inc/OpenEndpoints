@@ -24,6 +24,10 @@
       Include="../../samples/Sample.Chat/Sample.Chat.csproj"
       ReferenceOutputAssembly="false"
     />
+    <ProjectReference
+      Include="../../samples/Sample.Connectors/Sample.Connectors.csproj"
+      ReferenceOutputAssembly="false"
+    />
     <ProjectReference Include="../../samples/Sample.Gateway/Sample.Gateway.csproj" />
   </ItemGroup>
   <PropertyGroup>
@@ -44,6 +48,7 @@
   </Target>
   <ItemGroup Condition="'$(OpenTransportSpec)' != ''">
     <ProjectReference Include="$(OpenTransportSpec)/src/OpenTransport.Validation/OpenTransport.Validation.csproj" />
+    <ProjectReference Include="$(OpenTransportSpec)/src/OpenTransport.Validation.Testing/OpenTransport.Validation.Testing.csproj" />
   </ItemGroup>
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
@@ -61,6 +66,7 @@
   <ItemGroup>
     <Compile Include="../Shared/RepoRoot.cs" Link="Shared/RepoRoot.cs" />
     <Compile Include="../Shared/CompiledSchema.cs" Link="Shared/CompiledSchema.cs" />
+    <Compile Include="../Shared/PrecursorCatalog.cs" Link="Shared/PrecursorCatalog.cs" />
     <Using Include="OpenEndpoints.TestSupport" />
   </ItemGroup>
 </Project>

@@ -104,6 +104,23 @@ public sealed class CatalogMergeTests
             .IsTrue();
     }
 
+    [Test]
+    public async Task PrecursorDialectCatalog_IsRefused()
+    {
+        var input = SampleDocuments.FromJson(
+            "precursor",
+            DocumentKindNames.OpenTransport,
+            PrecursorCatalog.Json
+        );
+        var result = new MergeEngine(SampleDocuments.Options()).Merge([input]);
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert.That(result.Catalog).IsNull();
+        var refusal = result.Report.Diagnostics.Single(static d =>
+            d.Code == OemCodes.CatalogFormat
+        );
+        await Assert.That(refusal.Location).IsEqualTo("/format");
+    }
+
     // One catalog with the service "chat": the operation carries `securityMember` after its problems.
     private static string Hub(string securityMember) =>
         """
