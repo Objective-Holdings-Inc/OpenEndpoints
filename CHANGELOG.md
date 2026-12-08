@@ -83,6 +83,8 @@ release train of OpenTransport.NET.
 
 ### Changed
 
+- The package id of the merge tool is `OpenEndpoints.Merge.Tool` (it was `openendpoints-merge`, outside the reserved
+  id prefix `OpenEndpoints.`); the command a user types is still `openendpoints-merge` (OpenEndpoints#43).
 - The generator and merge tests validate with Corvus.Text.Json.Validator 5.8.14 (Apache-2.0, test-only)
   instead of JsonSchema.Net; the harness no longer rewrites a trailing `$` in a parameter pattern to
   `\z`, because the validator reads patterns as ECMA-262 (spec issue OpenTransport-archive#87).

@@ -2,6 +2,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>openendpoints-merge</AssemblyName>
+    <PackageId>OpenEndpoints.Merge.Tool</PackageId>
     <RootNamespace>OpenEndpoints.Merge.Tool</RootNamespace>
     <Description>
       CLI for OpenEndpoints.Merge. Reads merge.json, writes a merged OpenAPI 3.2 document,
