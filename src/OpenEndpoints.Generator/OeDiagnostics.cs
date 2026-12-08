@@ -128,6 +128,12 @@ internal static class OeDiagnostics
         "route-collision: '{0}' is a hub operation that lists no rest and answers 405 at '{1}', which is also {2}; OT-CAT-061: its composed path is still a route that no other operation may take"
     );
 
+    internal static readonly DiagnosticDescriptor InvalidParameterType = Create(
+        "OE0039",
+        "A hub operation path parameter is not of a kind with a canonical text in a path",
+        "invalid-parameter-type: '{0}' path parameter '{1}' is of type {2}; OT-CAT-062: a path parameter is a boolean, string, uuid, date, time, datetime, an integer kind or an enum, never nullable"
+    );
+
     internal static readonly DiagnosticDescriptor AnonymousOnPush = Create(
         "OE0035",
         "A push operation is marked anonymous",

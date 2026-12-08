@@ -616,6 +616,12 @@ internal static class OpenApiDocumentBuilder
             json.String(schema.Pattern);
         }
 
+        if (schema.MaxLength is not null)
+        {
+            json.Name("maxLength");
+            json.RawNumber(schema.MaxLength);
+        }
+
         if (schema.ContentEncoding is not null)
         {
             json.Name("contentEncoding");

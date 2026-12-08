@@ -55,6 +55,9 @@ internal sealed class SchemaRef
     /// <summary><c>pattern</c>: the one text of a string kind (uuid, date, time, datetime).</summary>
     internal string? Pattern { get; private set; }
 
+    /// <summary><c>maxLength</c> as JSON number text (the uri kind's bound in UTF-8 bytes of an ASCII text).</summary>
+    internal string? MaxLength { get; private set; }
+
     /// <summary><c>minimum</c> as JSON number text (an integer kind's range).</summary>
     internal string? Minimum { get; private set; }
 
@@ -113,6 +116,7 @@ internal sealed class SchemaRef
                 kind,
                 pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}(Z|[+-][0-9]{2}:[0-9]{2})$"
             ),
+            "uri" => Projection("string", "uri", kind, pattern: URI_PATTERN, maxLength: "8192"),
             "bytes" => new SchemaRef("primitive")
             {
                 Type = "string",
@@ -121,6 +125,15 @@ internal sealed class SchemaRef
             },
             _ => null,
         };
+
+    /// <summary>
+    /// The <c>pattern</c> of the <c>uri</c> kind: the grammar of <c>number-text.md</c> section 9 as an
+    /// ECMA-262 expression, the <c>openapi.schema.pattern</c> of <c>uri</c> in the spec's
+    /// <c>slots.json</c> (<c>SlotProjectionTests</c> compares it with the file).
+    /// </summary>
+    private const string URI_PATTERN = """
+        ^(?![\s\S]*\n)(?!(?:[Dd][Aa][Tt][Aa]|[Ff][Ii][Ll][Ee]|[Mm][Aa][Ii][Ll][Tt][Oo]|[Nn][Ee][Tt]\.[Pp][Ii][Pp][Ee]|[Nn][Ee][Ww][Ss]|[Uu][Uu][Ii][Dd]|[Vv][Ss][Mm][Aa][Cc][Rr][Oo][Ss]):)[A-Za-z][A-Za-z0-9+\-.]{1,63}://(?:\[(?:(?:[0-9A-Fa-f]{1,4}:){6}(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]|[0-9])(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]|[0-9])){3})|::(?:[0-9A-Fa-f]{1,4}:){5}(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]|[0-9])(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]|[0-9])){3})|(?:[0-9A-Fa-f]{1,4})?::(?:[0-9A-Fa-f]{1,4}:){4}(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]|[0-9])(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]|[0-9])){3})|(?:(?:[0-9A-Fa-f]{1,4}:){0,1}[0-9A-Fa-f]{1,4})?::(?:[0-9A-Fa-f]{1,4}:){3}(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]|[0-9])(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]|[0-9])){3})|(?:(?:[0-9A-Fa-f]{1,4}:){0,2}[0-9A-Fa-f]{1,4})?::(?:[0-9A-Fa-f]{1,4}:){2}(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]|[0-9])(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]|[0-9])){3})|(?:(?:[0-9A-Fa-f]{1,4}:){0,3}[0-9A-Fa-f]{1,4})?::[0-9A-Fa-f]{1,4}:(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]|[0-9])(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]|[0-9])){3})|(?:(?:[0-9A-Fa-f]{1,4}:){0,4}[0-9A-Fa-f]{1,4})?::(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]|[0-9])(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]|[0-9])){3})|(?:(?:[0-9A-Fa-f]{1,4}:){0,5}[0-9A-Fa-f]{1,4})?::[0-9A-Fa-f]{1,4}|(?:(?:[0-9A-Fa-f]{1,4}:){0,6}[0-9A-Fa-f]{1,4})?::)\]|(?![A-Za-z0-9.-]{254})[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*)(?::(?:0+|0*(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])))?(?:/(?:[A-Za-z0-9\-._~!$&'()*+,;=:@]|%[0-9A-Fa-f][0-9A-Fa-f])*)*(?:\?(?:(?:[A-Za-z0-9\-._~!$&'()*+,;=:@]|%[0-9A-Fa-f][0-9A-Fa-f])|[/?])*)?(?:#(?:(?:[A-Za-z0-9\-._~!$&'()*+,;=:@]|%[0-9A-Fa-f][0-9A-Fa-f])|[/?])*)?$
+        """;
 
     /// <summary>The <c>decimal128</c> projection (a C# <c>decimal</c> and <c>Decimal128</c>, D11, D12).</summary>
     internal static SchemaRef Decimal128() => Slot("decimal128")!;
@@ -141,13 +154,15 @@ internal sealed class SchemaRef
         string? format,
         string kind,
         bool exact = false,
-        string? pattern = null
+        string? pattern = null,
+        string? maxLength = null
     ) =>
         new SchemaRef("primitive")
         {
             Type = type,
             Format = format,
             Pattern = pattern,
+            MaxLength = maxLength,
             WireKind = kind,
             Exact = exact,
         };
@@ -235,6 +250,7 @@ internal sealed class SchemaRef
             WireKind = WireKind,
             Exact = Exact,
             Pattern = Pattern,
+            MaxLength = MaxLength,
             Minimum = Minimum,
             Maximum = Maximum,
             ContentEncoding = ContentEncoding,

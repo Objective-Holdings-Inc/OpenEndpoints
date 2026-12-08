@@ -9,7 +9,8 @@ Inputs: OpenEndpoints `wp/first-surface`, OpenTransport.NET `c0f6a47` (generator
 runtime), spec repository `eb30113` (`conformance/catalog/duplex-hub.catalog.json`); the decimal
 rows were rerun on 2026-12-06 with OpenTransport.NET `08ab229` (OpenTransport.NET-archive#180 merged) and the spec at
 `e01caee` (P81); the session-only rows were added on 2026-12-07 against the spec at `b0c1f42` and
-OpenTransport.NET `391b9f5`.
+OpenTransport.NET `391b9f5`; the `uri` rows were added on 2026-12-08 against the spec at `5728bc4` and OpenTransport.NET
+`f0ad18a` (OpenEndpoints#35).
 
 ## The three hubs
 
@@ -36,6 +37,7 @@ contracts of the same service (nullable start and result dates), so the probe in
 | `DateTimeOffset`, nullable | `datetime` | `string`, `date-time` | codec | probe |
 | `DateOnly`, nullable | `date` | `string`, `date` | codec | probe |
 | `IReadOnlyList<Guid>` | `list<uuid>` | `array` of `uuid` | codec | probe |
+| `Uri`, nullable, `IReadOnlyList<Uri>` | `uri`, `nullable<uri>`, `list<uri>` (spec OT-WIRE-420 to 422) | `string`, `format: uri`, the pattern of the grammar, `maxLength: 8192` | codec | `UriKindTests`, `SlotProjectionTests`; a `Uri` is never a path parameter (`OE0039`), a map key (`OTS0026`) or a client default (`OTS0036`) |
 
 ## Gaps
 

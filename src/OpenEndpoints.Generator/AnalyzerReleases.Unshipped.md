@@ -27,6 +27,7 @@ OE0035 | OpenEndpoints.OpenApi | Error | anonymous-on-push
 OE0036 | OpenEndpoints.OpenApi | Error | anonymous-on-record
 OE0037 | OpenEndpoints.OpenApi | Error | anonymous-with-roles
 OE0038 | OpenEndpoints.OpenApi | Error | route-collision
+OE0039 | OpenEndpoints.OpenApi | Error | invalid-parameter-type
 OE0301 | OpenEndpoints.OpenApi | Error | parameter-not-bindable
 OE0302 | OpenEndpoints.OpenApi | Error | request-not-constructible
 OTS0001 | OpenTransport.Serialization | Error | contract-missing

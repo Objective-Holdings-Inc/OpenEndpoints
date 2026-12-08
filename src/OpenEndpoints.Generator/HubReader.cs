@@ -600,7 +600,7 @@ internal static class HubReader
             }
 
             var expression = TypeExpressions.From(match.Type);
-            if (expression is InvalidExpr || !IsPathKind(expression))
+            if (expression is InvalidExpr)
             {
                 diagnostics.Add(
                     OeDiagnostics.Error(
@@ -608,6 +608,21 @@ internal static class HubReader
                         location,
                         typeName,
                         "parameters"
+                    )
+                );
+                pathParameters = Array.Empty<HubPathParameter>();
+                return false;
+            }
+
+            if (!IsPathKind(expression, match.Type))
+            {
+                diagnostics.Add(
+                    OeDiagnostics.Error(
+                        OeDiagnostics.InvalidParameterType,
+                        location,
+                        typeName,
+                        brace,
+                        expression.Text
                     )
                 );
                 pathParameters = Array.Empty<HubPathParameter>();
@@ -645,7 +660,7 @@ internal static class HubReader
         return null;
     }
 
-    private static bool IsPathKind(TypeExpr expression) =>
+    private static bool IsPathKind(TypeExpr expression, ITypeSymbol symbol) =>
         expression switch
         {
             KindExpr kind => kind.Kind
@@ -665,7 +680,8 @@ internal static class HubReader
                     or "uint32"
                     or "uint64"
                     or "uint128",
-            NamedExpr { Arguments.Count: 0 } => true,
+            NamedExpr { Arguments.Count: 0 } => symbol
+                is INamedTypeSymbol { TypeKind: TypeKind.Enum },
             _ => false,
         };
 

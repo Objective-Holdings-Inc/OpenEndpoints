@@ -57,6 +57,15 @@ plus a beta number once the `beta` branch exists.
   `OE0038 route-collision`. The OpenAPI document does not name such an operation. The 53 session-only unary and
   server-stream operations of the first consuming application's catalog are describable
   (`docs/readiness-first-hubs.md`, gap 3).
+- A `uri` kind (OpenEndpoints#35, spec OT-WIRE-420 to 422 and OT-CAT-062, point P82, spec `5728bc4`,
+  OpenTransport.NET `f0ad18a19d52c946677eb7d7e61e89168e03bff7`): a member, nullable member or list item of
+  type `System.Uri` is the catalog kind `uri`, and its OpenAPI schema is the `openapi.schema` of `uri` in the
+  spec's `slots.json` (`type: string`, `format: uri`, the pattern of the grammar, `maxLength: 8192`,
+  `x-opentransport-kind: uri`), in a request body and a response; before, the REST document said
+  `format: uri` only. A `Uri` map key is `OTS0026 invalid-map-key` and a `Uri` client default is
+  `OTS0036 client-default-ineligible`, both from the generator core. A hub operation path parameter that is
+  not a boolean, string, uuid, date, time, datetime, integer kind or enum (a `Uri`, a `decimal`, a nullable,
+  a list, an object) is `OE0039 invalid-parameter-type` (OT-CAT-062); it was reported as `OE0031` before.
 - Agent skills `karpathy-guidelines` and `openendpoints-csharp-coding-standards` (OpenEndpoints-archive#10).
 - `Scripts/BannedTerms.cs` first fails on a banned package id (`FluentAssertions` and every id that
   starts with it) in a tracked project, props, targets, `packages.lock.json` or `#:package`

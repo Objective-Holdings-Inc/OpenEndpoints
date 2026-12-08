@@ -837,7 +837,7 @@ internal sealed class SchemaWalker
     /// <summary>
     /// The schema of a scalar: the spec slot projection of its OpenTransport kind
     /// (<see cref="SchemaRef.Slot"/>), so a body, a parameter and the wire agree on its one text.
-    /// Types with no kind keep a plain OpenAPI form.
+    /// A type with no kind is not a scalar here.
     /// </summary>
     private static SchemaRef? Primitive(ITypeSymbol type)
     {
@@ -865,22 +865,15 @@ internal sealed class SchemaWalker
                 "System.Numerics.Decimal128" => "decimal128",
                 "System.Guid" => "uuid",
                 "System.DateTimeOffset" => "datetime",
+                "System.Uri" => "uri",
                 "System.DateOnly" => "date",
                 "System.TimeOnly" => "time",
                 "byte[]" or "System.Byte[]" => "bytes",
                 _ => null,
             },
         };
-        if (kind is not null)
-        {
-            return SchemaRef.Slot(kind);
-        }
 
-        return naked.ToDisplayString() switch
-        {
-            "System.Uri" => SchemaRef.Primitive("string", "uri"),
-            _ => null,
-        };
+        return kind is null ? null : SchemaRef.Slot(kind);
     }
 
     private static ITypeSymbol UnwrapNullable(ITypeSymbol type, out bool nullable)

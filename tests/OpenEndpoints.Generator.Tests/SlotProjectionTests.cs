@@ -98,6 +98,7 @@ public sealed class SlotProjectionTests
             ("on", "DateOnly", "date"),
             ("clock", "TimeOnly", "time"),
             ("data", "byte[]", "bytes"),
+            ("link", "Uri", "uri"),
         ];
         var members = string.Join(
             "\n",
@@ -177,10 +178,10 @@ public sealed class SlotProjectionTests
             .IsEqualTo("18446744073709551615");
     }
 
-    private static bool Same(JsonElement actual, JsonElement expected) =>
+    internal static bool Same(JsonElement actual, JsonElement expected) =>
         JsonElement.DeepEquals(actual, expected);
 
-    private static JsonElement SlotProjection(string kind)
+    internal static JsonElement SlotProjection(string kind)
     {
         var root = typeof(SlotProjectionTests)
             .Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
