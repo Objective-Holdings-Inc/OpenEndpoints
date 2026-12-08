@@ -4,7 +4,7 @@ Typed ASP.NET endpoints whose **OpenAPI 3.2 document is generated at build time*
 service, and a tool that **merges the documents of many services** behind one reverse proxy into a
 single document and a proxy-neutral route table. C# only for now.
 
-Status: **pre-alpha, private**. Nothing is published.
+Status: **pre-release**. The source is public under the MIT license; no package is published yet. Packages are published by the release process in [docs/release.md of OpenTransport.NET](https://github.com/Objective-Holdings-Inc/OpenTransport.NET/blob/main/docs/release.md).
 
 ## Why
 
