@@ -1,7 +1,7 @@
 # Changelog
 
-All notable changes to this repository. Nothing is published yet: versions are the `VERSION` file
-plus a beta number once the `beta` branch exists.
+All notable changes to this repository. Nothing is published yet; the packages are released by the
+release train of OpenTransport.NET.
 
 ## Unreleased
 
@@ -37,8 +37,6 @@ plus a beta number once the `beta` branch exists.
 - `OEM0004`: a merge input that exists but cannot be read (OpenEndpoints-archive#43).
 - Endpoint invoke telemetry: the `OpenEndpoints` activity source and meter
   (`openendpoints.endpoint.duration`), see `docs/telemetry.md` (OpenEndpoints-archive#12).
-- `Scripts/Release.cs`: the beta numbering and the production beta-tag check the release
-  workflows run, and a local dry-run into a folder feed (OpenEndpoints-archive#26).
 - `benchmarks/OpenEndpoints.Benchmarks` (micro and open-loop load harness) and deterministic
   allocation gates for static serving and merge (OpenEndpoints-archive#25).
 - The emitted duplex hub catalog is pinned against the spec fixture
@@ -124,8 +122,6 @@ plus a beta number once the `beta` branch exists.
   binder and its codec read; `byte`, `ushort` and `uint` were `int32`. Enum values are written
   exactly (a `long` or `ulong` value outside `int` crashed the generator).
 - A second embedded merged document is `OE0022 merged-document-not-single` (it borrowed `OE0009`).
-- `Scripts/Release.cs` passes every process argument on its own, refuses a `--rev` that starts
-  with `-` and a `--feed` holding `"` or `;`; the beta workflow checks the version it computes.
 - Every package carries the repository README (OpenEndpoints-archive#37).
 - CI checks out the spec repository and OpenTransport.NET at pinned commits (OpenEndpoints-archive#45).
 
@@ -140,6 +136,9 @@ plus a beta number once the `beta` branch exists.
 
 ### Removed
 
+- The `release-beta` and `release-production` workflows, `Scripts/Release.cs` and its tests: they pushed this
+  repository's packages to nuget.org on their own. The release train of OpenTransport.NET packs and pushes all
+  the packages of the five repositories in lockstep behind an approval (OpenEndpoints#44).
 - `ConfigureEndpoints(params Assembly[])` and its `Assembly.GetTypes` scan (OpenEndpoints-archive#20).
 - The `RavenDB.Client` dependency of the runtime package (OpenEndpoints-archive#31, OpenEndpoints-archive#13).
 - `IApiDocumentKind.Recognizes` (OpenEndpoints-archive#23).

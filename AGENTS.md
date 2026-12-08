@@ -65,8 +65,9 @@ every C# write or edit, load `openendpoints-csharp-coding-standards` first.
 15. **No commercial or community-licensed test dependencies** (for example `FluentAssertions`) in
     any Objective-Holdings repository; `dotnet Scripts/BannedTerms.cs --packages-only` fails on a
     banned package id (CI runs it unconditionally).
-16. **No secrets** in the repository, ever. Registry keys live in repository secrets that the
-    owner adds; agents never create registry accounts or keys.
+16. **No secrets** in the repository, ever. The registry key lives only in the protected
+    environment of the release train of OpenTransport.NET, in no repository secret here; agents never
+    create registry accounts or keys.
 
 ## Commands
 
@@ -152,10 +153,10 @@ package with a stored login).
 
 ## Releases
 
-`main` is development and never publishes. `beta` publishes `X.Y.Z-beta.N` automatically;
-`production` is only ever fast-forwarded to a commit that already carries a beta tag. The `beta`
-and `production` branches do not exist until the first real package does. Publish steps run only
-when the registry secret exists. The repository stays private until the owner says otherwise.
+`main` is development and never publishes. This repository has no release workflow and no tags: its
+packages are packed, checked and published in lockstep with those of the other four repositories by the
+release train of OpenTransport.NET (`docs/release.md` there), at the commit pinned in that repository's
+`build/release-pins.txt`, behind an approval. The repository stays private until the owner says otherwise.
 
 ## Agent skills (process config — not coding MUSTS)
 
