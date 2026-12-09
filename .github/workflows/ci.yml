@@ -22,6 +22,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      HAS_TERMS: ${{ secrets.BANNED_TERMS != '' }}
     defaults:
       run:
         shell: bash
@@ -67,10 +69,13 @@ jobs:
       - name: Banned packages
         run: dotnet Scripts/BannedTerms.cs --packages-only
       - name: Banned terms
-        if: ${{ matrix.os == 'ubuntu-latest' && vars.BANNED_TERMS != '' }}
+        if: ${{ matrix.os == 'ubuntu-latest' && env.HAS_TERMS == 'true' }}
         env:
-          OE_BANNED_TERMS: ${{ vars.BANNED_TERMS }}
+          OE_BANNED_TERMS: ${{ secrets.BANNED_TERMS }}
         run: dotnet Scripts/BannedTerms.cs
+      - name: Banned terms (skipped, the pattern is not available)
+        if: ${{ matrix.os == 'ubuntu-latest' && env.HAS_TERMS != 'true' }}
+        run: echo "::notice::The banned-terms scan was skipped because the BANNED_TERMS secret is not available to this run (a pull request from a fork)."
       - name: Build
         run: dotnet build --configuration Release
       - name: Test
