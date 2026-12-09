@@ -39,22 +39,25 @@ jobs:
               exit 1
             fi
           done
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: OpenEndpoints
-      - uses: actions/checkout@v4
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Objective-Holdings-Inc/OpenTransport
           ref: ${{ vars.OPENTRANSPORT_SPEC_REF }}
           path: OpenTransport
-          token: ${{ github.token }}
-      - uses: actions/checkout@v4
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Objective-Holdings-Inc/OpenTransport.NET
           ref: ${{ vars.OPENTRANSPORT_NET_REF }}
           path: OpenTransport.NET
-          token: ${{ github.token }}
-      - uses: actions/setup-dotnet@v4
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: OpenEndpoints/global.json
       - name: Restore tools
