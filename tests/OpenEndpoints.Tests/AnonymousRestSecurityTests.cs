@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Infrastructure;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -13,6 +14,7 @@ using Microsoft.Extensions.Options;
 using OpenEndpoints.Endpoints;
 using OpenEndpoints.Enums;
 using OpenEndpoints.Interfaces;
+using OpenEndpoints.Runtime;
 using OpenEndpoints.StartupExtensions;
 using TUnit.Assertions;
 using TUnit.Core;
@@ -21,10 +23,11 @@ namespace OpenEndpoints.Tests;
 
 /// <summary>
 /// What this library owns of REST authentication for an anonymous operation (issue OpenEndpoints-archive#51): an
-/// endpoint with <c>Roles</c> null is mapped allow-anonymous and one with roles requires them. The
-/// judgment of an <c>Authorization</c> header (a missing, malformed or refused token) belongs to
-/// the host's authentication handler; <c>docs/rest-authentication.md</c> states that contract. The
-/// handler of these tests is a stand-in that accepts the one token <c>good</c>.
+/// endpoint with <c>Roles</c> null is mapped allow-anonymous and one with roles requires them. An
+/// anonymous endpoint also judges an <c>Authorization</c> header that is present (OT-SES-830): the
+/// form, and a failure of the host's authentication; the validation of the token belongs to the
+/// host's handler (<c>docs/rest-authentication.md</c>). The handler of these tests is a stand-in
+/// that accepts the one token <c>good</c> and fails every other header.
 /// </summary>
 public sealed class AnonymousRestSecurityTests
 {
@@ -84,13 +87,167 @@ public sealed class AnonymousRestSecurityTests
         await Assert.That(gated.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
 
+    // OT-SES-830: a header that is present is judged on an anonymous operation too. These cases run
+    // on a host with no authentication scheme, so only the form check can refuse them.
+    [Test]
+    [Arguments("Basic Zm9vOmJhcg==")]
+    [Arguments("Bearer")]
+    [Arguments("")]
+    [Arguments("bearer good")]
+    [Arguments("BEARER good")]
+    [Arguments("Bearer  good")]
+    [Arguments("Bearer\tgood")]
+    [Arguments("Bearer good, Bearer other")]
+    [Arguments("Bearer go od")]
+    [Arguments("Bearer =good")]
+    public async Task A_header_that_is_not_the_accepted_form_is_401_on_the_anonymous_operation(
+        string header,
+        CancellationToken cancellationToken = default
+    )
+    {
+        await using var app = await StartAsync(authentication: false, null, cancellationToken);
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/anonymous");
+        request.Headers.TryAddWithoutValidation("Authorization", header);
+
+        using var response = await client.SendAsync(request, cancellationToken);
+
+        await AssertUnauthenticated(response, cancellationToken);
+    }
+
+    [Test]
+    public async Task A_second_Authorization_header_is_401_on_the_anonymous_operation(
+        CancellationToken cancellationToken = default
+    )
+    {
+        await using var app = await StartAsync(authentication: false, null, cancellationToken);
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/anonymous");
+        request.Headers.TryAddWithoutValidation("Authorization", ["Bearer good", "Bearer good"]);
+
+        using var response = await client.SendAsync(request, cancellationToken);
+
+        await AssertUnauthenticated(response, cancellationToken);
+    }
+
+    // Over HTTP/1.1 a client may fold two fields into one line, so the field count is pinned here.
+    [Test]
+    public async Task Two_values_of_the_header_are_not_the_accepted_form()
+    {
+        await Assert
+            .That(
+                AnonymousCredentialGate.IsBearerForm(
+                    new Microsoft.Extensions.Primitives.StringValues(["Bearer good", "Bearer good"])
+                )
+            )
+            .IsFalse();
+        await Assert
+            .That(
+                AnonymousCredentialGate.IsBearerForm(
+                    new Microsoft.Extensions.Primitives.StringValues("Bearer good")
+                )
+            )
+            .IsTrue();
+    }
+
+    [Test]
+    [Arguments("Bearer good")]
+    [Arguments("Bearer a.b-c_d~e+f/g==")]
+    [Arguments("Bearer x=")]
+    public async Task A_header_of_the_accepted_form_is_not_refused_by_the_form_check(
+        string header,
+        CancellationToken cancellationToken = default
+    )
+    {
+        await using var app = await StartAsync(authentication: false, null, cancellationToken);
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/anonymous");
+        request.Headers.TryAddWithoutValidation("Authorization", header);
+
+        using var response = await client.SendAsync(request, cancellationToken);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    // The form is right and the host's handler refuses the token: its failure is the 401.
+    [Test]
+    public async Task A_token_the_hosts_handler_refuses_is_401_on_the_anonymous_operation(
+        CancellationToken cancellationToken = default
+    )
+    {
+        await using var app = await StartAsync(cancellationToken);
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/anonymous");
+        request.Headers.TryAddWithoutValidation("Authorization", "Bearer bad");
+
+        using var response = await client.SendAsync(request, cancellationToken);
+
+        await AssertUnauthenticated(response, cancellationToken);
+    }
+
+    // The generated path reaches the same gate through the same ApplySecurity.
+    [Test]
+    public async Task The_gate_covers_an_endpoint_mapped_by_the_generated_path(
+        CancellationToken cancellationToken = default
+    )
+    {
+        await using var app = await StartAsync(
+            authentication: false,
+            static app =>
+                GeneratedHandlers.Map<GeneratedAnonymousEndpoint>(app, static context =>
+                    context.Response.WriteAsync("ok")
+                ),
+            cancellationToken
+        );
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/generated-anonymous");
+        request.Headers.TryAddWithoutValidation("Authorization", "Basic Zm9v");
+
+        using var refused = await client.SendAsync(request, cancellationToken);
+        using var served = await client.GetAsync("/generated-anonymous", cancellationToken);
+
+        await AssertUnauthenticated(refused, cancellationToken);
+        await Assert.That(served.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    private static async Task AssertUnauthenticated(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken
+    )
+    {
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+        await Assert
+            .That(response.Headers.WwwAuthenticate.Select(static h => h.ToString()))
+            .IsEquivalentTo(new[] { "Bearer" });
+        await Assert
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/problem+json");
+        using var problem = System.Text.Json.JsonDocument.Parse(
+            await response.Content.ReadAsStringAsync(cancellationToken)
+        );
+        await Assert
+            .That(problem.RootElement.GetProperty("type").GetString())
+            .IsEqualTo("https://opentransport.dev/problems/unauthenticated");
+        await Assert
+            .That(problem.RootElement.GetProperty("title").GetString())
+            .IsEqualTo("unauthenticated");
+        await Assert.That(problem.RootElement.GetProperty("status").GetInt32()).IsEqualTo(401);
+    }
+
     private static RouteEndpoint EndpointOf(WebApplication app, string route) =>
         app
             .Services.GetRequiredService<EndpointDataSource>()
             .Endpoints.OfType<RouteEndpoint>()
             .Single(e => string.Equals(e.RoutePattern.RawText, route, StringComparison.Ordinal));
 
-    private static async Task<WebApplication> StartAsync(CancellationToken cancellationToken)
+    private static Task<WebApplication> StartAsync(CancellationToken cancellationToken) =>
+        StartAsync(authentication: true, null, cancellationToken);
+
+    private static async Task<WebApplication> StartAsync(
+        bool authentication,
+        Action<WebApplication>? map,
+        CancellationToken cancellationToken
+    )
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseSetting(
@@ -99,19 +256,28 @@ public sealed class AnonymousRestSecurityTests
         );
         builder.Services.AddLogging();
         builder.Services.AddHttpContextAccessor();
-        builder
-            .Services.AddAuthentication(SCHEME)
-            .AddScheme<AuthenticationSchemeOptions, GoodTokenHandler>(SCHEME, null);
+        if (authentication)
+        {
+            builder
+                .Services.AddAuthentication(SCHEME)
+                .AddScheme<AuthenticationSchemeOptions, GoodTokenHandler>(SCHEME, null);
+        }
+
         builder.Services.AddAuthorization();
         builder.Services.AddOpenEndpointsCore();
         builder.Services.AddScoped<AnonymousEndpoint>();
         builder.Services.AddScoped<GatedEndpoint>();
 
         var app = builder.Build();
-        app.UseAuthentication();
+        if (authentication)
+        {
+            app.UseAuthentication();
+        }
+
         app.UseAuthorization();
         AnonymousEndpoint.Register(app);
         GatedEndpoint.Register(app);
+        map?.Invoke(app);
         await app.StartAsync(cancellationToken);
         return app;
     }
@@ -140,6 +306,23 @@ file sealed class AnonymousEndpoint : ResponseEndpoint<AnonymousEndpoint, Pong>,
     public override ValueTask<EndpointResult<Pong>> HandleAsync(
         CancellationToken cancellationToken
     ) => ValueTask.FromResult<EndpointResult<Pong>>(new Pong { Name = "anonymous" });
+}
+
+file sealed class GeneratedAnonymousEndpoint
+    : ResponseEndpoint<GeneratedAnonymousEndpoint, Pong>,
+        IEndpoint
+{
+    public static string Pattern => "/generated-anonymous";
+    public static EndpointMethods Method => EndpointMethods.Get;
+    public static string Name => nameof(GeneratedAnonymousEndpoint);
+    public static string DisplayName => "Generated anonymous";
+    public static string Description => "Mapped by the generated path.";
+    public static IReadOnlyCollection<HttpStatusCode> Problems => [];
+    public static IReadOnlyCollection<Enum>? Roles => null;
+
+    public override ValueTask<EndpointResult<Pong>> HandleAsync(
+        CancellationToken cancellationToken
+    ) => ValueTask.FromResult<EndpointResult<Pong>>(new Pong { Name = "generated" });
 }
 
 file sealed class GatedEndpoint : ResponseEndpoint<GatedEndpoint, Pong>, IEndpoint

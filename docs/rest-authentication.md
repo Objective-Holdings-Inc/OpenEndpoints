@@ -23,8 +23,9 @@ and the OpenAPI operation of an endpoint come from `IEndpoint`.
 ## The host contract for the `Authorization` header
 
 This library registers no authentication handler and no middleware. The host adds authentication
-(`AddAuthentication`, `UseAuthentication`, `UseAuthorization`) and owns the judgment of the header.
-The spec's rule (OT-SES-830) is:
+(`AddAuthentication`, `UseAuthentication`, `UseAuthorization`) and owns the validation of the token.
+On an anonymous endpoint the library judges the form of the header and honours a failed
+authentication (below). The spec's rule (OT-SES-830) is:
 
 - No `Authorization` header: the request is anonymous. An anonymous operation is served; any other
   operation answers 401 `unauthenticated` with `WWW-Authenticate: Bearer`. The library supplies the
@@ -38,7 +39,23 @@ The spec's rule (OT-SES-830) is:
   server refuses (an expired token is refused) are 401 `unauthenticated` with
   `WWW-Authenticate: Bearer`, never a fall back to anonymous.
 
-The second rule is the host's. With the stock ASP.NET Core pipeline a request with a refused token
-reaches an allow-anonymous endpoint as an unauthenticated user, so a host that serves an anonymous
-operation has to answer 401 for a present header whose authentication failed. This library does not
-do it and no test of this repository covers it: issue OpenEndpoints-archive#53 records the gap and the options.
+With the stock ASP.NET Core pipeline a request with a refused token reaches an allow-anonymous
+endpoint as an unauthenticated user. So every endpoint the library maps `AllowAnonymous()` (a REST
+endpoint with `Roles` null, whether the dynamic or the generated path registered it) is wrapped by
+one gate (`Runtime/AnonymousCredentialGate`), which runs before the handler binds or reads anything
+and answers 401 `unauthenticated` (`application/problem+json`, `WWW-Authenticate: Bearer`) for:
+
+- an `Authorization` header that is not the one accepted form above (another scheme, `Bearer` with no
+  token or with two spaces, another letter case, a list, a second header field); and
+- a header of the accepted form for which the host's default authenticate scheme reports a failure
+  (`AuthenticateResult.Failure`, what a bearer handler returns for an expired or refused token).
+
+What stays the host's: validating the token. The gate asks the default authenticate scheme once more
+(the handler of a request keeps its result, so a bearer handler does not validate twice), only when a
+header is present. It lets a well-formed header through when the answer is not a failure: a handler
+that answers "no result" (it does not handle the header, for example a cookie scheme is the default and
+bearer is a second scheme), a host with schemes but no default, and a host with no authentication
+scheme at all have nothing refused, so the credential is ignored there. The default authenticate
+scheme of a host that serves anonymous operations has to be its bearer scheme, and its handler has to
+fail, not answer "no result", for a token it refuses. An endpoint with roles is judged by the host's challenge as before
+(`AnonymousRestSecurityTests`, `A_present_header_the_spec_refuses_is_401_on_the_anonymous_operation`).

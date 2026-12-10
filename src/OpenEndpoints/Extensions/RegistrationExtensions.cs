@@ -31,6 +31,7 @@ public static class RegistrationExtensions
             if (TEndpoint.Roles is null)
             {
                 builder.AllowAnonymous();
+                Runtime.AnonymousCredentialGate.Apply(builder);
             }
             else
             {

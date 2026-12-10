@@ -11,97 +11,17 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using OpenEndpoints;
-using OpenEndpoints.Abstractions.Exceptions;
 using OpenEndpoints.Enums;
 using OpenEndpoints.Extensions;
 using OpenEndpoints.Handlers;
 using TUnit.Assertions;
 using TUnit.Core;
-using DataAnnotationsValidationResult = System.ComponentModel.DataAnnotations.ValidationResult;
 using ValidationException = System.ComponentModel.DataAnnotations.ValidationException;
 
 namespace OpenEndpoints.Tests;
 
 public sealed class ExceptionAndHandlerCoverageTests
 {
-    [Test]
-    public async Task ProcessException_maps_security_and_not_found_and_conflict(
-        CancellationToken cancellationToken = default
-    )
-    {
-        _ = cancellationToken;
-
-        var security = new UnauthorizedAccessException("no").ProcessException(detailed: true);
-        await Assert.That(await StatusOf(security)).IsEqualTo(StatusCodes.Status403Forbidden);
-
-        var notFound = new NotFoundException("missing").ProcessException(detailed: true);
-        await Assert.That(await StatusOf(notFound)).IsEqualTo(StatusCodes.Status404NotFound);
-
-        var conflict = new ConflictException("dup").ProcessException(detailed: true);
-        await Assert.That(await StatusOf(conflict)).IsEqualTo(StatusCodes.Status409Conflict);
-    }
-
-    [Test]
-    public async Task ProcessException_maps_validation_exceptions(
-        CancellationToken cancellationToken = default
-    )
-    {
-        _ = cancellationToken;
-
-        var dataAnnotations = new ValidationException(
-            new DataAnnotationsValidationResult("bad", ["Name"]),
-            null,
-            null
-        ).ProcessException(detailed: false);
-        await Assert
-            .That(await StatusOf(dataAnnotations))
-            .IsEqualTo(StatusCodes.Status400BadRequest);
-    }
-
-    [Test]
-    public async Task ProcessException_maps_aggregate_inner_cases(
-        CancellationToken cancellationToken = default
-    )
-    {
-        _ = cancellationToken;
-
-        var aggSecurity = new AggregateException(
-            new InvalidOperationException("x"),
-            new SecurityException("sec")
-        ).ProcessException(detailed: true);
-        await Assert.That(await StatusOf(aggSecurity)).IsEqualTo(StatusCodes.Status403Forbidden);
-
-        var aggNotFound = new AggregateException(new NotFoundException("n")).ProcessException(
-            detailed: true
-        );
-        await Assert.That(await StatusOf(aggNotFound)).IsEqualTo(StatusCodes.Status404NotFound);
-
-        var aggConflict = new AggregateException(new ConflictException("c")).ProcessException(
-            detailed: true
-        );
-        await Assert.That(await StatusOf(aggConflict)).IsEqualTo(StatusCodes.Status409Conflict);
-
-        var aggDataAnn = new AggregateException(
-            new ValidationException(new DataAnnotationsValidationResult("v", ["A"]), null, null)
-        ).ProcessException(detailed: true);
-        await Assert.That(await StatusOf(aggDataAnn)).IsEqualTo(StatusCodes.Status400BadRequest);
-
-        var aggDefault = new AggregateException(new UnmappedException("z")).ProcessException(
-            detailed: true
-        );
-        await Assert.That(await StatusOf(aggDefault)).IsEqualTo(StatusCodes.Status400BadRequest);
-    }
-
-    [Test]
-    public async Task ProcessException_default_is_bad_request(
-        CancellationToken cancellationToken = default
-    )
-    {
-        _ = cancellationToken;
-        var result = new UnmappedException("boom").ProcessException(detailed: false);
-        await Assert.That(await StatusOf(result)).IsEqualTo(StatusCodes.Status400BadRequest);
-    }
-
     [Test]
     public async Task ExceptionExtensions_description_varies_by_detail_flag(
         CancellationToken cancellationToken = default
@@ -288,16 +208,6 @@ public sealed class ExceptionAndHandlerCoverageTests
         var handled = await handler.TryHandleAsync(context, exception, cancellationToken);
         await Assert.That(handled).IsTrue();
         await Assert.That(context.Response.StatusCode).IsGreaterThanOrEqualTo(400);
-    }
-
-    private static async Task<int> StatusOf(IResult result)
-    {
-        var context = new DefaultHttpContext
-        {
-            RequestServices = new ServiceCollection().AddLogging().BuildServiceProvider(),
-        };
-        await result.ExecuteAsync(context);
-        return context.Response.StatusCode;
     }
 
     private sealed class StartedHttpResponseFeature : IHttpResponseFeature

@@ -127,8 +127,10 @@ public static partial class GeneratedHandlers
     /// <summary>
     /// Reads the whole request body and decodes it with <paramref name="read"/>. A body the codec
     /// refuses answers the <see cref="ValidationError"/> problem with the refusal reason under
-    /// <c>body</c>. The server's request body
-    /// limit applies while reading.
+    /// <c>body</c>; so does a read the reader reports as canceled (<c>ReadResult.IsCanceled</c>), whose
+    /// bytes are a part of the body and are never decoded. The whole body is
+    /// held in memory until it is decoded, up to the server's request body limit (Kestrel's
+    /// default is about 30 MB); docs/aot-baseline.md says so.
     /// </summary>
     public static async ValueTask<BodyRead<T>> ReadJsonAsync<T>(
         HttpContext context,
@@ -142,7 +144,15 @@ public static partial class GeneratedHandlers
         while (true)
         {
             result = await reader.ReadAsync(context.RequestAborted);
-            if (result.IsCompleted || result.IsCanceled)
+            if (result.IsCanceled)
+            {
+                // The bytes of a canceled read are a part of the body, never decoded.
+                reader.AdvanceTo(result.Buffer.End);
+                await Refused(context, "body", "The request body could not be read.");
+                return default;
+            }
+
+            if (result.IsCompleted)
             {
                 break;
             }

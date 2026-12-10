@@ -90,8 +90,6 @@ release train of OpenTransport.NET.
   `\z`, because the validator reads patterns as ECMA-262 (spec issue OpenTransport-archive#87).
 - A validator failure answers the `ValidationError` problem (type and title `ValidationError`,
   422), the same vocabulary as a returned `ValidationError` (OpenEndpoints-archive#34).
-- `ProcessException` with detail off answers a fixed title and detail per status, never the
-  exception's type or message (OpenEndpoints-archive#30).
 - The `DetailedErrors` default (`IsDevelopment()`) runs before every host options callback, so a
   host setting wins whether it is registered before or after (OpenEndpoints-archive#33).
 - The FluentValidation adapter runs every registered `IValidator<T>` and merges their fields (OpenEndpoints-archive#35).
@@ -147,6 +145,16 @@ release train of OpenTransport.NET.
 - A merge output that cannot be written is `OEM0005` and an unreadable config file `OEM0004`, each
   without the absolute path of the exception text; `DiagnosticText.Printable` also escapes bidirectional
   controls and U+2028/U+2029 (#19 items 3 and 7).
+- An endpoint that allows anonymous callers judges an `Authorization` header that is present
+  (OT-SES-830): a header that is not the one accepted form, or one for which the host's default
+  authentication scheme reports a failure, is 401 `unauthenticated` with `WWW-Authenticate: Bearer`;
+  token validation stays the host's (`docs/rest-authentication.md`, #21).
+- The endpoint span and the duration measurement of an exception that escapes the handler carry the
+  error and `error.type` instead of a status 200 (#19 item 5); a generated handler refuses a request
+  body whose read the reader reports as canceled instead of decoding the partial body, and the memory held per body is
+  documented (#19 item 6).
+- `EndpointRegistrationCoverageTests.Endpoint_invoke_records_a_span_and_a_duration` waits for the span to
+  stop on a `TaskCompletionSource` instead of reading an unguarded list right after the response (#23).
 
 ### Removed
 
@@ -156,3 +164,5 @@ release train of OpenTransport.NET.
 - `ConfigureEndpoints(params Assembly[])` and its `Assembly.GetTypes` scan (OpenEndpoints-archive#20).
 - The `RavenDB.Client` dependency of the runtime package (OpenEndpoints-archive#31, OpenEndpoints-archive#13).
 - `IApiDocumentKind.Recognizes` (OpenEndpoints-archive#23).
+- The internal `ProcessException` and its tests: nothing in the runtime called it, the exception handler
+  maps exceptions (#19 item 4).

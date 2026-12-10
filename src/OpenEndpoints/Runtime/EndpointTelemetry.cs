@@ -50,16 +50,32 @@ public static class EndpointTelemetry
         using var activity = Source.StartActivity(name, ActivityKind.Internal);
         activity?.SetTag("openendpoints.endpoint", name);
         activity?.SetTag("http.request.method", method);
+        string? errorType = null;
         try
         {
             await inner(context);
         }
+        catch (Exception exception)
+        {
+            // The exception handler has not answered yet, so no status is final: the span and the
+            // measurement say that the invoke failed and name the type, never the message.
+            errorType = exception.GetType().FullName;
+            throw;
+        }
         finally
         {
             var status = context.Response.StatusCode;
-            activity?.SetTag("http.response.status_code", status);
-            if (status >= StatusCodes.Status500InternalServerError)
+            if (errorType is null)
             {
+                activity?.SetTag("http.response.status_code", status);
+                if (status >= StatusCodes.Status500InternalServerError)
+                {
+                    activity?.SetStatus(ActivityStatusCode.Error);
+                }
+            }
+            else
+            {
+                activity?.SetTag("error.type", errorType);
                 activity?.SetStatus(ActivityStatusCode.Error);
             }
 
@@ -69,7 +85,9 @@ public static class EndpointTelemetry
                     Stopwatch.GetElapsedTime(start).TotalSeconds,
                     new KeyValuePair<string, object?>("openendpoints.endpoint", name),
                     new KeyValuePair<string, object?>("http.request.method", method),
-                    new KeyValuePair<string, object?>("http.response.status_code", status)
+                    errorType is null
+                        ? new KeyValuePair<string, object?>("http.response.status_code", status)
+                        : new KeyValuePair<string, object?>("error.type", errorType)
                 );
             }
         }

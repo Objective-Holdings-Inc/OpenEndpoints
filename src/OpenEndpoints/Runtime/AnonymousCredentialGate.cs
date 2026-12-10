@@ -1,0 +1,106 @@
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Primitives;
+using Microsoft.Net.Http.Headers;
+
+namespace OpenEndpoints.Runtime;
+
+/// <summary>
+/// OT-SES-830 on an endpoint that allows anonymous callers: only a request with no
+/// <c>Authorization</c> header is anonymous, a header that is present is judged. The gate answers
+/// 401 <c>unauthenticated</c> with <c>WWW-Authenticate: Bearer</c> for a header that is not the one
+/// accepted form (a single field, <c>Bearer</c>, one space, a non-empty b64token) and for a header
+/// of that form whose authentication, run by the host's default scheme, failed. The token is
+/// never validated here: that stays the host's handler. A host with no authentication scheme has
+/// nothing to ask, so a well-formed header reaches the endpoint.
+/// </summary>
+internal static class AnonymousCredentialGate
+{
+    private static readonly byte[] Problem =
+        """{"type":"https://opentransport.dev/problems/unauthenticated","title":"unauthenticated","status":401}"""u8.ToArray();
+
+    /// <summary>Wraps the endpoint's request delegate, whichever path built it.</summary>
+    internal static void Apply(IEndpointConventionBuilder builder) =>
+        builder.Finally(endpoint =>
+        {
+            var inner = endpoint.RequestDelegate;
+            if (inner is not null)
+            {
+                endpoint.RequestDelegate = context => InvokeAsync(context, inner);
+            }
+        });
+
+    private static async Task InvokeAsync(HttpContext context, RequestDelegate inner)
+    {
+        if (
+            context.Request.Headers.TryGetValue(HeaderNames.Authorization, out var values)
+            && (!IsBearerForm(values) || await AuthenticationFailedAsync(context))
+        )
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            context.Response.Headers.WWWAuthenticate = "Bearer";
+            context.Response.ContentType = "application/problem+json";
+            context.Response.ContentLength = Problem.Length;
+            await context.Response.BodyWriter.WriteAsync(Problem, context.RequestAborted);
+            return;
+        }
+
+        await inner(context);
+    }
+
+    /// <summary>
+    /// One field whose value is exactly <c>Bearer</c> (that spelling), one space and a b64token of
+    /// RFC 6750: one or more of letters, digits and <c>-._~+/</c>, then any number of <c>=</c>.
+    /// </summary>
+    internal static bool IsBearerForm(StringValues values)
+    {
+        if (values.Count != 1 || values[0] is not { } value)
+        {
+            return false;
+        }
+
+        const string Scheme = "Bearer ";
+        if (!value.StartsWith(Scheme, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var token = value.AsSpan(Scheme.Length);
+        var length = 0;
+        while (length < token.Length && IsTokenCharacter(token[length]))
+        {
+            length++;
+        }
+
+        if (length == 0)
+        {
+            return false;
+        }
+
+        foreach (var c in token[length..])
+        {
+            if (c != '=')
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsTokenCharacter(char c) =>
+        char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_' or '~' or '+' or '/';
+
+    private static async Task<bool> AuthenticationFailedAsync(HttpContext context)
+    {
+        var schemes = context.RequestServices.GetService<IAuthenticationSchemeProvider>();
+        if (schemes is null || await schemes.GetDefaultAuthenticateSchemeAsync() is not { } scheme)
+        {
+            return false;
+        }
+
+        return (await context.AuthenticateAsync(scheme.Name)).Failure is not null;
+    }
+}

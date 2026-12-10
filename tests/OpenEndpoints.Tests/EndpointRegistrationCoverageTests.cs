@@ -47,7 +47,11 @@ public sealed class EndpointRegistrationCoverageTests
         CancellationToken cancellationToken = default
     )
     {
-        var spans = new List<System.Diagnostics.Activity>();
+        // The span of the probe stops on the server's thread, which is not ordered against the
+        // client that reads the response: the test waits for that event, never for the response.
+        var probeStopped = new TaskCompletionSource<System.Diagnostics.Activity>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         using var listener = new System.Diagnostics.ActivityListener
         {
             ShouldListenTo = static source =>
@@ -55,7 +59,13 @@ public sealed class EndpointRegistrationCoverageTests
             Sample = static (
                 ref System.Diagnostics.ActivityCreationOptions<System.Diagnostics.ActivityContext> _
             ) => System.Diagnostics.ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStopped = spans.Add,
+            ActivityStopped = activity =>
+            {
+                if (activity.DisplayName == nameof(TelemetryProbeEndpoint))
+                {
+                    probeStopped.TrySetResult(activity);
+                }
+            },
         };
         System.Diagnostics.ActivitySource.AddActivityListener(listener);
         var durations = new List<(double Seconds, string? Endpoint, object? Status)>();
@@ -104,7 +114,8 @@ public sealed class EndpointRegistrationCoverageTests
         );
         response.EnsureSuccessStatusCode();
 
-        var span = spans.Single(static s => s.DisplayName == nameof(TelemetryProbeEndpoint));
+        // The duration is recorded before the span stops, so both are complete after this wait.
+        var span = await probeStopped.Task.WaitAsync(cancellationToken);
         await Assert.That(span.GetTagItem("http.response.status_code")).IsEqualTo(200);
         await Assert
             .That(
@@ -121,6 +132,107 @@ public sealed class EndpointRegistrationCoverageTests
 
         await Assert.That(measured.Status).IsEqualTo(200);
         await Assert.That(measured.Seconds).IsGreaterThan(0);
+    }
+
+    // An exception that escapes the handler has not been answered yet (the exception handler runs
+    // after the endpoint), so the span must not claim a status 200 and must say it failed (#19 item 5).
+    [Test]
+    [NotInParallel(nameof(OpenEndpoints.Runtime.EndpointTelemetry))]
+    public async Task An_exception_that_escapes_the_handler_marks_the_span_as_an_error(
+        CancellationToken cancellationToken = default
+    )
+    {
+        var failed = new TaskCompletionSource<System.Diagnostics.Activity>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        using var listener = new System.Diagnostics.ActivityListener
+        {
+            ShouldListenTo = static source =>
+                source.Name == OpenEndpoints.Runtime.EndpointTelemetry.NAME,
+            Sample = static (
+                ref System.Diagnostics.ActivityCreationOptions<System.Diagnostics.ActivityContext> _
+            ) => System.Diagnostics.ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activity =>
+            {
+                if (activity.DisplayName == nameof(TelemetryFailureEndpoint))
+                {
+                    failed.TrySetResult(activity);
+                }
+            },
+        };
+        System.Diagnostics.ActivitySource.AddActivityListener(listener);
+        var durations = new List<(string? Endpoint, object? Status, object? ErrorType)>();
+        using var meters = new System.Diagnostics.Metrics.MeterListener
+        {
+            InstrumentPublished = static (instrument, l) =>
+            {
+                if (instrument.Name == OpenEndpoints.Runtime.EndpointTelemetry.DURATION)
+                {
+                    l.EnableMeasurementEvents(instrument);
+                }
+            },
+        };
+        meters.SetMeasurementEventCallback<double>(
+            (_, _, tags, _) =>
+            {
+                string? endpoint = null;
+                object? status = null;
+                object? errorType = null;
+                foreach (var tag in tags)
+                {
+                    if (tag.Key == "openendpoints.endpoint")
+                    {
+                        endpoint = tag.Value as string;
+                    }
+                    else if (tag.Key == "http.response.status_code")
+                    {
+                        status = tag.Value;
+                    }
+                    else if (tag.Key == "error.type")
+                    {
+                        errorType = tag.Value;
+                    }
+                }
+
+                lock (durations)
+                {
+                    durations.Add((endpoint, status, errorType));
+                }
+            }
+        );
+        meters.Start();
+
+        await using var app = await BuildAppAsync(cancellationToken);
+        TelemetryFailureEndpoint.Register(app);
+        await app.StartAsync(cancellationToken);
+        using var client = CreateClient(app);
+        using var response = await client.GetAsync("/telemetry-failure", cancellationToken);
+        // The exception handler maps an InvalidOperationException to 400; the span saw 200 before.
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+
+        var span = await failed.Task.WaitAsync(cancellationToken);
+
+        await Assert.That(span.Status).IsEqualTo(System.Diagnostics.ActivityStatusCode.Error);
+        await Assert
+            .That(span.GetTagItem("error.type"))
+            .IsEqualTo(typeof(InvalidOperationException).FullName);
+        await Assert.That(span.GetTagItem("http.response.status_code")).IsNull();
+        await Assert
+            .That(
+                span.TagObjects.Any(static t =>
+                    t.Value?.ToString()?.Contains("secret-in-the-message", StringComparison.Ordinal)
+                    == true
+                )
+            )
+            .IsFalse();
+        (string? Endpoint, object? Status, object? ErrorType) measured;
+        lock (durations)
+        {
+            measured = durations.Single(static d => d.Endpoint == nameof(TelemetryFailureEndpoint));
+        }
+
+        await Assert.That(measured.Status).IsNull();
+        await Assert.That(measured.ErrorType).IsEqualTo(typeof(InvalidOperationException).FullName);
     }
 
     [Test]
@@ -649,6 +761,7 @@ public sealed class EndpointRegistrationCoverageTests
     {
         services.AddScoped<HelloGetEndpoint>();
         services.AddScoped<TelemetryProbeEndpoint>();
+        services.AddScoped<TelemetryFailureEndpoint>();
         services.AddScoped<EchoPostEndpoint>();
         services.AddScoped<GreetGetEndpoint>();
         services.AddScoped<MarkPostEndpoint>();
@@ -736,6 +849,24 @@ file sealed class TelemetryProbeEndpoint
     public override ValueTask<EndpointResult<EchoResponse>> HandleAsync(
         CancellationToken cancellationToken
     ) => ValueTask.FromResult<EndpointResult<EchoResponse>>(new EchoResponse { Name = "probe" });
+}
+
+/// <summary>Only the failure test maps it; its handler throws a message that must not reach telemetry.</summary>
+file sealed class TelemetryFailureEndpoint
+    : ResponseEndpoint<TelemetryFailureEndpoint, EchoResponse>,
+        IEndpoint
+{
+    public static string Pattern => "/telemetry-failure";
+    public static EndpointMethods Method => EndpointMethods.Get;
+    public static string Name => nameof(TelemetryFailureEndpoint);
+    public static string DisplayName => "Telemetry failure";
+    public static string Description => "telemetry failure";
+    public static IReadOnlyCollection<HttpStatusCode> Problems => [];
+    public static IReadOnlyCollection<Enum>? Roles => null;
+
+    public override ValueTask<EndpointResult<EchoResponse>> HandleAsync(
+        CancellationToken cancellationToken
+    ) => throw new InvalidOperationException("secret-in-the-message");
 }
 
 file sealed class HelloGetEndpoint : ResponseEndpoint<HelloGetEndpoint, EchoResponse>, IEndpoint

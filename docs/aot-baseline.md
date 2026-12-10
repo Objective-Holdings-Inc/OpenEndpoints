@@ -28,6 +28,12 @@ and the feature switch `OpenEndpoints.DynamicRegistration.IsSupported` are true;
 removes the branch. The one `UnconditionalSuppressMessage` for IL2026 on each `Register` names that
 switch in its justification.
 
+A generated handler reads the whole request body into memory and decodes it once, so a body costs
+its full size in memory per request until the codec has run; the bound is the server's request body
+limit (Kestrel's default is about 30 MB), which a host that takes large bodies lowers or raises per
+endpoint. A read that the reader reports as canceled (`ReadResult.IsCanceled`) answers the 422
+`ValidationError` problem under `body` and is never decoded.
+
 ## Package status (measured in slices S4 and S7)
 
 | Package | Native AOT | Evidence |
