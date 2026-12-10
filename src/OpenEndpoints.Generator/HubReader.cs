@@ -600,20 +600,6 @@ internal static class HubReader
             }
 
             var expression = TypeExpressions.From(match.Type);
-            if (expression is InvalidExpr)
-            {
-                diagnostics.Add(
-                    OeDiagnostics.Error(
-                        OeDiagnostics.HubOperationMetadataNotConstant,
-                        location,
-                        typeName,
-                        "parameters"
-                    )
-                );
-                pathParameters = Array.Empty<HubPathParameter>();
-                return false;
-            }
-
             if (!IsPathKind(expression, match.Type))
             {
                 diagnostics.Add(

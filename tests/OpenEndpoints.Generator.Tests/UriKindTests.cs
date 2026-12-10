@@ -155,6 +155,76 @@ public sealed class UriKindTests
             );
     }
 
+    // A type the catalog has no expression for is the same refusal as any other type that is no path
+    // kind (issue 41), not a statement that the operation's metadata is not constant.
+    [Test]
+    [Arguments("int[]")]
+    [Arguments("dynamic")]
+    public async Task A_path_parameter_with_no_catalog_expression_is_invalid_parameter_type(
+        string type
+    )
+    {
+        var (json, diagnostics, _) = CompilationHost.ComposeCatalog(
+            Snippets.ChatHub(
+                extraTypes: Types,
+                extraOps: LookupOperation.Replace("PARAMETER_TYPE", type, StringComparison.Ordinal)
+            )
+        );
+
+        await Assert.That(json).IsNull();
+        await Assert.That(diagnostics.Any(static d => d.Id == "OE0031")).IsFalse();
+        await Assert
+            .That(
+                diagnostics
+                    .Single(static d => d.Id == "OE0039")
+                    .GetMessage(CultureInfo.InvariantCulture)
+            )
+            .IsEqualTo(
+                $"invalid-parameter-type: 'LookupOperation' path parameter 'key' is of type {type}; OT-CAT-062: a path parameter is a boolean, string, uuid, date, time, datetime, an integer kind or an enum, never nullable"
+            );
+    }
+
+    // A [Flags] enum is an enum, so it is accepted as a path parameter (issue 41).
+    [Test]
+    public async Task A_Flags_enum_path_parameter_is_accepted_as_an_enum()
+    {
+        var (json, diagnostics, _) = CompilationHost.ComposeCatalog(
+            Snippets.ChatHub(
+                extraTypes: Types
+                    + """
+
+                    [Flags]
+                    [DataContract]
+                    public enum Permissions
+                    {
+                        [EnumMember] None = 0,
+                        [EnumMember] Read = 1,
+                        [EnumMember] Write = 2,
+                    }
+                    """,
+                extraOps: LookupOperation.Replace(
+                    "PARAMETER_TYPE",
+                    "Permissions",
+                    StringComparison.Ordinal
+                )
+            )
+        );
+
+        await Assert
+            .That(string.Join("\n", diagnostics.Select(static d => d.ToString())))
+            .IsEqualTo(string.Empty);
+        await Assert.That(json).IsNotNull();
+        using var catalog = JsonDocument.Parse(json!);
+        var parameter = catalog
+            .RootElement.GetProperty("services"u8)[0]
+            .GetProperty("hubs"u8)[0]
+            .GetProperty("operations"u8)
+            .EnumerateArray()
+            .Single(static o => o.GetProperty("name"u8).GetString() == "Lookup")
+            .GetProperty("parameters"u8)[0];
+        await Assert.That(parameter.GetProperty("type"u8).GetString()).IsEqualTo("Permissions");
+    }
+
     [Test]
     [Arguments("Guid")]
     [Arguments("string")]

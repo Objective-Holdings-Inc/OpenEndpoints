@@ -137,31 +137,36 @@ internal static class OeDiagnostics
     internal static readonly DiagnosticDescriptor AnonymousOnPush = Create(
         "OE0035",
         "A push operation is marked anonymous",
-        "anonymous-on-push: '{0}' is a push operation and cannot be anonymous; OT-CAT-120: the server calls a push and no client does"
+        "anonymous-on-push: '{0}' is a push operation and cannot be anonymous; OT-CAT-120: the server calls a push and no client does",
+        notConfigurable: true
     );
 
     internal static readonly DiagnosticDescriptor AnonymousOnRecord = Create(
         "OE0036",
         "An operation of a record hub is marked anonymous",
-        "anonymous-on-record: '{0}' is an operation of record hub '{1}' and cannot be anonymous; OT-CAT-120: the read and write checks of a record judge the principal of the session"
+        "anonymous-on-record: '{0}' is an operation of record hub '{1}' and cannot be anonymous; OT-CAT-120: the read and write checks of a record judge the principal of the session",
+        notConfigurable: true
     );
 
     internal static readonly DiagnosticDescriptor AnonymousWithRoles = Create(
         "OE0037",
         "An anonymous operation has effective roles",
-        "anonymous-with-roles: '{0}' is anonymous but its effective Roles are [{1}]; OT-CAT-121: an anonymous caller holds no role, so the Roles of the hub (else of the service) must be null or empty"
+        "anonymous-with-roles: '{0}' is anonymous but its effective Roles are [{1}]; OT-CAT-121: an anonymous caller holds no role, so the Roles of the hub (else of the service) must be null or empty",
+        notConfigurable: true
     );
 
     internal static readonly DiagnosticDescriptor ParameterNotBindable = Create(
         "OE0301",
         "A request member cannot be bound from a route value, the query, a header or the form",
-        "parameter-not-bindable: '{0}' member '{1}' of type '{2}' cannot be bound; use a string, bool, an integer or float kind, decimal, Decimal128, Guid, DateOnly, TimeOnly, DateTimeOffset, an enum, or a nullable of one"
+        "parameter-not-bindable: '{0}' member '{1}' of type '{2}' cannot be bound; use a string, bool, an integer or float kind, decimal, Decimal128, Guid, DateOnly, TimeOnly, DateTimeOffset, an enum, or a nullable of one",
+        notConfigurable: true
     );
 
     internal static readonly DiagnosticDescriptor RequestNotConstructible = Create(
         "OE0302",
         "A request bound from parameters or a form cannot be built",
-        "request-not-constructible: '{0}' request '{1}' needs a public parameterless constructor and public settable or init properties"
+        "request-not-constructible: '{0}' request '{1}' needs a public parameterless constructor and public settable or init properties",
+        notConfigurable: true
     );
 
     internal static IReadOnlyList<DiagnosticDescriptor> AllDescriptors => All;
@@ -172,7 +177,17 @@ internal static class OeDiagnostics
         params object[] args
     ) => Diagnostic.Create(descriptor, location, args);
 
-    private static DiagnosticDescriptor Create(string id, string title, string message)
+    /// <summary>
+    /// A refusal that says why no catalog or document was written is
+    /// <paramref name="notConfigurable"/>: a project cannot lower or suppress it in an editorconfig
+    /// or a pragma (docs/diagnostics.md lists them).
+    /// </summary>
+    private static DiagnosticDescriptor Create(
+        string id,
+        string title,
+        string message,
+        bool notConfigurable = false
+    )
     {
         var descriptor = new DiagnosticDescriptor(
             id,
@@ -180,7 +195,8 @@ internal static class OeDiagnostics
             message,
             CATEGORY,
             DiagnosticSeverity.Error,
-            isEnabledByDefault: true
+            isEnabledByDefault: true,
+            customTags: notConfigurable ? [WellKnownDiagnosticTags.NotConfigurable] : []
         );
         All.Add(descriptor);
         return descriptor;

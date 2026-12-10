@@ -153,6 +153,9 @@ release train of OpenTransport.NET.
   error and `error.type` instead of a status 200 (#19 item 5); a generated handler refuses a request
   body whose read the reader reports as canceled instead of decoding the partial body, and the memory held per body is
   documented (#19 item 6).
+- `OE0035`, `OE0036`, `OE0037`, `OE0301` and `OE0302` are `NotConfigurable`, so a project cannot hide why no
+  catalog was written (#27). A hub path parameter whose type has no catalog expression (`int[]`,
+  `dynamic`) is `OE0039` like every other type that is no path kind, not `OE0031` (#41).
 - `EndpointRegistrationCoverageTests.Endpoint_invoke_records_a_span_and_a_duration` waits for the span to
   stop on a `TaskCompletionSource` instead of reading an unguarded list right after the response (#23).
 

@@ -1,3 +1,4 @@
+using Microsoft.CodeAnalysis;
 using OpenEndpoints.Generator;
 using TUnit.Assertions;
 using TUnit.Core;
@@ -240,6 +241,24 @@ public sealed class DiagnosticTests
         {
             await Assert.That(text.Contains(descriptor.Id, StringComparison.Ordinal)).IsTrue();
         }
+    }
+
+    // The ids that say why no catalog or document was written: a project must not be able to lower
+    // or suppress them in an editorconfig or a pragma (issue 27).
+    [Test]
+    [Arguments("OE0035")]
+    [Arguments("OE0036")]
+    [Arguments("OE0037")]
+    [Arguments("OE0301")]
+    [Arguments("OE0302")]
+    public async Task A_refusal_that_stops_a_catalog_is_not_configurable(string id)
+    {
+        var descriptor = OeDiagnostics.AllDescriptors.Single(d => d.Id == id);
+
+        await Assert
+            .That(descriptor.CustomTags.Contains(WellKnownDiagnosticTags.NotConfigurable))
+            .IsTrue();
+        await Assert.That(descriptor.DefaultSeverity).IsEqualTo(DiagnosticSeverity.Error);
     }
 
     private static async Task AssertCode(string code, string source)
