@@ -78,6 +78,8 @@ jobs:
         run: echo "::notice::The banned-terms scan was skipped because the BANNED_TERMS secret is not available to this run (a pull request from a fork)."
       - name: Build
         run: dotnet build --configuration Release
+      - name: Banned packages (restored graph)
+        run: dotnet Scripts/BannedTerms.cs --restored
       - name: Test
         run: dotnet test --configuration Release --no-build
       - name: AOT publish smoke

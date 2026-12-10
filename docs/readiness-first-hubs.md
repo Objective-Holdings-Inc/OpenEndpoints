@@ -26,7 +26,8 @@ OpenTransport.NET `391b9f5`; the `uri` rows were added on 2026-12-08 against the
 The connector hub is not in the consumer checkout that was read (its main branch at
 `7b4fdaa`); its shape is the one of the spec fixture `duplex-hub.catalog.json`, which stands in for
 it. `DateOnly` is not in the lookup or stream contracts at that commit but is in other
-contracts of the same service (nullable start and result dates), so the probe includes it.
+contracts of the same service (nullable start and result dates), so the probe includes it. The rows that cite a "one-off measurement" come from a scratch test that was
+deleted after it ran: they were true at that run and nothing in the repository re-checks them.
 
 ## What is described today
 
@@ -35,11 +36,11 @@ contracts of the same service (nullable start and result dates), so the probe in
 | `duplex` operation, union request and response, a `uri` member (`System.Uri`, no suppression) | yes, key-for-key equal to the spec fixture; written by a real build of `samples/Sample.Connectors` and accepted by `SpecAssert` | n/a (session only) | n/a | `DuplexHubFixtureTests`; `ProducerSampleTests` (`docs/catalog-producer.md`) |
 | union of object cases, enums, `uuid`, nullable `uuid`, `list<T>`, `int64` | yes | yes | yes | fixture test; `RuntimeEmissionTests`; AOT smoke |
 | hub `security.roles` | yes, on the hub | n/a | n/a | fixture test |
-| unary, server-stream operations, `uuid` path parameter | yes, when the transports are `rest`, `websocket`, `webtransport` | yes | yes (REST) | probe: `Get` unary `items/{id}` with `{"name":"id","type":"uuid"}`, `Search`, `Stream` server-stream |
+| unary, server-stream operations, `uuid` path parameter | yes, when the transports are `rest`, `websocket`, `webtransport` | yes | yes (REST) | one-off measurement, not a kept test: `Get` unary `items/{id}` with `{"name":"id","type":"uuid"}`, `Search`, `Stream` server-stream |
 | unary, server-stream and client-stream operations of a hub that list the session pair only | yes, `transports: ["websocket", "webtransport"]` (OT-CAT-061, spec `b0c1f42`) | not written (no REST route) | 405 `not-allowed` at the composed path | `CatalogServicesTests`, `SessionOnlyHubRuntimeTests`, `NotAllowedRouteTests` |
-| `DateTimeOffset`, nullable | `datetime` | `string`, `date-time` | codec | probe |
-| `DateOnly`, nullable | `date` | `string`, `date` | codec | probe |
-| `IReadOnlyList<Guid>` | `list<uuid>` | `array` of `uuid` | codec | probe |
+| `DateTimeOffset`, nullable | `datetime` | `string`, `date-time` | codec | one-off measurement, not a kept test |
+| `DateOnly`, nullable | `date` | `string`, `date` | codec | one-off measurement, not a kept test |
+| `IReadOnlyList<Guid>` | `list<uuid>` | `array` of `uuid` | codec | one-off measurement, not a kept test |
 | `Uri`, nullable, `IReadOnlyList<Uri>` | `uri`, `nullable<uri>`, `list<uri>` (spec OT-WIRE-420 to 422) | `string`, `format: uri`, the pattern of the grammar, `maxLength: 8192` | codec | `UriKindTests`, `SlotProjectionTests`; a `Uri` is never a path parameter (`OE0039`), a map key (`OTS0026`) or a client default (`OTS0036`) |
 
 ## Gaps

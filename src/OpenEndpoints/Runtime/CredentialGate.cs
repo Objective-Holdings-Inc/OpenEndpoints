@@ -8,35 +8,44 @@ using Microsoft.Net.Http.Headers;
 namespace OpenEndpoints.Runtime;
 
 /// <summary>
-/// OT-SES-830 on an endpoint that allows anonymous callers: only a request with no
-/// <c>Authorization</c> header is anonymous, a header that is present is judged. The gate answers
-/// 401 <c>unauthenticated</c> with <c>WWW-Authenticate: Bearer</c> for a header that is not the one
-/// accepted form (a single field, <c>Bearer</c>, one space, a non-empty b64token) and for a header
-/// of that form whose authentication, run by the host's default scheme, failed. The token is
-/// never validated here: that stays the host's handler. A host with no authentication scheme has
-/// nothing to ask, so a well-formed header reaches the endpoint.
+/// OT-SES-830 on every REST endpoint: only a request with no <c>Authorization</c> header is
+/// anonymous, a header that is present is judged. The gate answers 401 <c>unauthenticated</c>
+/// with <c>WWW-Authenticate: Bearer</c> for a header that is not the one accepted form (a single
+/// field, <c>Bearer</c>, one space, a non-empty b64token). On an endpoint that allows anonymous
+/// callers it also answers 401 when the host's default authentication scheme did not succeed for
+/// a header of that form: a failure, and "no result", because a server does not ignore a
+/// credential it was given. The token is never validated here: that stays the host's handler. A
+/// host with no authentication scheme or no default one has nothing to ask, so a well-formed
+/// header reaches the endpoint. An endpoint with roles leaves the token to the host's challenge.
 /// </summary>
-internal static class AnonymousCredentialGate
+internal static class CredentialGate
 {
     private static readonly byte[] Problem =
         """{"type":"https://opentransport.dev/problems/unauthenticated","title":"unauthenticated","status":401}"""u8.ToArray();
 
-    /// <summary>Wraps the endpoint's request delegate, whichever path built it.</summary>
-    internal static void Apply(IEndpointConventionBuilder builder) =>
+    /// <summary>
+    /// Wraps the endpoint's request delegate, whichever path built it. <paramref name="anonymous"/>
+    /// is whether the endpoint allows anonymous callers.
+    /// </summary>
+    internal static void Apply(IEndpointConventionBuilder builder, bool anonymous) =>
         builder.Finally(endpoint =>
         {
             var inner = endpoint.RequestDelegate;
             if (inner is not null)
             {
-                endpoint.RequestDelegate = context => InvokeAsync(context, inner);
+                endpoint.RequestDelegate = context => InvokeAsync(context, inner, anonymous);
             }
         });
 
-    private static async Task InvokeAsync(HttpContext context, RequestDelegate inner)
+    private static async Task InvokeAsync(
+        HttpContext context,
+        RequestDelegate inner,
+        bool anonymous
+    )
     {
         if (
             context.Request.Headers.TryGetValue(HeaderNames.Authorization, out var values)
-            && (!IsBearerForm(values) || await AuthenticationFailedAsync(context))
+            && (!IsBearerForm(values) || (anonymous && await IsNotAuthenticatedAsync(context)))
         )
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -93,7 +102,7 @@ internal static class AnonymousCredentialGate
     private static bool IsTokenCharacter(char c) =>
         char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_' or '~' or '+' or '/';
 
-    private static async Task<bool> AuthenticationFailedAsync(HttpContext context)
+    private static async Task<bool> IsNotAuthenticatedAsync(HttpContext context)
     {
         var schemes = context.RequestServices.GetService<IAuthenticationSchemeProvider>();
         if (schemes is null || await schemes.GetDefaultAuthenticateSchemeAsync() is not { } scheme)
@@ -101,6 +110,6 @@ internal static class AnonymousCredentialGate
             return false;
         }
 
-        return (await context.AuthenticateAsync(scheme.Name)).Failure is not null;
+        return !(await context.AuthenticateAsync(scheme.Name)).Succeeded;
     }
 }

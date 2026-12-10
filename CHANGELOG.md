@@ -158,6 +158,13 @@ release train of OpenTransport.NET.
   (OT-SES-830): a header that is not the one accepted form, or one for which the host's default
   authentication scheme reports a failure, is 401 `unauthenticated` with `WWW-Authenticate: Bearer`;
   token validation stays the host's (`docs/rest-authentication.md`, #21).
+- The same gate (`Runtime/CredentialGate`) now runs on every REST endpoint: an `Authorization` header that is
+  not the one accepted form is 401 on an endpoint with roles too (stock bearer middleware accepts
+  `bearer x` and `Bearer  x`), and on an anonymous endpoint a well-formed header for which the host's default
+  authentication scheme answers "no result" is 401, not a fall back to anonymous (OT-SES-830: a server does
+  not ignore a credential it was given). The span of an endpoint records the gate's 401 (#58 items 1 to 3).
+  The gate is part of the endpoint, so a middleware that answers first (the host's authorization: 403 for too
+  few roles) answers before it; `docs/rest-authentication.md` says so.
 - The endpoint span and the duration measurement of an exception that escapes the handler carry the
   error and `error.type` instead of a status 200 (#19 item 5); a generated handler refuses a request
   body whose read the reader reports as canceled instead of decoding the partial body, and the memory held per body is
@@ -169,6 +176,19 @@ release train of OpenTransport.NET.
   finds a `PackageDownload` item, matches element and attribute names in any letter case, unescapes `%XX`
   in an id as MSBuild does, opens each file by its path instead of reading the name as a URI, reports a file
   it cannot read as a failure, and refuses a DTD in a project file instead of expanding it (#18).
+- The same gate also parses every extension that ends in `proj` (`*.esproj`, `*.shproj`, `*.sqlproj`,
+  `*.msbuildproj`), a file that a project imports by a literal relative path, and the SDKs a build restores
+  (the `Sdk` attribute of `Project` and `Import`, an `Sdk` element, `msbuild-sdks` of `global.json`, `#:sdk`);
+  it fails on a submodule, does not follow a tracked symlink, reports a lock file or a `.cs` file it cannot
+  read as a failure (exit 1) instead of an unhandled exception, and `--restored` reads the libraries of every
+  `project.assets.json` after a restore, which CI runs after the build, so a package that an allowed one
+  depends on is seen (#61). A tracked symlink with a name the gate reads fails; an import is followed through
+  `;` lists, `%XX` (each escape is one character, as MSBuild reads it) and backslashes, and every tracked
+  spelling of its name; an import that resolves outside the repository is skipped, and one of an existing file
+  that git does not track as a regular file, or of a path the file system cannot take, fails. `--restored` does
+  not follow links and fails on a folder it cannot read. Not covered: an import or an id built from an MSBuild
+  property, an import through a wildcard, the case of the `#:package` keyword, and a tracked file that is
+  missing from the working tree.
 - `tests/Shared/RepoRoot.DeleteTempFolder` compares the scratch prefix with the rule of
   `PathScope.IsInside`: on Windows the case of an ASCII letter is ignored (#25). The test schema helper
   sets a regex match timeout of 30 seconds instead of Corvus's 1 second (#24), and the notices name the

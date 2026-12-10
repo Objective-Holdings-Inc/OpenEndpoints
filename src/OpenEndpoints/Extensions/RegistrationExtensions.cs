@@ -28,10 +28,10 @@ public static class RegistrationExtensions
         internal void ApplySecurity<TEndpoint>()
             where TEndpoint : IEndpoint
         {
+            Runtime.CredentialGate.Apply(builder, anonymous: TEndpoint.Roles is null);
             if (TEndpoint.Roles is null)
             {
                 builder.AllowAnonymous();
-                Runtime.AnonymousCredentialGate.Apply(builder);
             }
             else
             {

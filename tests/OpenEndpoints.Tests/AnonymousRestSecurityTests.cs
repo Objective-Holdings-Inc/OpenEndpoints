@@ -105,7 +105,7 @@ public sealed class AnonymousRestSecurityTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await StartAsync(authentication: false, null, cancellationToken);
+        await using var app = await StartAsync(authenticate: null, null, cancellationToken);
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
         using var request = new HttpRequestMessage(HttpMethod.Get, "/anonymous");
         request.Headers.TryAddWithoutValidation("Authorization", header);
@@ -120,7 +120,7 @@ public sealed class AnonymousRestSecurityTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await StartAsync(authentication: false, null, cancellationToken);
+        await using var app = await StartAsync(authenticate: null, null, cancellationToken);
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
         using var request = new HttpRequestMessage(HttpMethod.Get, "/anonymous");
         request.Headers.TryAddWithoutValidation("Authorization", ["Bearer good", "Bearer good"]);
@@ -136,14 +136,14 @@ public sealed class AnonymousRestSecurityTests
     {
         await Assert
             .That(
-                AnonymousCredentialGate.IsBearerForm(
+                CredentialGate.IsBearerForm(
                     new Microsoft.Extensions.Primitives.StringValues(["Bearer good", "Bearer good"])
                 )
             )
             .IsFalse();
         await Assert
             .That(
-                AnonymousCredentialGate.IsBearerForm(
+                CredentialGate.IsBearerForm(
                     new Microsoft.Extensions.Primitives.StringValues("Bearer good")
                 )
             )
@@ -159,7 +159,7 @@ public sealed class AnonymousRestSecurityTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await StartAsync(authentication: false, null, cancellationToken);
+        await using var app = await StartAsync(authenticate: null, null, cancellationToken);
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
         using var request = new HttpRequestMessage(HttpMethod.Get, "/anonymous");
         request.Headers.TryAddWithoutValidation("Authorization", header);
@@ -192,7 +192,7 @@ public sealed class AnonymousRestSecurityTests
     )
     {
         await using var app = await StartAsync(
-            authentication: false,
+            authenticate: null,
             static app =>
                 GeneratedHandlers.Map<GeneratedAnonymousEndpoint>(app, static context =>
                     context.Response.WriteAsync("ok")
@@ -208,6 +208,133 @@ public sealed class AnonymousRestSecurityTests
 
         await AssertUnauthenticated(refused, cancellationToken);
         await Assert.That(served.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    // OT-SES-830: "a server does not ignore a credential it was given". A default scheme that
+    // answers "no result" for a header of the accepted form (a cookie scheme is the default and
+    // bearer another, or the bearer handler does not know the token's issuer) has not validated
+    // the token, so the credential would be ignored: 401, never a fall back to anonymous.
+    [Test]
+    public async Task A_token_that_the_default_scheme_does_not_judge_is_401_on_the_anonymous_operation(
+        CancellationToken cancellationToken = default
+    )
+    {
+        await using var app = await StartAsync<NoResultHandler>(cancellationToken);
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/anonymous");
+        request.Headers.TryAddWithoutValidation("Authorization", "Bearer anything");
+
+        using var response = await client.SendAsync(request, cancellationToken);
+        using var anonymous = await client.GetAsync("/anonymous", cancellationToken);
+
+        await AssertUnauthenticated(response, cancellationToken);
+        await Assert.That(anonymous.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    // Two schemes and no default: the host has named no scheme to ask, so a header of the accepted
+    // form reaches the anonymous operation (docs/rest-authentication.md names this as the host's duty).
+    [Test]
+    public async Task A_host_with_schemes_and_no_default_has_nothing_to_ask(
+        CancellationToken cancellationToken = default
+    )
+    {
+        await using var app = await StartAsync(
+            static authentication =>
+            {
+                authentication.AddScheme<AuthenticationSchemeOptions, NoResultHandler>(
+                    SCHEME,
+                    null
+                );
+                authentication.AddScheme<AuthenticationSchemeOptions, NoResultHandler>(
+                    "Other",
+                    null
+                );
+            },
+            null,
+            cancellationToken
+        );
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/anonymous");
+        request.Headers.TryAddWithoutValidation("Authorization", "Bearer anything");
+
+        using var response = await client.SendAsync(request, cancellationToken);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    // OT-SES-830 judges a header on every operation. Stock bearer middleware accepts `bearer x` and
+    // `Bearer  x`, so an endpoint with roles needs the form check too.
+    [Test]
+    [Arguments("bearer good")]
+    [Arguments("Bearer  good")]
+    [Arguments("Basic Zm9vOmJhcg==")]
+    [Arguments("Bearer good, Bearer other")]
+    public async Task A_header_that_is_not_the_accepted_form_is_401_on_an_operation_with_roles(
+        string header,
+        CancellationToken cancellationToken = default
+    )
+    {
+        await using var app = await StartAsync<AcceptAnyHeaderHandler>(cancellationToken);
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/gated");
+        request.Headers.TryAddWithoutValidation("Authorization", header);
+
+        using var response = await client.SendAsync(request, cancellationToken);
+
+        await AssertUnauthenticated(response, cancellationToken);
+    }
+
+    [Test]
+    public async Task A_header_of_the_accepted_form_reaches_an_operation_with_roles(
+        CancellationToken cancellationToken = default
+    )
+    {
+        await using var app = await StartAsync<AcceptAnyHeaderHandler>(cancellationToken);
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/gated");
+        request.Headers.TryAddWithoutValidation("Authorization", "Bearer good");
+
+        using var response = await client.SendAsync(request, cancellationToken);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    // The gate runs inside the telemetry wrapper, so the span of the endpoint records the 401.
+    [Test]
+    [NotInParallel(nameof(OpenEndpoints.Runtime.EndpointTelemetry))]
+    public async Task The_span_of_an_endpoint_records_the_401_the_gate_answers(
+        CancellationToken cancellationToken = default
+    )
+    {
+        var stopped = new TaskCompletionSource<System.Diagnostics.Activity>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        using var listener = new System.Diagnostics.ActivityListener
+        {
+            ShouldListenTo = static source =>
+                source.Name == OpenEndpoints.Runtime.EndpointTelemetry.NAME,
+            Sample = static (
+                ref System.Diagnostics.ActivityCreationOptions<System.Diagnostics.ActivityContext> _
+            ) => System.Diagnostics.ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activity =>
+            {
+                if (activity.DisplayName == nameof(AnonymousEndpoint))
+                {
+                    stopped.TrySetResult(activity);
+                }
+            },
+        };
+        System.Diagnostics.ActivitySource.AddActivityListener(listener);
+        await using var app = await StartAsync(authenticate: null, null, cancellationToken);
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/anonymous");
+        request.Headers.TryAddWithoutValidation("Authorization", "Basic Zm9v");
+
+        using var response = await client.SendAsync(request, cancellationToken);
+        var activity = await stopped.Task.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+        await Assert.That(activity.GetTagItem("http.response.status_code")).IsEqualTo(401);
     }
 
     private static async Task AssertUnauthenticated(
@@ -241,10 +368,26 @@ public sealed class AnonymousRestSecurityTests
             .Single(e => string.Equals(e.RoutePattern.RawText, route, StringComparison.Ordinal));
 
     private static Task<WebApplication> StartAsync(CancellationToken cancellationToken) =>
-        StartAsync(authentication: true, null, cancellationToken);
+        StartAsync<GoodTokenHandler>(cancellationToken);
 
+    private static Task<WebApplication> StartAsync<THandler>(CancellationToken cancellationToken)
+        where THandler : AuthenticationHandler<AuthenticationSchemeOptions> =>
+        StartAsync(
+            static authentication =>
+            {
+                authentication.Services.Configure<AuthenticationOptions>(static options =>
+                    options.DefaultScheme = SCHEME
+                );
+                authentication.AddScheme<AuthenticationSchemeOptions, THandler>(SCHEME, null);
+            },
+            null,
+            cancellationToken
+        );
+
+    // `authenticate` adds the host's one scheme, the default one; null is a host with no
+    // authentication at all.
     private static async Task<WebApplication> StartAsync(
-        bool authentication,
+        Action<AuthenticationBuilder>? authenticate,
         Action<WebApplication>? map,
         CancellationToken cancellationToken
     )
@@ -256,11 +399,9 @@ public sealed class AnonymousRestSecurityTests
         );
         builder.Services.AddLogging();
         builder.Services.AddHttpContextAccessor();
-        if (authentication)
+        if (authenticate is not null)
         {
-            builder
-                .Services.AddAuthentication(SCHEME)
-                .AddScheme<AuthenticationSchemeOptions, GoodTokenHandler>(SCHEME, null);
+            authenticate(builder.Services.AddAuthentication());
         }
 
         builder.Services.AddAuthorization();
@@ -269,7 +410,7 @@ public sealed class AnonymousRestSecurityTests
         builder.Services.AddScoped<GatedEndpoint>();
 
         var app = builder.Build();
-        if (authentication)
+        if (authenticate is not null)
         {
             app.UseAuthentication();
         }
@@ -358,6 +499,40 @@ file sealed class GoodTokenHandler(
         if (!string.Equals(header, "Bearer good", StringComparison.Ordinal))
         {
             return Task.FromResult(AuthenticateResult.Fail("the token is refused"));
+        }
+
+        var identity = new ClaimsIdentity([new Claim(ClaimTypes.Role, "Admin")], Scheme.Name);
+        return Task.FromResult(
+            AuthenticateResult.Success(
+                new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)
+            )
+        );
+    }
+}
+
+// A stand-in for a host whose default scheme does not judge a bearer token (a cookie scheme).
+file sealed class NoResultHandler(
+    IOptionsMonitor<AuthenticationSchemeOptions> options,
+    ILoggerFactory logger,
+    UrlEncoder encoder
+) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+{
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync() =>
+        Task.FromResult(AuthenticateResult.NoResult());
+}
+
+// A stand-in for stock bearer middleware: any Authorization header is an Admin, whatever its form.
+file sealed class AcceptAnyHeaderHandler(
+    IOptionsMonitor<AuthenticationSchemeOptions> options,
+    ILoggerFactory logger,
+    UrlEncoder encoder
+) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+{
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        if (!Request.Headers.ContainsKey("Authorization"))
+        {
+            return Task.FromResult(AuthenticateResult.NoResult());
         }
 
         var identity = new ClaimsIdentity([new Claim(ClaimTypes.Role, "Admin")], Scheme.Name);

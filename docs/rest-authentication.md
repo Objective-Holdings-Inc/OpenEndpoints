@@ -40,22 +40,33 @@ authentication (below). The spec's rule (OT-SES-830) is:
   `WWW-Authenticate: Bearer`, never a fall back to anonymous.
 
 With the stock ASP.NET Core pipeline a request with a refused token reaches an allow-anonymous
-endpoint as an unauthenticated user. So every endpoint the library maps `AllowAnonymous()` (a REST
-endpoint with `Roles` null, whether the dynamic or the generated path registered it) is wrapped by
-one gate (`Runtime/AnonymousCredentialGate`), which runs before the handler binds or reads anything
-and answers 401 `unauthenticated` (`application/problem+json`, `WWW-Authenticate: Bearer`) for:
+endpoint as an unauthenticated user, and stock bearer middleware accepts forms the spec refuses
+(`bearer x`, `Bearer  x`). So every REST endpoint the library maps is wrapped by one gate
+(`Runtime/CredentialGate`, whichever path, dynamic or generated, registered it), which runs before the
+handler binds or reads anything and answers 401 `unauthenticated` (`application/problem+json`,
+`WWW-Authenticate: Bearer`) for:
 
 - an `Authorization` header that is not the one accepted form above (another scheme, `Bearer` with no
-  token or with two spaces, another letter case, a list, a second header field); and
-- a header of the accepted form for which the host's default authenticate scheme reports a failure
-  (`AuthenticateResult.Failure`, what a bearer handler returns for an expired or refused token).
+  token or with two spaces, another letter case, a list, a second header field), on every endpoint;
+  and
+- on an endpoint that allows anonymous callers (`Roles` null), a header of the accepted form for
+  which the host's default authenticate scheme did not succeed: a failure
+  (`AuthenticateResult.Failure`, what a bearer handler returns for an expired or refused token) and
+  "no result" (the handler does not handle the header, for example a cookie scheme is the default and
+  bearer is a second scheme). A server does not ignore a credential it was given.
 
 What stays the host's: validating the token. The gate asks the default authenticate scheme once more
 (the handler of a request keeps its result, so a bearer handler does not validate twice), only when a
-header is present. It lets a well-formed header through when the answer is not a failure: a handler
-that answers "no result" (it does not handle the header, for example a cookie scheme is the default and
-bearer is a second scheme), a host with schemes but no default, and a host with no authentication
-scheme at all have nothing refused, so the credential is ignored there. The default authenticate
-scheme of a host that serves anonymous operations has to be its bearer scheme, and its handler has to
-fail, not answer "no result", for a token it refuses. An endpoint with roles is judged by the host's challenge as before
-(`AnonymousRestSecurityTests`, `A_present_header_the_spec_refuses_is_401_on_the_anonymous_operation`).
+header is present on an anonymous endpoint. A host with no authentication scheme at all, or with
+schemes but no default one, has nothing to ask, so a well-formed header reaches the endpoint there and
+the credential is ignored. The default authenticate scheme of a host that serves anonymous operations
+has to be its bearer scheme. An endpoint with roles leaves the token, and a refused one, to the host's
+challenge (`AnonymousRestSecurityTests`).
+
+The gate is part of the endpoint, so whatever answers before the endpoint answers before the gate
+judges the credentials, where OT-SES-803 judges them before the roles and the body. The two that matter
+here are the host's authorization middleware (a request to an endpoint with roles that has both a header
+the spec refuses and too few roles is answered 403, not 401) and anything the host puts in front of the
+endpoint (a rate limiter's 429, a cache that serves a stored answer for a request with an `Authorization`
+header). A host that wants the spec's order places its own credential check ahead of `UseAuthorization`.
+The 401 the gate writes carries no `Cache-Control: no-store`.

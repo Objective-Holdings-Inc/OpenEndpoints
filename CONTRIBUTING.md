@@ -10,7 +10,8 @@
 5. No commercial or community-licensed dependency (for example `FluentAssertions`, `JsonSchema.Net`,
    `JsonPointer.Net`, `Json.More.Net` and every package whose id starts with one of them) belongs in any Objective-Holdings repository. Check it with
    `dotnet Scripts/BannedTerms.cs --packages-only` (exit 0 clean, 1 a banned package with its
-   `file:line`); it needs no secret and CI runs it on every build. Product, tenant and personal names
+   `file:line`); it needs no secret and CI runs it on every build, and runs `dotnet Scripts/BannedTerms.cs --restored` after
+   the build to check the restored dependency graph (`project.assets.json`). Product, tenant and personal names
    never appear in files or commit messages: set `OE_BANNED_TERMS` to the maintainers' pattern and
    run `dotnet Scripts/BannedTerms.cs`, which checks packages first and then terms (exit 2 when the
    pattern is not set and no package is banned). The gate's own tests are
