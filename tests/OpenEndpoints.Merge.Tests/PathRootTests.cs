@@ -170,6 +170,67 @@ public sealed class PathRootTests
     public async Task An_empty_segment_is_not_a_step(string full, string root, string[] segments) =>
         await Assert.That(PathScope.SplitRoot(full, root, '\\').Segments).IsEquivalentTo(segments);
 
+    // RepoRoot.DeleteTempFolder compares the scratch prefix with the rule of PathScope.IsInside (issue
+    // 25): on Windows the case of an ASCII letter is ignored and nothing else is; elsewhere the
+    // comparison is exact. The helper is below the folder, never the folder itself.
+    [Test]
+    [Arguments(@"C:\r\artifacts\tests\", @"c:\r\artifacts\tests\x", true, true)]
+    [Arguments(@"C:\r\artifacts\tests\", @"C:\R\Artifacts\Tests\x", true, true)]
+    [Arguments(@"C:\r\artifacts\tests\", @"c:\r\artifacts\tests\x", false, false)]
+    [Arguments(@"C:\r\artifacts\tests\", @"C:\r\artifacts\tests\", true, false)]
+    [Arguments(@"C:\r\artifacts\tests\", @"C:\r\artifacts\tests-other\x", true, false)]
+    [Arguments(@"C:\r\artifacts\tests\", @"C:\r\artifacts\test\x", true, false)]
+    [Arguments("/r/artifacts/tests/", "/r/artifacts/tests/x", false, true)]
+    [Arguments("/r/artifacts/tests/", "/r/Artifacts/tests/x", false, false)]
+    public async Task The_scratch_prefix_of_RepoRoot_follows_the_rule_of_PathScope(
+        string scratch,
+        string full,
+        bool ignoreAsciiCase,
+        bool expected
+    )
+    {
+        var actual = OpenEndpoints.TestSupport.RepoRoot.IsBelowScratch(
+            full,
+            scratch,
+            ignoreAsciiCase
+        );
+
+        await Assert.That(actual).IsEqualTo(expected);
+        // The copy of the rule agrees with the rule itself, so drift between them fails here.
+        var separator = scratch[^1];
+        await Assert
+            .That(
+                actual
+                    == (
+                        PathScope.IsInside(
+                            full,
+                            scratch.TrimEnd(separator),
+                            separator,
+                            ignoreAsciiCase
+                        )
+                        && full.Length > scratch.Length
+                    )
+            )
+            .IsTrue();
+    }
+
+    // The Kelvin sign folds to "k" in the casing table of .NET and is another character on disk.
+    [Test]
+    public async Task The_scratch_prefix_ignores_the_case_of_ASCII_letters_only()
+    {
+        var kelvin = ((char)0x212A).ToString();
+
+        await Assert
+            .That(
+                OpenEndpoints.TestSupport.RepoRoot.IsBelowScratch(
+                    @"C:\r\" + kelvin + @"\x",
+                    @"C:\r\k\",
+                    ignoreAsciiCase: true
+                )
+            )
+            .IsFalse();
+    }
+
     // The canonical form has no "..": Canonicalize ends in Path.GetFullPath, and IsInside is only
     // called with canonical paths, so ".." cannot walk out of a root that already matched.
     [Test]

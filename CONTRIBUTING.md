@@ -15,8 +15,11 @@
    run `dotnet Scripts/BannedTerms.cs`, which checks packages first and then terms (exit 2 when the
    pattern is not set and no package is banned). The gate's own tests are
    `tests/OpenEndpoints.Packaging.Tests/BannedPackagesTests.cs`.
-6. Behaviour shared with the OpenTransport repositories (generic naming, the generic link, route
+6. In a test project that references `Corvus.Text.Json` (today `tests/OpenEndpoints.Generator.Tests` and
+   `tests/OpenEndpoints.Merge.Tests`) write a `System.Text.Json` property name as a UTF-8 literal
+   (`"name"u8`): the analyzer `CTJ001` of that package asks for it, and warnings are errors.
+7. Behaviour shared with the OpenTransport repositories (generic naming, the generic link, route
    table fields) is agreed there first.
-7. Reviews are done by maintainers and their review agents; there is no automated review bot.
+8. Reviews are done by maintainers and their review agents; there is no automated review bot.
    A change merges after CI is green and the review ledger approves it.
-8. Licence: MIT. By contributing you agree your contribution is MIT-licensed.
+9. Licence: MIT. By contributing you agree your contribution is MIT-licensed.

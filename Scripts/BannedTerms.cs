@@ -1,17 +1,24 @@
 #!/usr/bin/env dotnet
 // Two gates over the tracked files (git ls-files):
 // 1. Banned packages, first and always: no commercial or community-licensed dependency in any
-//    Objective-Holdings repository. Every tracked *.csproj, *.fsproj, *.vbproj, *.props and *.targets file
-//    is parsed as XML (the whole file, so attribute order, quote style and line breaks do not matter):
-//    a PackageReference, PackageVersion or GlobalPackageReference whose Include or Update names, alone or
-//    in a ';' list, an id equal to or starting with a banned id fails. So does such an id as a package
-//    name in a packages.lock.json, or in a `#:package` directive of a tracked *.cs file.
+//    Objective-Holdings repository. Every tracked *.csproj, *.fsproj, *.vbproj, *.proj, *.props, *.targets,
+//    *.projitems and *.user file is parsed as XML (the whole file, so attribute order, quote style, line
+//    breaks, a ">" inside an attribute value and a character reference do not matter; element and attribute
+//    names are matched in any letter case so that no spelling evades the gate, MSBuild item types being
+//    case-insensitive): a PackageReference, PackageVersion, GlobalPackageReference or PackageDownload whose
+//    Include or Update names, alone or in a ';' list, an id equal to or starting with a banned id (after the
+//    "%XX" unescaping MSBuild applies) fails. A DTD is refused, never expanded. Not found: an id that an
+//    MSBuild property builds ("Fluent$(X)"), a package item in a file of another extension that a project
+//    imports or in another project type (*.esproj, *.shproj, *.sqlproj), a package restored through an SDK,
+//    and a package that only a dependency pulls in.
+//    So does such an id as a package name in a packages.lock.json, or in a `#:package` directive of a
+//    tracked *.cs file.
 // 2. Banned terms: a tracked file that mentions a term that must never ship here (product, tenant or
 //    personal names). The terms are not stored here: they come from the OE_BANNED_TERMS environment
 //    variable (a regular expression), set from the repository variable BANNED_TERMS in CI and from the
 //    maintainer's own environment locally.
 //   dotnet Scripts/BannedTerms.cs [--packages-only]
-//     exit 0 both clean; 1 a banned package or term (or a project file that cannot be parsed);
+//     exit 0 both clean; 1 a banned package or term (or a project file that cannot be read or parsed, or a lock file that is not valid JSON);
 //     2 OE_BANNED_TERMS is not set (the package result is still printed, and a package hit still exits 1)
 //       or git ls-files failed, or an unknown argument.
 //     --packages-only runs the package gate alone (CI runs it unconditionally): exit 0 clean, 1 hit, 2 git failed.
@@ -70,22 +77,55 @@ catch (System.ComponentModel.Win32Exception exception)
     return 2;
 }
 
+// The items that name a package id, and the attributes that carry it (MSBuild reads both without regard to case).
+string[] packageItems =
+[
+    "PackageReference",
+    "PackageVersion",
+    "GlobalPackageReference",
+    "PackageDownload",
+];
+string[] idAttributes = ["Include", "Update"];
+
 var packageHits = 0;
 foreach (var name in names.Where(File.Exists))
 {
     var file = Path.GetFileName(name);
     var extension = Path.GetExtension(name);
     if (
-        new[] { ".csproj", ".fsproj", ".vbproj", ".props", ".targets" }.Contains(
-            extension,
-            StringComparer.OrdinalIgnoreCase
-        )
+        new[]
+        {
+            ".csproj",
+            ".fsproj",
+            ".vbproj",
+            ".proj",
+            ".props",
+            ".targets",
+            ".projitems",
+            ".user",
+        }.Contains(extension, StringComparer.OrdinalIgnoreCase)
     )
     {
         XDocument project;
         try
         {
-            project = XDocument.Load(name, LoadOptions.SetLineInfo);
+            // A project file has no DTD: an entity could hide an id or grow without bound. The file is
+            // opened here: XmlReader.Create(string) reads its argument as a URI, so "%41" or "#" in a
+            // tracked name would open another file than the one MSBuild builds.
+            using var stream = File.OpenRead(name);
+            using var reader = XmlReader.Create(
+                stream,
+                new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }
+            );
+            project = XDocument.Load(reader, LoadOptions.SetLineInfo);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine(
+                $"{name}: could not be read, packages cannot be checked: {exception.Message}"
+            );
+            packageHits++;
+            continue;
         }
         catch (XmlException exception)
         {
@@ -98,19 +138,18 @@ foreach (var name in names.Where(File.Exists))
 
         foreach (var element in project.Descendants())
         {
-            if (
-                element.Name.LocalName
-                is not ("PackageReference" or "PackageVersion" or "GlobalPackageReference")
-            )
+            if (!IsNamed(element.Name.LocalName, packageItems))
             {
                 continue;
             }
 
             foreach (
-                var attribute in new[] { element.Attribute("Include"), element.Attribute("Update") }
+                var attribute in element
+                    .Attributes()
+                    .Where(a => IsNamed(a.Name.LocalName, idAttributes))
             )
             {
-                foreach (var id in Ids(attribute?.Value))
+                foreach (var id in Ids(attribute.Value))
                 {
                     Report(name, ((IXmlLineInfo)element).LineNumber, id);
                 }
@@ -211,13 +250,19 @@ return hits == 0 && packageHits == 0 ? 0 : 1;
 IEnumerable<string> Ids(string? value) =>
     (value ?? "")
         .Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-        .Where(Banned);
+        .Where(id => Banned(Uri.UnescapeDataString(id).Trim()));
+
+bool IsNamed(string name, string[] candidates) =>
+    candidates.Contains(name, StringComparer.OrdinalIgnoreCase);
 
 bool Banned(string? id) =>
     id is not null && bannedPackages.Any(b => id.StartsWith(b, StringComparison.OrdinalIgnoreCase));
 
 void Report(string file, int line, string id)
 {
-    Console.WriteLine($"{file}:{line}: banned package {id}");
+    // The id comes from the file: no control character reaches the log.
+    Console.WriteLine(
+        $"{file}:{line}: banned package {new string(id.Select(c => char.IsControl(c) ? '?' : c).ToArray())}"
+    );
     packageHits++;
 }

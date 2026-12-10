@@ -42,7 +42,10 @@ internal sealed class CompiledSchema
 
                 utf8 = default;
                 return false;
-            }
+            },
+            // Corvus stops one pattern match after 1 second by default and throws out of the
+            // validation; a loaded host can take longer for a match that is correct.
+            regexMatchTimeout: TimeSpan.FromSeconds(30)
         );
         return new CompiledSchema(
             Validator.JsonSchema.FromText(

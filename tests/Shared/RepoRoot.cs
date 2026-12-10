@@ -28,7 +28,7 @@ internal static class RepoRoot
             System.IO.Path.Combine(Path, "artifacts", "tests")
             + System.IO.Path.DirectorySeparatorChar;
         var full = System.IO.Path.GetFullPath(folder);
-        if (!full.StartsWith(scratch, StringComparison.Ordinal) || full.Length == scratch.Length)
+        if (!IsBelowScratch(full, scratch, ignoreAsciiCase: OperatingSystem.IsWindows()))
         {
             throw new InvalidOperationException($"{folder} is not a scratch folder of the tests.");
         }
@@ -47,6 +47,43 @@ internal static class RepoRoot
         }
 
         Directory.Delete(full, recursive: true);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="full"/> is below <paramref name="scratch"/> (which ends in a separator),
+    /// never the folder itself, with the rule of <c>PathScope.IsInside</c> of the merge library: on
+    /// Windows the case of an ASCII letter is ignored and no other character is (the casing table of
+    /// .NET makes the Kelvin sign equal to <c>k</c>, which the volume keeps apart); elsewhere the
+    /// comparison is exact.
+    /// </summary>
+    internal static bool IsBelowScratch(string full, string scratch, bool ignoreAsciiCase)
+    {
+        ArgumentNullException.ThrowIfNull(full);
+        ArgumentNullException.ThrowIfNull(scratch);
+        if (full.Length <= scratch.Length)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < scratch.Length; i++)
+        {
+            var left = full[i];
+            var right = scratch[i];
+            if (
+                left != right
+                && !(
+                    ignoreAsciiCase
+                    && char.IsAsciiLetter(left)
+                    && char.IsAsciiLetter(right)
+                    && (left | 0x20) == (right | 0x20)
+                )
+            )
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static string Find()

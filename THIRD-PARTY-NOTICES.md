@@ -24,14 +24,17 @@ You may obtain a copy of the License at
 
 ## Corvus.Text.Json.Validator (generator and merge tests)
 
-- Packages: `Corvus.Text.Json.Validator` 5.8.14, with `Corvus.Text.Json`, `Corvus.Regex.Ecma262` and
-  `NodaTime`, referenced by `tests/OpenEndpoints.Generator.Tests` and `tests/OpenEndpoints.Merge.Tests`
-  only; nothing of it is shipped.
-- Source: <https://github.com/corvus-dotnet/Corvus.JsonSchema>
-- Copyright: Endjin Ltd
-- Licence: Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0>). The package carries
-  tables under the Unicode License V3 and tables derived from regress (MIT or Apache-2.0); its own
-  `THIRD-PARTY-NOTICES.txt` lists them.
+- Packages: `Corvus.Text.Json.Validator` 5.8.14, with `Corvus.Text.Json` 5.8.14,
+  `Corvus.Regex.Ecma262` 1.0.15 and `NodaTime` 3.3.1, referenced by `tests/OpenEndpoints.Generator.Tests`
+  and `tests/OpenEndpoints.Merge.Tests` only; nothing of it is shipped.
+- Sources: <https://github.com/corvus-dotnet/Corvus.JsonSchema>,
+  <https://github.com/corvus-dotnet/Corvus.Regex.Ecma262> and <https://github.com/nodatime/nodatime>
+- Copyright of `Corvus.Text.Json.Validator`, `Corvus.Text.Json` and `Corvus.Regex.Ecma262`: Endjin
+  Limited (package metadata: "Copyright (c) Endjin Limited 2023")
+- Copyright of `NodaTime`: its authors (package metadata: Jon Skeet); <https://nodatime.org/>
+- Licence of all four packages: Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0>).
+  The `Corvus.Text.Json` package (not the validator package) carries a `THIRD-PARTY-NOTICES.txt` that
+  lists tables under the Unicode License V3 and tables derived from regress (MIT or Apache-2.0).
 
 ## Karpathy guidelines (agent skill)
 

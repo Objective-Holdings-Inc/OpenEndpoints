@@ -156,6 +156,16 @@ release train of OpenTransport.NET.
 - `OE0035`, `OE0036`, `OE0037`, `OE0301` and `OE0302` are `NotConfigurable`, so a project cannot hide why no
   catalog was written (#27). A hub path parameter whose type has no catalog expression (`int[]`,
   `dynamic`) is `OE0039` like every other type that is no path kind, not `OE0031` (#41).
+- The banned-package gate (`Scripts/BannedTerms.cs`) also scans `*.proj`, `*.projitems` and `*.user` files,
+  finds a `PackageDownload` item, matches element and attribute names in any letter case, unescapes `%XX`
+  in an id as MSBuild does, opens each file by its path instead of reading the name as a URI, reports a file
+  it cannot read as a failure, and refuses a DTD in a project file instead of expanding it (#18).
+- `tests/Shared/RepoRoot.DeleteTempFolder` compares the scratch prefix with the rule of
+  `PathScope.IsInside`: on Windows the case of an ASCII letter is ignored (#25). The test schema helper
+  sets a regex match timeout of 30 seconds instead of Corvus's 1 second (#24), and the notices name the
+  copyright holders of the Corvus packages and NodaTime (#24). The two `AnalyzerReleases` files are
+  excluded from markdownlint through `.markdownlintignore`, since the Roslyn format fixes their header
+  lines (#28).
 - `EndpointRegistrationCoverageTests.Endpoint_invoke_records_a_span_and_a_duration` waits for the span to
   stop on a `TaskCompletionSource` instead of reading an unguarded list right after the response (#23).
 

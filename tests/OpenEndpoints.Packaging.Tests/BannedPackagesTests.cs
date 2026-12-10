@@ -69,6 +69,66 @@ public sealed class BannedPackagesTests
                 Project("""<PackageReference Include="FluentAssertions" Version="1" />"""),
                 3
             );
+        // The gaps of issue 18: a .proj file, a PackageDownload item, and element and attribute names in
+        // another letter case (matched in any case so that no spelling evades the gate). Then the files
+        // MSBuild imports on its own (X.csproj.user, shared project items) and an id with a "%XX" escape.
+        yield return () =>
+            (
+                "Build.proj",
+                Project("""<PackageReference Include="JsonSchema.Net" Version="9.7.1" />"""),
+                3
+            );
+        yield return () =>
+            (
+                "a.csproj",
+                Project("""<PackageDownload Include="Json.More.Net" Version="[3.1.0]" />"""),
+                3
+            );
+        yield return () =>
+            (
+                "a.csproj",
+                Project("""<packagereference include="FluentAssertions" version="8.0.0" />"""),
+                3
+            );
+        yield return () =>
+            (
+                "a.csproj",
+                Project("""<PACKAGEVERSION UPDATE="FluentAssertions" VERSION="8.0.0" />"""),
+                3
+            );
+        yield return () =>
+            (
+                "a.csproj.user",
+                Project("""<PackageReference Include="FluentAssertions" Version="8.0.0" />"""),
+                3
+            );
+        yield return () =>
+            (
+                "Shared.projitems",
+                Project("""<PackageReference Include="FluentAssertions" Version="8.0.0" />"""),
+                3
+            );
+        yield return () =>
+            (
+                "a.csproj",
+                Project("""<PackageReference Include="%46luentAssertions" Version="8.0.0" />"""),
+                3
+            );
+        // Found by the XML parse already; pinned because a pattern gate misses it.
+        yield return () =>
+            (
+                "a.csproj",
+                Project(
+                    """<PackageReference Condition="$(A) > 1" Include="FluentAssertions" Version="8.0.0" />"""
+                ),
+                3
+            );
+        yield return () =>
+            (
+                "a.csproj",
+                Project("""<PackageReference Include="&#70;luentAssertions" Version="8.0.0" />"""),
+                3
+            );
         yield return () =>
             (
                 "packages.lock.json",
@@ -135,6 +195,100 @@ public sealed class BannedPackagesTests
             await Assert.That(exit).IsEqualTo(1);
             await Assert.That(output).Contains($"{file}:{line}: banned package");
             await Assert.That(output).Contains("banned-packages: 1 hit(s)");
+        }
+        finally
+        {
+            RepoRoot.DeleteTempFolder(repo);
+        }
+    }
+
+    // A reference inside an XML comment is no reference, so a commented-out line does not fail the gate.
+    [Test]
+    public async Task A_reference_in_an_XML_comment_is_not_a_hit()
+    {
+        var repo = Repository(
+            ("a.csproj", Project("<!-- <PackageReference Include=\"FluentAssertions\" /> -->"))
+        );
+        try
+        {
+            var (exit, output, _) = Gate(repo, NO_TERM);
+
+            await Assert.That(exit).IsEqualTo(0);
+            await Assert.That(output).Contains("banned-packages: ok");
+        }
+        finally
+        {
+            RepoRoot.DeleteTempFolder(repo);
+        }
+    }
+
+    // XmlReader.Create(string) reads its argument as a URI: "%41" would open aA.csproj and "#" cuts the
+    // name, so the gate opens the file itself and reads exactly the tracked file.
+    [Test]
+    [Arguments("a%41.csproj")]
+    [Arguments("a#b.csproj")]
+    public async Task A_project_file_is_read_by_its_path_and_not_as_a_URI(string file)
+    {
+        // aA.csproj is clean: the URI form of "a%41.csproj" would read it and pass.
+        var repo = Repository(
+            (file, Project("""<PackageReference Include="FluentAssertions" Version="8.0.0" />""")),
+            ("aA.csproj", Project("""<PackageReference Include="TUnit" Version="1" />"""))
+        );
+        try
+        {
+            var (exit, output, _) = Gate(repo, NO_TERM);
+
+            await Assert.That(exit).IsEqualTo(1);
+            await Assert.That(output).Contains($"{file}:3: banned package FluentAssertions");
+        }
+        finally
+        {
+            RepoRoot.DeleteTempFolder(repo);
+        }
+    }
+
+    // A project file that is not XML cannot be checked, which is a failure, never "ok".
+    [Test]
+    public async Task A_project_file_that_is_not_well_formed_fails()
+    {
+        var repo = Repository(
+            (
+                "a.csproj",
+                "<Project><ItemGroup><PackageReference Include=\"FluentAssertions\"></ItemGroup></Project>\n"
+            )
+        );
+        try
+        {
+            var (exit, output, _) = Gate(repo, NO_TERM);
+
+            await Assert.That(exit).IsEqualTo(1);
+            await Assert.That(output).Contains("a.csproj: not well-formed XML");
+            await Assert.That(output).DoesNotContain("banned-packages: ok");
+        }
+        finally
+        {
+            RepoRoot.DeleteTempFolder(repo);
+        }
+    }
+
+    // A project file has no DTD. The gate must not expand one (an entity can hide an id, or grow
+    // without bound), so a DTD is a file it cannot read.
+    [Test]
+    public async Task A_project_file_with_a_DTD_is_refused_and_not_expanded()
+    {
+        var repo = Repository(
+            (
+                "a.csproj",
+                "<!DOCTYPE Project [<!ENTITY id \"FluentAssertions\">]>\n<Project><ItemGroup><PackageReference Include=\"&id;\" /></ItemGroup></Project>\n"
+            )
+        );
+        try
+        {
+            var (exit, output, _) = Gate(repo, NO_TERM);
+
+            await Assert.That(exit).IsEqualTo(1);
+            await Assert.That(output).Contains("a.csproj: not well-formed XML");
+            await Assert.That(output).DoesNotContain("banned package");
         }
         finally
         {
