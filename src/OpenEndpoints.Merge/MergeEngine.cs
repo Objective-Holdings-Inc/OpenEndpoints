@@ -112,6 +112,14 @@ public sealed class MergeEngine
 
             var result = kind.Normalize(document, _options);
             diagnostics.AddRange(result.Diagnostics);
+            if (result.Catalog is not null)
+            {
+                // The catalog merger and the entity link read a catalog without a type test, so a
+                // catalog from any kind is walked here. For the built-in kind this walk is redundant:
+                // it walked the catalog itself, because its own id and mount checks read it first.
+                CatalogSchema.Check(result.Catalog, document.ServiceId, diagnostics);
+            }
+
             var hints = RouteHints.Combine(
                 result.RouteHints,
                 document.RouteHints,

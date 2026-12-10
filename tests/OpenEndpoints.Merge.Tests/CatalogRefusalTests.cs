@@ -94,7 +94,11 @@ public sealed class CatalogRefusalTests
 
         await Assert.That(result.Succeeded).IsFalse();
         await Assert
-            .That(result.Report.Diagnostics.Any(static d => d.Code == OemCodes.InvalidMount))
+            .That(
+                result.Report.Diagnostics.Any(static d =>
+                    d.Code == OemCodes.InvalidCatalog && d.Location == "/services/0/mount"
+                )
+            )
             .IsTrue();
     }
 
@@ -234,6 +238,103 @@ public sealed class CatalogRefusalTests
             .IsTrue();
     }
 
+    // The location of an unknown key is one JSON pointer token (RFC 6901), cut on a code point.
+    [Test]
+    [Arguments("a/b", "/a~1b")]
+    [Arguments("~", "/~0")]
+    [Arguments("a~/b", "/a~0~1b")]
+    public async Task The_location_of_an_unknown_key_is_a_pointer_token(string key, string location)
+    {
+        var catalog = Catalog("orders", mount: null);
+        catalog[key] = 1;
+
+        var result = Merge(catalog);
+
+        await Assert
+            .That(
+                result
+                    .Report.Diagnostics.Single(static d => d.Code == OemCodes.InvalidCatalog)
+                    .Location
+            )
+            .IsEqualTo(location);
+    }
+
+    [Test]
+    public async Task A_long_unknown_key_is_cut_and_never_splits_a_surrogate_pair()
+    {
+        // 63 letters and an emoji: a cut at 64 characters would keep half of the pair.
+        var key = new string('k', 63) + "\U0001F600" + "tail";
+        var catalog = Catalog("orders", mount: null);
+        catalog[key] = 1;
+
+        var result = Merge(catalog);
+
+        var location = result
+            .Report.Diagnostics.Single(static d => d.Code == OemCodes.InvalidCatalog)
+            .Location;
+        await Assert.That(location).IsEqualTo("/" + new string('k', 63) + "...");
+    }
+
+    // A catalog with enum and union entries and closed uses is not refused by the schema walk.
+    [Test]
+    public async Task A_catalog_with_enum_union_and_closed_uses_entries_is_kept()
+    {
+        var catalog = Catalog("orders", "main/session");
+        catalog["types"] = JsonNode.Parse(
+            """
+            [
+              {"name":"Color","entry":"enum","underlying":"int32","members":[{"name":"red","value":0}]},
+              {"name":"Shape","entry":"union","cases":[{"id":"Circle","name":"Circle"}]},
+              {"name":"Item","entry":"object","members":[{"name":"id","type":"uuid","position":0}]}
+            ]
+            """u8
+        );
+        catalog["closedUses"] = new JsonArray("Page<int32>");
+
+        var result = Merge(catalog);
+
+        await Assert.That(result.Succeeded).IsTrue();
+        await Assert.That(result.Catalog!["closedUses"]!.AsArray().Count).IsEqualTo(1);
+        await Assert.That(result.Catalog["types"]!.AsArray().Count).IsEqualTo(3);
+    }
+
+    [Test]
+    [Arguments("""{"format":"1.0","info":{},"services":[]}""", "/types")]
+    [Arguments(
+        """{"format":"1.0","info":{},"types":[],"services":[{"hubs":[],"operations":[]}]}""",
+        "/services/0/id"
+    )]
+    [Arguments(
+        """{"format":"1.0","info":{},"types":[],"services":[{"id":"a","mount":5,"hubs":[],"operations":[]}]}""",
+        "/services/0/mount"
+    )]
+    public async Task A_catalog_that_a_plug_in_kind_returns_is_checked_by_the_engine(
+        string catalog,
+        string location
+    )
+    {
+        var input = new MergeInput
+        {
+            ServiceId = "plug",
+            Kind = BareCatalogKind.Name,
+            Document = JsonNode.Parse(catalog)!.AsObject(),
+        };
+
+        var result = new MergeEngine(
+            SampleDocuments.Options(),
+            extraKinds: [new BareCatalogKind()]
+        ).Merge([input]);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert
+            .That(
+                result.Report.Diagnostics.Any(d =>
+                    d.Code == OemCodes.InvalidCatalog && d.Location == location
+                )
+            )
+            .IsTrue();
+    }
+
     [Test]
     [Arguments("info")]
     [Arguments("types")]
@@ -278,6 +379,13 @@ public sealed class CatalogRefusalTests
         "types",
         "[{\"name\":\"A\",\"entry\":\"union\",\"cases\":[{\"id\":false}]}]",
         "/types/0/cases/0/id"
+    )]
+    [Arguments("info", "[]", "/info")]
+    [Arguments("services", "[{\"id\":\"orders\",\"hubs\":[]}]", "/services/0/operations")]
+    [Arguments(
+        "services",
+        "[{\"id\":\"orders\",\"hubs\":[{\"id\":\"h\",\"pattern\":\"h\"}],\"operations\":[]}]",
+        "/services/0/hubs/0/operations"
     )]
     [Arguments("closedUses", "{}", "/closedUses")]
     [Arguments("closedUses", "[7]", "/closedUses")]
@@ -364,7 +472,11 @@ public sealed class CatalogRefusalTests
 
         await Assert.That(result.Succeeded).IsFalse();
         await Assert
-            .That(result.Report.Diagnostics.Any(static d => d.Code == OemCodes.IdGrammar))
+            .That(
+                result.Report.Diagnostics.Any(static d =>
+                    d.Code == OemCodes.InvalidCatalog && d.Location == "/services/0/id"
+                )
+            )
             .IsTrue();
     }
 
@@ -447,6 +559,9 @@ public sealed class CatalogRefusalTests
         var result = Merge(WithOperation("orders/info", "orders", "\u0131nfo", null));
 
         await Assert.That(result.Succeeded).IsTrue();
+        await Assert
+            .That(result.Report.Diagnostics.Any(static d => d.Code == OemCodes.DuplicateMount))
+            .IsFalse();
     }
 
     [Test]
@@ -547,4 +662,21 @@ public sealed class CatalogRefusalTests
             ["services"] = new JsonArray(entry),
         };
     }
+}
+
+// A kind a host registers: its source document is the catalog it hands the engine, unwalked.
+file sealed class BareCatalogKind : IApiDocumentKind
+{
+    public const string Name = "bare-catalog";
+
+    public string Kind => Name;
+
+    public NormalizedDocument Normalize(SourceDocument source, MergeOptions options) =>
+        new()
+        {
+            ServiceId = source.ServiceId,
+            Kind = Name,
+            Catalog = (JsonObject)source.Root.DeepClone(),
+            Diagnostics = [],
+        };
 }

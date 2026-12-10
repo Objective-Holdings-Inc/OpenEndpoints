@@ -123,7 +123,10 @@ internal static class CatalogSchema
             return;
         }
 
-        // A service id that is not a string is the grammar's refusal (OEM1109), made by the kind.
+        // The id and the mount are read by the kind and by the merger: a string, whose grammar the
+        // kind judges (OEM1109, OEM1118).
+        RequireString(service, "id", path, diagnostics, source);
+        OptionalString(service, "mount", path, diagnostics, source);
         OptionalString(service, "pattern", path, diagnostics, source);
         CheckOperations(service, path, diagnostics, source);
         if (service["hubs"] is not JsonArray hubs)
@@ -262,14 +265,6 @@ internal static class CatalogSchema
         owner.TryGetPropertyValue(name, out var node)
         && node is JsonValue value
         && value.TryGetValue<string>(out _);
-
-    /// <summary>The member as text, or null when it is absent or not a JSON string.</summary>
-    public static string? GetString(JsonObject owner, string name) =>
-        owner.TryGetPropertyValue(name, out var node)
-        && node is JsonValue value
-        && value.TryGetValue<string>(out var text)
-            ? text
-            : null;
 
     /// <summary>A key as one JSON pointer token (RFC 6901), cut to 64 characters on a code point.</summary>
     private static string Pointer(string key)

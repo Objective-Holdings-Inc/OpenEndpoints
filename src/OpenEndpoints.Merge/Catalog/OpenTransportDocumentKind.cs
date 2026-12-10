@@ -126,8 +126,7 @@ public sealed class OpenTransportDocumentKind : IApiDocumentKind
         for (var i = 0; i < services.Count; i++)
         {
             var service = services[i]!.AsObject();
-            var id = CatalogSchema.GetString(service, "id");
-            if (id is null || !IsServiceId(id))
+            if (!IsServiceId(service["id"]!.GetValue<string>()))
             {
                 diagnostics.Add(
                     new MergeDiagnostic(
@@ -142,11 +141,8 @@ public sealed class OpenTransportDocumentKind : IApiDocumentKind
 
             if (service.TryGetPropertyValue("mount", out var mountNode))
             {
-                if (
-                    mountNode is JsonValue mountValue
-                    && mountValue.TryGetValue<string>(out var mount)
-                    && IsMount(mount)
-                )
+                var mount = mountNode!.GetValue<string>();
+                if (IsMount(mount))
                 {
                     mounts.Add(new MountContribution("webtransport", "/" + mount));
                     mounts.Add(new MountContribution("websocket", "/" + mount + "-ws"));

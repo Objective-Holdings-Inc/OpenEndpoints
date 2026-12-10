@@ -6,10 +6,13 @@
   <ItemGroup>
     <PackageReference Include="TUnit" Version="1.90.0" />
     <PackageReference Include="Corvus.Text.Json.Validator" Version="5.8.14" />
+    <!-- The task of the merge build runs inside MSBuild: this is its host in the test, with the runtime assets the task project itself leaves out. -->
+    <PackageReference Include="Microsoft.Build.Utilities.Core" Version="18.12.2" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/OpenEndpoints.Merge/OpenEndpoints.Merge.csproj" />
     <ProjectReference Include="../../src/OpenEndpoints.Merge.Yarp/OpenEndpoints.Merge.Yarp.csproj" />
+    <ProjectReference Include="../../src/OpenEndpoints.Merge.Build/OpenEndpoints.Merge.Build.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Golden/**/*" CopyToOutputDirectory="PreserveNewest" />

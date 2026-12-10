@@ -27,6 +27,44 @@ public sealed class CrossKindDedupeTests
         await Assert.That(json).Contains("#/components/schemas/Item");
     }
 
+    // An OpenAPI 3.1 and 3.2 nullable property is written `"type": ["string","null"]`.
+    [Test]
+    public async Task A_nullable_type_array_property_is_linked_to_a_nullable_member()
+    {
+        var openApi = SampleDocuments.OpenApi(
+            "orders",
+            "/items",
+            schemaName: "Item",
+            schemaBody: """{"type":"object","properties":{"id":{"type":["string","null"]}}}"""
+        );
+        var catalog = SampleDocuments.Catalog("orders", "Item", memberType: "nullable<string>");
+
+        var result = new MergeEngine(SampleDocuments.Options()).Merge([openApi, catalog]);
+
+        await Assert.That(result.Succeeded).IsTrue();
+        await Assert.That(result.Report.EntityLinks.Count).IsEqualTo(1);
+    }
+
+    // A schema with no properties and an array `type` is a nullable alias, compared as one: a
+    // conflict with the catalog type, not an exception.
+    [Test]
+    public async Task A_nullable_alias_schema_is_a_conflict_and_not_an_exception()
+    {
+        var openApi = SampleDocuments.OpenApi(
+            "orders",
+            "/items",
+            schemaName: "Item",
+            schemaBody: """{"type":["string","null"]}"""
+        );
+        var catalog = SampleDocuments.Catalog("orders", "Item");
+
+        var result = new MergeEngine(SampleDocuments.Options()).Merge([openApi, catalog]);
+
+        await Assert
+            .That(result.Report.Diagnostics.Any(static d => d.Code == OemCodes.EntityShapeConflict))
+            .IsTrue();
+    }
+
     [Test]
     public async Task SameNameDifferentShape_IsConflict()
     {

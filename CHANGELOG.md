@@ -149,8 +149,18 @@ release train of OpenTransport.NET.
   service, hub, operation, member or case entry that is not an object, an operation without a string `name`
   and `pattern`, a `closedUses` that is not an array of strings, and a `pattern` that is not a string. A mount, or its `-ws`
   route, that is the composed path of an operation of any source is refused as well (`OEM1119`,
-  OT-CAT-070). A service id that is not a string is `OEM1109` instead of an unhandled exception, and
-  the id is shown cut to 64 characters like the other values (#30, #56 item 2).
+  OT-CAT-070). A service id that is not a string is a refusal (`OEM1120`, see below) instead of an unhandled
+  exception, and the id outside the grammar is shown cut to 64 characters like the other values (#30, #56 item 2).
+- The merge engine runs the catalog schema walk on every catalog a document kind returns, so a kind a host
+  registers cannot hand the catalog merger a shape it reads without a type test (#63); the walk now also
+  requires a string service `id` and a string `mount`, so a non-string id or mount is `OEM1120` (a value of
+  another JSON type, OT-CAT-001) and the grammar codes `OEM1109` and `OEM1118` are for strings only. An OpenAPI
+  property whose `type` is an array (`["string","null"]`), and a schema with no properties and such a `type`,
+  no longer throws when its schema shares a name with a catalog type: it is compared as the nullable scalar it
+  is (#64). New tests: the mount grammar of the generator and of the merge reader run the same cases (#56
+  item 3), and the MSBuild task's log for an unreadable document and an unwritable output names a code and no
+  absolute path (#56 item 1); the refusal tests cover the pointer token of an unknown key, `info`, and a
+  positive catalog with enum, union and `closedUses` (#65).
 - A merge output that cannot be written is `OEM0005` and an unreadable config file `OEM0004`, each
   without the absolute path of the exception text; `DiagnosticText.Printable` also escapes bidirectional
   controls and U+2028/U+2029 (#19 items 3 and 7).

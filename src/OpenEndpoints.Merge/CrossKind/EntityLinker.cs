@@ -235,6 +235,12 @@ internal static class OpenApiShape
         var properties = JsonTree.GetObject(schemaObj, "properties");
         if (properties is null)
         {
+            if (schemaObj["type"] is JsonArray)
+            {
+                // a nullable alias: `"type": ["string","null"]`
+                return MapNode(schemaObj);
+            }
+
             var type = JsonTree.GetString(schemaObj, "type");
             var format = JsonTree.GetString(schemaObj, "format");
             return MapScalar(type, format);
@@ -263,7 +269,6 @@ internal static class OpenApiShape
             return refText["#/components/schemas/".Length..];
         }
 
-        var type = JsonTree.GetString(obj, "type");
         var format = JsonTree.GetString(obj, "format");
         if (obj.TryGetPropertyValue("type", out var typeNode) && typeNode is JsonArray typeArray)
         {
@@ -274,6 +279,8 @@ internal static class OpenApiShape
             var inner = types.Count == 1 ? types.First() : "unknown";
             return MapScalar(inner, format) + "|null";
         }
+
+        var type = JsonTree.GetString(obj, "type");
 
         if (type == "array")
         {
