@@ -6,13 +6,13 @@ over. The import is mechanical and byte for byte for every non-project source fi
 the exclusions below. Later slices rename types and drop originating-host coupling; they are
 not byte-identical.
 
-| Source path | Path here |
+| Source (by role) | Path here |
 | --- | --- |
-| `Api/Libraries/MinimalEndpoints` | `src/OpenEndpoints` |
-| `Api/Libraries/Minimal.Abstractions` | `src/OpenEndpoints.Abstractions` |
-| `Api/Libraries/OpenApiBuilder` | replaced in S7 by `src/OpenEndpoints.Merge` (no prototype remains) |
-| `Api/Tests/Libraries/MinimalEndpoints` | `tests/OpenEndpoints.Tests` |
-| `Api/Tests/UnitTests/OpenApiBuilder` | replaced in S7 by `tests/OpenEndpoints.Merge.Tests` |
+| the endpoint library | `src/OpenEndpoints` |
+| the abstractions library | `src/OpenEndpoints.Abstractions` |
+| the OpenAPI builder library | replaced in S7 by `src/OpenEndpoints.Merge` (no prototype remains) |
+| the tests of the endpoint library | `tests/OpenEndpoints.Tests` |
+| the tests of the OpenAPI builder library | replaced in S7 by `tests/OpenEndpoints.Merge.Tests` |
 
 Project files are rewritten so the tree builds on its own: local project references, pinned
 package versions, `LangVersion` preview (C# `union` types), implicit usings, and

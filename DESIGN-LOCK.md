@@ -17,7 +17,7 @@ exactly that name.
 ### D1. The endpoint library is its own C# library
 
 - Decision: the typed endpoint library lives here as `OpenEndpoints`, C# only for now.
-- Owner words: "move MinimalEndpoints into its own library called OpenEndpoints, C# only for now" (relayed by the Orchestrator, 2026-11-30)
+- Owner words: "move [the endpoint library of the consuming application] into its own library called OpenEndpoints, C# only for now" (relayed by the Orchestrator, 2026-11-30)
 - Date: 2026-11-30
 - Ports: none
 - Guard: `tests/OpenEndpoints.Tests/ArchitectureTests.cs::NoReferenceToAnyProductProject`

@@ -10,7 +10,7 @@ release train of OpenTransport.NET.
 - `samples/Sample.Connectors`, a sample catalog producer (format 1.0: one service, one hub, one `duplex`
   operation `v1/connectors/stream`, a union of six cases) that equals the spec's duplex fixture and passes
   `SpecAssert`; `docs/catalog-producer.md`; `docs/migrating-a-catalog-producer.md` lists what a consuming
-  application's precursor-dialect producer swaps and what it cannot yet describe (OpenEndpoints#13). The
+  application's precursor-dialect producer swaps and what it cannot yet describe (OpenEndpoints#50). The
   precursor dialect is refused by `SpecAssert` and by the merge reader (`OEM1106`). The URL member of the
   union, `AccountAuthorize.AuthorizeUrl`, is a `System.Uri` (the `uri` kind, spec `a60e383`, OpenTransport.NET
   `f0ad18a`) with no analyzer suppression; `DuplexHubFixtureTests` declares it the same way (OpenEndpoints#39).

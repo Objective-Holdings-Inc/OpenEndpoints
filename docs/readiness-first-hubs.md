@@ -11,21 +11,21 @@ rows were rerun on 2026-12-06 with OpenTransport.NET `08ab229` (OpenTransport.NE
 `e01caee` (P81); the session-only rows were added on 2026-12-07 against the spec at `b0c1f42` and
 OpenTransport.NET `391b9f5`; the `uri` rows were added on 2026-12-08 against the spec at `5728bc4` and OpenTransport.NET
 `f0ad18a` (OpenEndpoints#35). The decimal rows were rerun on 2026-12-07 on the rewritten histories (OpenEndpoints
-`59d9837`, OpenTransport.NET `6b7fc05`, spec `ef8cf4e`): the decimal tests pass there (OpenEndpoints#17). The producer sample
-(OpenEndpoints#13) and its `uri` member were checked on 2026-12-08 against the spec at `a60e383` (the duplex fixture models
+`59d9837`, OpenTransport.NET `6b7fc05`, spec `ef8cf4e`): the decimal tests pass there (OpenEndpoints#52). The producer sample
+(OpenEndpoints#50) and its `uri` member were checked on 2026-12-08 against the spec at `a60e383` (the duplex fixture models
 `authorizeUrl` as `uri`) and OpenTransport.NET `f0ad18a` (OpenEndpoints#39).
 
 ## The three hubs
 
-| Hub (neutral name) | Shapes | Member kinds |
+| Hub (role) | Shapes | Member kinds |
 | --- | --- | --- |
-| accounts-connector hub | one `duplex` operation, the same union on both directions | union of six object cases, two enums, `uuid`, nullable `uuid`, `uri`, `list<object>`, `int64` |
-| catalog hub | two unary lookups and a search, one server stream | `decimal` and nullable `decimal`, `datetime` and nullable `datetime`, `uuid`, a tagged event record |
-| coverage hub | one server stream plus request records | `uuid`, `list<uuid>`, nullable `uuid`, nullable `datetime` |
+| connector hub | one `duplex` operation, the same union on both directions | union of six object cases, two enums, `uuid`, nullable `uuid`, `uri`, `list<object>`, `int64` |
+| lookup hub | two unary lookups and a search, one server stream | `decimal` and nullable `decimal`, `datetime` and nullable `datetime`, `uuid`, a tagged event record |
+| stream hub | one server stream plus request records | `uuid`, `list<uuid>`, nullable `uuid`, nullable `datetime` |
 
-The accounts-connector hub is not in the consumer checkout that was read (its main branch at
+The connector hub is not in the consumer checkout that was read (its main branch at
 `7b4fdaa`); its shape is the one of the spec fixture `duplex-hub.catalog.json`, which stands in for
-it. `DateOnly` is not in the catalog or coverage contracts at that commit but is in other health
+it. `DateOnly` is not in the lookup or stream contracts at that commit but is in other
 contracts of the same service (nullable start and result dates), so the probe includes it.
 
 ## What is described today
@@ -62,7 +62,7 @@ contracts of the same service (nullable start and result dates), so the probe in
    (nullable: `"type":["number","null"]`), exactly the `openapi.schema` of `decimal128` in
    `spec/slots.json`; `SlotProjectionTests` reads the expected schema from that file. Before, `decimal`
    was `{"type":"number","format":"decimal"}` and `Decimal128` an empty object.
-3. **Session-only unary and stream operations** (resolved). The consumer's catalog and coverage
+3. **Session-only unary and stream operations** (resolved). The consumer's lookup and stream
    hubs serve unary and stream operations over WebTransport only. OT-CAT-061 used to require
    `rest` beside the session pair for every shape but `duplex` and `push`, and the hub reader
    refused `["websocket","webtransport"]` with `OE0034`. The owner decision of 2026-12-07 (spec
@@ -96,8 +96,8 @@ contracts of the same service (nullable start and result dates), so the probe in
 
 ## The consumer's contracts, kind by kind
 
-A read-only inventory of the member kinds of the consumer's food-catalog, coverage, lab-order and
-prescription contracts (89 records, every one `[DataContract]`, every sampled enum
+A read-only inventory of the member kinds of four of the consumer's contract groups (89 records, every
+one `[DataContract]`, every sampled enum
 `[DataContract]` with `[EnumMember]`). These are kind counts, not a compile of those types:
 
 | Kind | Members | Described today |
@@ -111,7 +111,7 @@ prescription contracts (89 records, every one `[DataContract]`, every sampled en
 | enums, lists, nested records | many | yes (union shapes too, see the duplex row) |
 | `decimal`, nullable, in lists | 37 | yes (`decimal128`, since OpenTransport.NET-archive#180) |
 
-So the member kinds of the food-catalog, coverage, lab-order and prescription contracts are all
+So the member kinds of those four contract groups are all
 describable now (the one `byte[]` member was not probed; `bytes` is a slot of the spec), and so are
 the session-only unary and stream operations of the 53 (gap 3). What still stands between those hubs
 and a catalog produced here is their declarations: they need the `IHub` / `IHubOperation` form (gap
