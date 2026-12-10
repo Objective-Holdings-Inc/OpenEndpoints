@@ -26,7 +26,10 @@ internal static class CatalogMerger
         var services = new Dictionary<string, (JsonObject Service, string Source)>(
             StringComparer.Ordinal
         );
-        var mountRoutes = new Dictionary<string, (string Service, string Source)>(
+        var mountRoutes = new Dictionary<string, (string Service, string Source, int Index)>(
+            StringComparer.Ordinal
+        );
+        var restPaths = new Dictionary<string, (string Operation, string Source)>(
             StringComparer.Ordinal
         );
         var closedUses = new SortedSet<string>(StringComparer.Ordinal);
@@ -35,18 +38,24 @@ internal static class CatalogMerger
         {
             var catalog = document.Catalog!;
             MergeTypes(catalog, document.ServiceId, types, diagnostics);
-            MergeServices(catalog, document.ServiceId, services, mountRoutes, diagnostics);
+            MergeServices(
+                catalog,
+                document.ServiceId,
+                services,
+                mountRoutes,
+                restPaths,
+                diagnostics
+            );
             if (JsonTree.GetArray(catalog, "closedUses") is { } uses)
             {
                 foreach (var use in uses)
                 {
-                    if (use is JsonValue value && value.TryGetValue<string>(out var text))
-                    {
-                        closedUses.Add(text);
-                    }
+                    closedUses.Add(use!.GetValue<string>());
                 }
             }
         }
+
+        CheckMountsAgainstRestPaths(mountRoutes, restPaths, diagnostics);
 
         var typesArray = new JsonArray();
         foreach (var name in types.Keys.OrderBy(static n => n, StringComparer.Ordinal))
@@ -92,23 +101,12 @@ internal static class CatalogMerger
         List<MergeDiagnostic> diagnostics
     )
     {
-        if (JsonTree.GetArray(catalog, "types") is not { } array)
-        {
-            return;
-        }
-
+        // `CatalogSchema` has refused any other shape: the merge never gets here with one.
+        var array = catalog["types"]!.AsArray();
         for (var i = 0; i < array.Count; i++)
         {
-            if (array[i] is not JsonObject type)
-            {
-                continue;
-            }
-
-            var name = JsonTree.GetString(type, "name");
-            if (name is null)
-            {
-                continue;
-            }
+            var type = array[i]!.AsObject();
+            var name = type["name"]!.GetValue<string>();
 
             foreach (var existingName in types.Keys)
             {
@@ -157,29 +155,20 @@ internal static class CatalogMerger
         JsonObject catalog,
         string serviceId,
         Dictionary<string, (JsonObject Service, string Source)> services,
-        Dictionary<string, (string Service, string Source)> mountRoutes,
+        Dictionary<string, (string Service, string Source, int Index)> mountRoutes,
+        Dictionary<string, (string Operation, string Source)> restPaths,
         List<MergeDiagnostic> diagnostics
     )
     {
-        if (JsonTree.GetArray(catalog, "services") is not { } array)
-        {
-            return;
-        }
-
+        // `CatalogSchema` and the kind's id grammar have refused any other shape.
+        var array = catalog["services"]!.AsArray();
         for (var i = 0; i < array.Count; i++)
         {
-            if (array[i] is not JsonObject service)
-            {
-                continue;
-            }
-
-            var id = JsonTree.GetString(service, "id");
-            if (id is null)
-            {
-                continue;
-            }
+            var service = array[i]!.AsObject();
+            var id = service["id"]!.GetValue<string>();
 
             CheckMount(service, id, serviceId, i, mountRoutes, diagnostics);
+            CollectRestPaths(service, id, serviceId, restPaths);
             if (!services.TryGetValue(id, out var existing))
             {
                 services[id] = ((JsonObject)service.DeepClone(), serviceId);
@@ -216,7 +205,7 @@ internal static class CatalogMerger
         string id,
         string source,
         int index,
-        Dictionary<string, (string Service, string Source)> routes,
+        Dictionary<string, (string Service, string Source, int Index)> routes,
         List<MergeDiagnostic> diagnostics
     )
     {
@@ -227,8 +216,8 @@ internal static class CatalogMerger
 
         foreach (var route in new[] { mount, mount + "-ws" })
         {
-            var key = route.ToUpperInvariant();
-            if (routes.TryAdd(key, (id, source)))
+            var key = AsciiUpper(route);
+            if (routes.TryAdd(key, (id, source, index)))
             {
                 continue;
             }
@@ -247,6 +236,89 @@ internal static class CatalogMerger
             return;
         }
     }
+
+    /// <summary>
+    /// Records the composed path of every operation of the service, folded to ASCII upper case:
+    /// the mount grammar has no brace, so a path with a parameter never equals a mount and needs
+    /// no template normalization.
+    /// </summary>
+    private static void CollectRestPaths(
+        JsonObject service,
+        string id,
+        string source,
+        Dictionary<string, (string Operation, string Source)> restPaths
+    )
+    {
+        var servicePattern = JsonTree.GetString(service, "pattern");
+        Collect(service, servicePattern, null);
+        foreach (var hub in service["hubs"]!.AsArray())
+        {
+            Collect(hub!.AsObject(), servicePattern, hub["pattern"]!.GetValue<string>());
+        }
+
+        void Collect(JsonObject owner, string? servicePart, string? hubPart)
+        {
+            foreach (var operation in owner["operations"]!.AsArray())
+            {
+                var path = string.Join(
+                    '/',
+                    new[] { servicePart, hubPart, operation!["pattern"]!.GetValue<string>() }.Where(
+                        static p => !string.IsNullOrEmpty(p)
+                    )
+                );
+                var name = CatalogSchema.Shown(operation["name"]);
+                restPaths.TryAdd(AsciiUpper(path), ($"{id}/{name}", source));
+            }
+        }
+    }
+
+    /// <summary>
+    /// OT-CAT-070, third clause: neither a mount nor its <c>-ws</c> route may be the composed path
+    /// of an operation, compared without regard to ASCII case, whichever source holds it. The
+    /// routes are visited in ordinal order, so the report does not depend on the dictionary.
+    /// </summary>
+    private static void CheckMountsAgainstRestPaths(
+        Dictionary<string, (string Service, string Source, int Index)> mountRoutes,
+        Dictionary<string, (string Operation, string Source)> restPaths,
+        List<MergeDiagnostic> diagnostics
+    )
+    {
+        foreach (var key in mountRoutes.Keys.Order(StringComparer.Ordinal))
+        {
+            if (!restPaths.TryGetValue(key, out var operation))
+            {
+                continue;
+            }
+
+            var mount = mountRoutes[key];
+            diagnostics.Add(
+                new MergeDiagnostic(
+                    OemCodes.DuplicateMount,
+                    MergeSeverity.Error,
+                    "/services/" + mount.Index.ToString(CultureInfo.InvariantCulture) + "/mount",
+                    $"A session route of service '{mount.Service}' (its mount or the mount plus -ws) is also the REST path of the operation {operation.Operation}, compared without regard to case: the server cannot route a session and a request to one endpoint (OT-CAT-070).",
+                    operation.Source,
+                    mount.Source
+                )
+            );
+        }
+    }
+
+    /// <summary>
+    /// The text with the ASCII letters upper-cased and every other character as it is: the
+    /// specification compares routes without regard to ASCII case only (a culture rule would join
+    /// <c>ı</c> to <c>I</c>).
+    /// </summary>
+    private static string AsciiUpper(string text) =>
+        string.Create(text.Length, text, static (span, source) =>
+        {
+            for (var i = 0; i < source.Length; i++)
+            {
+                span[i] = char.IsAsciiLetterLower(source[i])
+                    ? (char)(source[i] - ('a' - 'A'))
+                    : source[i];
+            }
+        });
 
     private static string ToCatalogVersion(string version)
     {

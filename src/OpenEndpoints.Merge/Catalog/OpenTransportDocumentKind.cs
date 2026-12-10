@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
 using OpenEndpoints.Merge.Diagnostics;
 using OpenEndpoints.Merge.Documents;
-using OpenEndpoints.Merge.Json;
 using OpenEndpoints.Merge.Routing;
 
 namespace OpenEndpoints.Merge.Catalog;
@@ -34,16 +33,6 @@ public sealed class OpenTransportDocumentKind : IApiDocumentKind
         }
 
         return true;
-    }
-
-    /// <summary>
-    /// The JSON text of a value from a source document, which escapes every control and non-ASCII
-    /// character, cut to 64 characters: the value may be as large as the document.
-    /// </summary>
-    private static string Shown(JsonNode? node)
-    {
-        var text = node?.ToJsonString() ?? "null";
-        return text.Length <= 64 ? text : text[..64] + "...";
     }
 
     private static bool IsLowerAlphanumeric(char c) =>
@@ -111,7 +100,7 @@ public sealed class OpenTransportDocumentKind : IApiDocumentKind
             || !string.Equals(format, FormatMajorMinor, StringComparison.Ordinal)
         )
         {
-            var found = formatNode is null ? "<missing>" : Shown(formatNode);
+            var found = formatNode is null ? "<missing>" : CatalogSchema.Shown(formatNode);
             diagnostics.Add(
                 new MergeDiagnostic(
                     OemCodes.CatalogFormat,
@@ -124,57 +113,55 @@ public sealed class OpenTransportDocumentKind : IApiDocumentKind
             return Fail(source, diagnostics);
         }
 
-        var mounts = new List<MountContribution>();
-        if (JsonTree.GetArray(document, "services") is { } services)
+        // OT-CAT-001: a catalog that has a key or a container the schema refuses is refused whole,
+        // never read in part.
+        CatalogSchema.Check(document, source.ServiceId, diagnostics);
+        if (diagnostics.Count > 0)
         {
-            for (var i = 0; i < services.Count; i++)
-            {
-                if (services[i] is not JsonObject service)
-                {
-                    continue;
-                }
+            return Fail(source, diagnostics);
+        }
 
-                var id = JsonTree.GetString(service, "id");
-                if (id is null || !IsServiceId(id))
+        var mounts = new List<MountContribution>();
+        var services = document["services"]!.AsArray();
+        for (var i = 0; i < services.Count; i++)
+        {
+            var service = services[i]!.AsObject();
+            var id = CatalogSchema.GetString(service, "id");
+            if (id is null || !IsServiceId(id))
+            {
+                diagnostics.Add(
+                    new MergeDiagnostic(
+                        OemCodes.IdGrammar,
+                        MergeSeverity.Error,
+                        "/services/" + CatalogSchema.Index(i) + "/id",
+                        $"Service id {CatalogSchema.Shown(service["id"])} does not match the catalog id grammar.",
+                        source.ServiceId
+                    )
+                );
+            }
+
+            if (service.TryGetPropertyValue("mount", out var mountNode))
+            {
+                if (
+                    mountNode is JsonValue mountValue
+                    && mountValue.TryGetValue<string>(out var mount)
+                    && IsMount(mount)
+                )
+                {
+                    mounts.Add(new MountContribution("webtransport", "/" + mount));
+                    mounts.Add(new MountContribution("websocket", "/" + mount + "-ws"));
+                }
+                else
                 {
                     diagnostics.Add(
                         new MergeDiagnostic(
-                            OemCodes.IdGrammar,
+                            OemCodes.InvalidMount,
                             MergeSeverity.Error,
-                            "/services/"
-                                + i.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                                + "/id",
-                            $"Service id '{id}' does not match the catalog id grammar.",
+                            "/services/" + CatalogSchema.Index(i) + "/mount",
+                            $"Mount {CatalogSchema.Shown(mountNode)} is not a relative path of literal segments with no leading or trailing '/' (OT-CAT-070).",
                             source.ServiceId
                         )
                     );
-                }
-
-                if (service.TryGetPropertyValue("mount", out var mountNode))
-                {
-                    if (
-                        mountNode is JsonValue mountValue
-                        && mountValue.TryGetValue<string>(out var mount)
-                        && IsMount(mount)
-                    )
-                    {
-                        mounts.Add(new MountContribution("webtransport", "/" + mount));
-                        mounts.Add(new MountContribution("websocket", "/" + mount + "-ws"));
-                    }
-                    else
-                    {
-                        diagnostics.Add(
-                            new MergeDiagnostic(
-                                OemCodes.InvalidMount,
-                                MergeSeverity.Error,
-                                "/services/"
-                                    + i.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                                    + "/mount",
-                                $"Mount {Shown(mountNode)} is not a relative path of literal segments with no leading or trailing '/' (OT-CAT-070).",
-                                source.ServiceId
-                            )
-                        );
-                    }
                 }
             }
         }
@@ -188,7 +175,6 @@ public sealed class OpenTransportDocumentKind : IApiDocumentKind
             Destination = source.Destination ?? source.ServiceId,
             StripPrefix = source.StripPrefix,
             Mounts = mounts,
-            RouteHints = RouteHints.FromDocument(document),
             Diagnostics = diagnostics,
         };
     }

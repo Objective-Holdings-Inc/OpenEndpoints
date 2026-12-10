@@ -27,7 +27,7 @@ Goldens shared with OpenProxy reader tests live at
 | `prefix` | path prefix the merged document uses | merge configuration (`/{serviceId}` default) |
 | `stripPrefix` | whether the proxy removes the prefix | merge configuration (default true) |
 | `destination` | logical name, never an address | merge configuration (default: service id) |
-| `protocols` | `http1`, `http2`, `http3` | `x-openendpoints-route` or configuration |
+| `protocols` | `http1`, `http2`, `http3` | `x-openendpoints-route` of an OpenAPI document, or configuration (a catalog never carries the key: `OEM1120`) |
 | `mounts[]` | `{ kind: "webtransport" \| "websocket", path }` | document kind |
 | `hosts[]` | hostnames for host-based routing | configuration or document |
 | `timeouts.requestMicroseconds` | request timeout | configuration or document |

@@ -41,4 +41,5 @@ public static class OemCodes
     public const string BakedLoopback = "OEM1117";
     public const string InvalidMount = "OEM1118";
     public const string DuplicateMount = "OEM1119";
+    public const string InvalidCatalog = "OEM1120";
 }

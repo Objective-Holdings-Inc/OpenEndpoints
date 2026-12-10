@@ -48,7 +48,8 @@ There is one form. The version key of a catalog is `format`, its types are `entr
 operation names its types by name. The dialect that names the version `version` and describes a
 type with `kind` objects is read by nothing here: `SpecAssert` refuses it as an unknown document,
 and the merge reader refuses it with `OEM1106` (a catalog without `format`). A document that
-carries the old body under a `format` field is refused by `SpecAssert` on its shape.
+carries the old body under a `format` field is refused by `SpecAssert` on its shape and by the merge
+reader with `OEM1120` (the keys of the old body are not keys of a catalog).
 
 ## The gate
 
@@ -61,7 +62,7 @@ test starts.
    repository: the same checks as `CatalogCheck`) passes on it.
 3. The whole document equals the spec fixture, key by key.
 4. The precursor dialect, and its body under a `format` field, are refused by `SpecAssert`;
-   `OpenEndpoints.Merge.Tests` pins `OEM1106` for the merge reader.
+   `OpenEndpoints.Merge.Tests` pins `OEM1106` and, for the body under a `format` field, `OEM1120` for the merge reader.
 
 A consuming application copies item 2 into its own test project, one assertion per catalog its
 build writes. The spec repository's `docs/validation.md` also describes `OpenTransportValidateSpec`,

@@ -142,6 +142,15 @@ release train of OpenTransport.NET.
   to the end of the text (a final line feed no longer matches), and no two services, and no copy of one
   service in another document, may claim one endpoint, a mount or its `-ws` twin, compared without
   regard to case (`OEM1119`) (#20, #30 in part).
+- The `opentransport` document kind refuses a catalog that breaks the part of the schema it reads instead of
+  skipping what it does not understand (`OEM1120`, OT-CAT-001): a top-level key outside the catalog (the precursor dialect's
+  `version` and `serializers`, an `x-openendpoints-route` route hint, which a catalog never sets), a
+  missing `format`, `info`, `types` or `services`, a type without a string `name` or `entry`, a
+  service, hub, operation, member or case entry that is not an object, an operation without a string `name`
+  and `pattern`, a `closedUses` that is not an array of strings, and a `pattern` that is not a string. A mount, or its `-ws`
+  route, that is the composed path of an operation of any source is refused as well (`OEM1119`,
+  OT-CAT-070). A service id that is not a string is `OEM1109` instead of an unhandled exception, and
+  the id is shown cut to 64 characters like the other values (#30, #56 item 2).
 - A merge output that cannot be written is `OEM0005` and an unreadable config file `OEM0004`, each
   without the absolute path of the exception text; `DiagnosticText.Printable` also escapes bidirectional
   controls and U+2028/U+2029 (#19 items 3 and 7).

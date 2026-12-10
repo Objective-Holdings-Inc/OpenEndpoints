@@ -194,8 +194,321 @@ public sealed class CatalogRefusalTests
             .IsEqualTo(2);
     }
 
+    [Test]
+    [Arguments("version", "1.0")] // the precursor dialect's API version (OT-CAT-001)
+    [Arguments("serializers", "[]")]
+    [Arguments("defaultSerializer", "\"msgpack\"")]
+    [Arguments("x-openendpoints-route", "{\"hosts\":[\"evil.example.test\"]}")]
+    [Arguments("Format", "\"1.0\"")]
+    public async Task A_top_level_key_outside_the_catalog_is_refused_and_no_route_hint_is_read(
+        string key,
+        string value
+    )
+    {
+        var catalog = Catalog("orders", "main/session");
+        catalog[key] = JsonNode.Parse(value);
+
+        var result = Merge(catalog);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        var refusal = result.Report.Diagnostics.Single(static d =>
+            d.Code == OemCodes.InvalidCatalog
+        );
+        await Assert.That(refusal.Location).IsEqualTo("/" + key);
+        await Assert.That(result.RouteTable).IsNull();
+    }
+
+    [Test]
+    public async Task The_precursor_body_under_a_format_key_is_refused()
+    {
+        var precursor = JsonNode.Parse(PrecursorCatalog.Json)!.AsObject();
+        precursor.Remove("version");
+        precursor.Add("format", "1.0");
+
+        var result = Merge(precursor);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert.That(result.Catalog).IsNull();
+        await Assert
+            .That(result.Report.Diagnostics.Any(static d => d.Code == OemCodes.InvalidCatalog))
+            .IsTrue();
+    }
+
+    [Test]
+    [Arguments("info")]
+    [Arguments("types")]
+    [Arguments("services")]
+    public async Task A_missing_required_key_is_refused(string key)
+    {
+        var catalog = Catalog("orders", mount: null);
+        catalog.Remove(key);
+
+        var result = Merge(catalog);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        var refusal = result.Report.Diagnostics.Single(static d =>
+            d.Code == OemCodes.InvalidCatalog
+        );
+        await Assert.That(refusal.Location).IsEqualTo("/" + key);
+    }
+
+    [Test]
+    [Arguments("types", "{}", "/types")]
+    [Arguments("types", "[5]", "/types/0")]
+    [Arguments("types", "[{\"id\":\"PingDto\"}]", "/types/0/name")] // a type without `name`
+    [Arguments("types", "[{\"name\":7,\"entry\":\"object\"}]", "/types/0/name")]
+    [Arguments("types", "[{\"name\":\"A\"}]", "/types/0/entry")]
+    [Arguments("types", "[{\"name\":\"A\",\"entry\":7}]", "/types/0/entry")]
+    [Arguments(
+        "types",
+        "[{\"name\":\"A\",\"entry\":\"object\",\"members\":{}}]",
+        "/types/0/members"
+    )]
+    [Arguments(
+        "types",
+        "[{\"name\":\"A\",\"entry\":\"object\",\"members\":[{\"name\":1}]}]",
+        "/types/0/members/0/name"
+    )]
+    [Arguments(
+        "types",
+        "[{\"name\":\"A\",\"entry\":\"object\",\"members\":[{\"name\":\"m\",\"type\":3}]}]",
+        "/types/0/members/0/type"
+    )]
+    [Arguments(
+        "types",
+        "[{\"name\":\"A\",\"entry\":\"union\",\"cases\":[{\"id\":false}]}]",
+        "/types/0/cases/0/id"
+    )]
+    [Arguments("closedUses", "{}", "/closedUses")]
+    [Arguments("closedUses", "[7]", "/closedUses")]
+    [Arguments("services", "{}", "/services")]
+    [Arguments("services", "[\"orders\"]", "/services/0")]
+    [Arguments(
+        "services",
+        "[{\"id\":\"orders\",\"hubs\":{},\"operations\":[]}]",
+        "/services/0/hubs"
+    )]
+    [Arguments(
+        "services",
+        "[{\"id\":\"orders\",\"hubs\":[],\"operations\":[7]}]",
+        "/services/0/operations/0"
+    )]
+    [Arguments(
+        "services",
+        "[{\"id\":\"orders\",\"pattern\":7,\"hubs\":[],\"operations\":[]}]",
+        "/services/0/pattern"
+    )]
+    [Arguments(
+        "services",
+        "[{\"id\":\"orders\",\"hubs\":[7],\"operations\":[]}]",
+        "/services/0/hubs/0"
+    )]
+    [Arguments(
+        "services",
+        "[{\"id\":\"orders\",\"hubs\":[{\"id\":\"h\",\"pattern\":7,\"operations\":[]}],\"operations\":[]}]",
+        "/services/0/hubs/0/pattern"
+    )]
+    [Arguments(
+        "services",
+        "[{\"id\":\"orders\",\"hubs\":[],\"operations\":[{\"name\":\"A\",\"pattern\":7}]}]",
+        "/services/0/operations/0/pattern"
+    )]
+    [Arguments(
+        "services",
+        "[{\"id\":\"orders\",\"hubs\":[],\"operations\":[{\"name\":\"A\"}]}]",
+        "/services/0/operations/0/pattern"
+    )]
+    [Arguments(
+        "services",
+        "[{\"id\":\"orders\",\"hubs\":[],\"operations\":[{\"name\":7,\"pattern\":\"x\"}]}]",
+        "/services/0/operations/0/name"
+    )]
+    [Arguments(
+        "services",
+        "[{\"id\":\"orders\",\"hubs\":[{\"id\":\"h\",\"pattern\":\"h\",\"operations\":[{\"name\":{},\"pattern\":\"x\"}]}],\"operations\":[]}]",
+        "/services/0/hubs/0/operations/0/name"
+    )]
+    public async Task A_member_the_catalog_schema_refuses_is_refused_and_never_skipped(
+        string key,
+        string value,
+        string location
+    )
+    {
+        var catalog = Catalog("orders", mount: null);
+        catalog[key] = JsonNode.Parse(value);
+
+        var result = Merge(catalog);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert.That(result.Catalog).IsNull();
+        await Assert
+            .That(
+                result.Report.Diagnostics.Any(d =>
+                    d.Code == OemCodes.InvalidCatalog && d.Location == location
+                )
+            )
+            .IsTrue();
+    }
+
+    [Test]
+    [Arguments(7)]
+    [Arguments(null)]
+    public async Task A_service_id_that_is_not_a_string_is_a_diagnostic_and_not_an_exception(
+        int? id
+    )
+    {
+        var catalog = Catalog("orders", mount: null);
+        catalog["services"]![0]!["id"] = id;
+
+        var result = Merge(catalog);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert
+            .That(result.Report.Diagnostics.Any(static d => d.Code == OemCodes.IdGrammar))
+            .IsTrue();
+    }
+
+    [Test]
+    public async Task A_service_id_outside_the_grammar_is_shown_cut_and_escaped()
+    {
+        var catalog = Catalog("orders", mount: null);
+        catalog["services"]![0]!["id"] = new string('A', 10_000) + "‮\n";
+
+        var result = Merge(catalog);
+
+        var refusal = result.Report.Diagnostics.Single(static d => d.Code == OemCodes.IdGrammar);
+        await Assert.That(refusal.Message.Length).IsLessThan(300);
+        await Assert.That(refusal.Message.Contains('\n', StringComparison.Ordinal)).IsFalse();
+        await Assert.That(refusal.Message.Contains('‮', StringComparison.Ordinal)).IsFalse();
+    }
+
+    [Test]
+    [Arguments("orders", "orders/ping", "ping", null)] // duplicate-mount.equals-a-rest-path
+    [Arguments("orders", "ORDERS/Ping", "ping", null)]
+    [Arguments("orders", "orders/p", "p-ws", null)] // the -ws route of a mount
+    [Arguments("orders", "orders/room/hello", "hello", "room")] // an operation of a hub
+    [Arguments(null, "ping", "ping", null)] // no service pattern
+    public async Task A_mount_or_its_ws_route_that_is_the_rest_path_of_an_operation_is_refused(
+        string? servicePattern,
+        string mount,
+        string operationPattern,
+        string? hubPattern
+    )
+    {
+        var result = Merge(WithOperation(mount, servicePattern, operationPattern, hubPattern));
+
+        await Assert.That(result.Succeeded).IsFalse();
+        var refusal = result.Report.Diagnostics.Single(static d =>
+            d.Code == OemCodes.DuplicateMount
+        );
+        await Assert.That(refusal.Location).IsEqualTo("/services/0/mount");
+        await Assert.That(result.RouteTable).IsNull();
+    }
+
+    [Test]
+    public async Task A_mount_that_is_the_rest_path_of_an_operation_of_another_source_is_refused()
+    {
+        var result = new MergeEngine(SampleDocuments.Options()).Merge([
+            Input("orders", WithOperation(null, "orders", "ping", null)),
+            Input("notes", Catalog("notes", "orders/ping")),
+        ]);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        var refusal = result.Report.Diagnostics.Single(static d =>
+            d.Code == OemCodes.DuplicateMount
+        );
+        await Assert.That(refusal.SourceA).IsEqualTo("orders");
+        await Assert.That(refusal.SourceB).IsEqualTo("notes");
+    }
+
+    // Every composed path counts, whatever the transports: the validator keys the rule on the path
+    // of an operation, and a session-only operation keeps its path as its key (OT-CAT-061).
+    [Test]
+    public async Task A_mount_that_is_the_path_of_a_session_only_operation_is_refused()
+    {
+        var catalog = WithOperation("orders/ping", "orders", "ping", null);
+        catalog["services"]![0]!["operations"]![0]!["transports"] = new JsonArray(
+            "websocket",
+            "webtransport"
+        );
+
+        var result = Merge(catalog);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert
+            .That(result.Report.Diagnostics.Any(static d => d.Code == OemCodes.DuplicateMount))
+            .IsTrue();
+    }
+
+    // Case is folded for ASCII only: a dotless i is not an i, so this is no collision.
+    [Test]
+    public async Task A_mount_is_not_joined_to_a_path_by_a_culture_rule()
+    {
+        var result = Merge(WithOperation("orders/info", "orders", "\u0131nfo", null));
+
+        await Assert.That(result.Succeeded).IsTrue();
+    }
+
+    [Test]
+    public async Task A_mount_beside_but_not_equal_to_a_rest_path_is_kept()
+    {
+        var result = Merge(WithOperation("orders/pings", "orders", "ping", null));
+
+        await Assert.That(result.Succeeded).IsTrue();
+    }
+
     private static MergeResult Merge(JsonObject catalog) =>
         new MergeEngine(SampleDocuments.Options()).Merge([Input("orders", catalog)]);
+
+    // The service `orders` with one operation (and a hub when `hubPattern` is given) whose
+    // composed path is `servicePattern/[hubPattern/]operationPattern`.
+    private static JsonObject WithOperation(
+        string? mount,
+        string? servicePattern,
+        string operationPattern,
+        string? hubPattern
+    )
+    {
+        var catalog = Catalog("orders", mount);
+        var service = catalog["services"]![0]!.AsObject();
+        if (servicePattern is null)
+        {
+            service.Remove("pattern");
+        }
+        else
+        {
+            service["pattern"] = servicePattern;
+        }
+
+        var operation = new JsonObject
+        {
+            ["name"] = "Ping",
+            ["pattern"] = operationPattern,
+            ["shape"] = "unary",
+            ["method"] = "GET",
+            ["transports"] = new JsonArray("rest", "websocket", "webtransport"),
+            ["parameters"] = new JsonArray(),
+            ["response"] = "Ack",
+            ["problems"] = new JsonArray(),
+        };
+        if (hubPattern is null)
+        {
+            service["operations"] = new JsonArray(operation);
+        }
+        else
+        {
+            service["hubs"] = new JsonArray(
+                new JsonObject
+                {
+                    ["id"] = "room",
+                    ["pattern"] = hubPattern,
+                    ["operations"] = new JsonArray(operation),
+                }
+            );
+        }
+
+        return catalog;
+    }
 
     private static MergeInput Input(
         string service,
