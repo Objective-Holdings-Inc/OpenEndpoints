@@ -19,11 +19,12 @@ public static class MergeDriver
         {
             var configuration = MergeConfiguration.Load(configPath);
             var result = MergeSession.Execute(configuration);
-            MergeSession.Write(result, outputDirectory);
             foreach (var diagnostic in result.Report.Diagnostics)
             {
                 WriteDiagnostic(diagnostics, diagnostic);
             }
+
+            MergeSession.Write(result, outputDirectory);
 
             return result.Succeeded ? ExitSuccess : ExitMergeError;
         }
@@ -34,8 +35,15 @@ public static class MergeDriver
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            diagnostics.WriteLine(
-                DiagnosticText.Printable($"{OemCodes.UnreadableFile} / {ex.Message}")
+            // The exception text names an absolute path.
+            WriteDiagnostic(
+                diagnostics,
+                new MergeDiagnostic(
+                    OemCodes.UnreadableFile,
+                    MergeSeverity.Error,
+                    "/",
+                    $"Config file '{Path.GetFileName(configPath)}' could not be read."
+                )
             );
             return ExitIo;
         }

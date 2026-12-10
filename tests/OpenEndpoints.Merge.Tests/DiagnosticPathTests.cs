@@ -1,3 +1,4 @@
+using System.Globalization;
 using OpenEndpoints.Merge;
 using OpenEndpoints.Merge.Diagnostics;
 using OpenEndpoints.Merge.Documents;
@@ -201,6 +202,40 @@ public sealed class DiagnosticPathTests
             .IsEqualTo(
                 "OEM1101 /paths/~1a\\u000aOEM9999 forged Path '/a\\u000d\\u000aOEM9999 forged' is declared twice.\\u001b[31m"
             );
+    }
+
+    // A bidi control reorders the text around it in a terminal or a log viewer, and the Unicode
+    // line and paragraph separators end a line in some viewers, so they are escaped as well.
+    [Test]
+    [Arguments(0x061C)]
+    [Arguments(0x200E)]
+    [Arguments(0x200F)]
+    [Arguments(0x202A)]
+    [Arguments(0x202B)]
+    [Arguments(0x202C)]
+    [Arguments(0x202D)]
+    [Arguments(0x202E)]
+    [Arguments(0x2066)]
+    [Arguments(0x2067)]
+    [Arguments(0x2068)]
+    [Arguments(0x2069)]
+    [Arguments(0x2028)]
+    [Arguments(0x2029)]
+    public async Task A_bidi_control_or_a_unicode_line_separator_is_escaped(int code)
+    {
+        var printable = DiagnosticText.Printable("a" + (char)code + "b");
+
+        await Assert
+            .That(printable)
+            .IsEqualTo("a\\u" + code.ToString("x4", CultureInfo.InvariantCulture) + "b");
+    }
+
+    [Test]
+    public async Task Ordinary_text_in_other_scripts_is_kept()
+    {
+        const string Text = "Pfad /d\u00e9j\u00e0/\u4e2d\u6587/\u05e9\u05dc\u05d5\u05dd";
+
+        await Assert.That(DiagnosticText.Printable(Text)).IsEqualTo(Text);
     }
 
     private static string NewProject()

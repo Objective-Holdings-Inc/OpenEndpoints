@@ -26,13 +26,16 @@ internal static class CatalogMerger
         var services = new Dictionary<string, (JsonObject Service, string Source)>(
             StringComparer.Ordinal
         );
+        var mountRoutes = new Dictionary<string, (string Service, string Source)>(
+            StringComparer.Ordinal
+        );
         var closedUses = new SortedSet<string>(StringComparer.Ordinal);
 
         foreach (var document in catalogs)
         {
             var catalog = document.Catalog!;
             MergeTypes(catalog, document.ServiceId, types, diagnostics);
-            MergeServices(catalog, document.ServiceId, services, diagnostics);
+            MergeServices(catalog, document.ServiceId, services, mountRoutes, diagnostics);
             if (JsonTree.GetArray(catalog, "closedUses") is { } uses)
             {
                 foreach (var use in uses)
@@ -154,6 +157,7 @@ internal static class CatalogMerger
         JsonObject catalog,
         string serviceId,
         Dictionary<string, (JsonObject Service, string Source)> services,
+        Dictionary<string, (string Service, string Source)> mountRoutes,
         List<MergeDiagnostic> diagnostics
     )
     {
@@ -175,6 +179,7 @@ internal static class CatalogMerger
                 continue;
             }
 
+            CheckMount(service, id, serviceId, i, mountRoutes, diagnostics);
             if (!services.TryGetValue(id, out var existing))
             {
                 services[id] = ((JsonObject)service.DeepClone(), serviceId);
@@ -195,6 +200,51 @@ internal static class CatalogMerger
                     )
                 );
             }
+        }
+    }
+
+    /// <summary>
+    /// OT-CAT-070: two sessions on one endpoint cannot be routed, so no mount may equal another
+    /// mount or another mount plus <c>-ws</c>, compared without regard to ASCII case (the mount
+    /// grammar admits no other letters). A route is never claimed twice, not even by a repeat of
+    /// the same service: each document contributes its own route to its own destination, so a
+    /// second document that copies a service and its mount would put a second route on the
+    /// endpoint (a repeated service id in one document is a specification error as well).
+    /// </summary>
+    private static void CheckMount(
+        JsonObject service,
+        string id,
+        string source,
+        int index,
+        Dictionary<string, (string Service, string Source)> routes,
+        List<MergeDiagnostic> diagnostics
+    )
+    {
+        if (JsonTree.GetString(service, "mount") is not { } mount)
+        {
+            return;
+        }
+
+        foreach (var route in new[] { mount, mount + "-ws" })
+        {
+            var key = route.ToUpperInvariant();
+            if (routes.TryAdd(key, (id, source)))
+            {
+                continue;
+            }
+
+            var other = routes[key];
+            diagnostics.Add(
+                new MergeDiagnostic(
+                    OemCodes.DuplicateMount,
+                    MergeSeverity.Error,
+                    "/services/" + index.ToString(CultureInfo.InvariantCulture) + "/mount",
+                    $"The mount '{mount}' of service '{id}' collides with the mount of service '{other.Service}' on the route '{route}', compared without regard to case: the server cannot route two services to one endpoint (OT-CAT-070).",
+                    other.Source,
+                    source
+                )
+            );
+            return;
         }
     }
 

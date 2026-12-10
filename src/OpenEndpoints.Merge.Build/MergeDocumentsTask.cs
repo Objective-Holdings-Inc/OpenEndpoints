@@ -123,11 +123,12 @@ public sealed class MergeDocumentsTask : Microsoft.Build.Utilities.Task
 
             var configuration = new MergeConfiguration { Options = options, Documents = items };
             var result = MergeSession.Execute(configuration);
-            MergeSession.Write(result, output);
             foreach (var diagnostic in result.Report.Diagnostics)
             {
                 LogDiagnostic(diagnostic, file: FirstPath(items));
             }
+
+            MergeSession.Write(result, output);
 
             return !Log.HasLoggedErrors && result.Succeeded;
         }
@@ -139,7 +140,12 @@ public sealed class MergeDocumentsTask : Microsoft.Build.Utilities.Task
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             LogDiagnostic(
-                new MergeDiagnostic(OemCodes.UnreadableFile, MergeSeverity.Error, "/", ex.Message)
+                new MergeDiagnostic(
+                    OemCodes.UnreadableFile,
+                    MergeSeverity.Error,
+                    "/",
+                    "A file or folder of the merge could not be accessed."
+                )
             );
             return false;
         }

@@ -48,14 +48,17 @@ naming contract the merge tool uses:
 | `$ref` | internal `#/components/...` only, including discriminator `mapping` values | `OEM1007` |
 | `$ref` cycle | error | `OEM1010` |
 | `$ref` missing target | error | `OEM1011` |
-| catalog `format` | `1.0` | `OEM1106` |
+| catalog `format` | exactly the string `1.0`; any other text (another major, a higher minor, `1.00`, a trailing line feed, a non-ASCII digit) is refused | `OEM1106` |
 | catalog types | deduped by `name`; different shape errors | `OEM1107` |
 | catalog services | unioned by `id`; different content errors | `OEM1108` |
-| catalog id grammar | `^[a-z][a-z0-9]*(-[a-z0-9]+)*$` | `OEM1109` |
+| catalog id grammar | `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`, matched to the end of the text (a final line feed does not match) | `OEM1109` |
+| catalog `mount` | a relative path of literal segments, each of which may begin with one dot (OT-CAT-070): no leading or trailing `/`, no `://`, no parameter or wildcard | `OEM1118` |
+| catalog mounts across sources | no mount equals another mount, or another mount plus `-ws`, compared without regard to case. A mount is claimed once, even by a copy of the same service in another document: each document has its own route and destination | `OEM1119` |
 | JSON | duplicate keys refused; `__proto__`, `constructor`, `prototype`, and related keys refused | `OEM1005`, `OEM1006` |
 | size / depth | `MaxDocumentBytes` (32 MiB), `MaxNestingDepth` (256) | `OEM1008`, `OEM1009` |
 | path escape / missing file | canonicalize (symlinks); an allowed root is required | `OEM0001`, `OEM0002` |
 | unreadable file | a file that exists but cannot be read (permission denied, locked) | `OEM0004` |
+| output not written | the output folder or a file in it cannot be created or written | `OEM0005` |
 
 Provenance: every path item and operation gets `x-openendpoints-service`.
 

@@ -126,6 +126,9 @@ release train of OpenTransport.NET.
 - A second embedded merged document is `OE0022 merged-document-not-single` (it borrowed `OE0009`).
 - Every package carries the repository README (OpenEndpoints-archive#37).
 - CI checks out the spec repository and OpenTransport.NET at pinned commits (OpenEndpoints-archive#45).
+- Breaking, merge: a catalog `mount` with a leading `/` (`"/chat"`), which the merge reader used to
+  accept and normalize, is refused (`OEM1118`): the specification's one form is a relative path without a
+  leading or trailing `/` (OT-CAT-070). Remove the leading `/` in the producer.
 
 ### Fixed
 
@@ -135,6 +138,15 @@ release train of OpenTransport.NET.
   the allowed-root check ignores the case of ASCII letters only (OpenEndpoints-archive#57).
 - `OpenEndpoints.Packaging.Tests` clear the read-only attribute git sets on its object files
   before they delete their scratch repository, so the tests pass on Windows (OpenEndpoints-archive#58).
+- The `opentransport` document kind applies the catalog specification's refusals it can without a
+  dependency on the validator: `format` is compared as the exact string `1.0` (a leading-zero minor
+  such as `1.00` is refused; a line feed or a non-ASCII digit stayed refused), the service id is matched
+  to the end of the text (a final line feed no longer matches), and no two services, and no copy of one
+  service in another document, may claim one endpoint, a mount or its `-ws` twin, compared without
+  regard to case (`OEM1119`) (#20, #30 in part).
+- A merge output that cannot be written is `OEM0005` and an unreadable config file `OEM0004`, each
+  without the absolute path of the exception text; `DiagnosticText.Printable` also escapes bidirectional
+  controls and U+2028/U+2029 (#19 items 3 and 7).
 
 ### Removed
 

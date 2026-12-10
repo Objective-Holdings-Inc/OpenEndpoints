@@ -167,6 +167,42 @@ public sealed class ExtractTests
         }
     }
 
+    // Both outputs go through the same check; the catalog output was not covered (issue 42).
+    [Test]
+    [Arguments("extract-document", "../outside.json")]
+    [Arguments("extract-catalog", "../outside.json")]
+    [Arguments("extract-document", "wwwroot/../../outside.json")]
+    [Arguments("extract-catalog", "wwwroot/../../outside.json")]
+    public async Task A_path_that_climbs_out_of_the_project_is_refused_for_both_outputs(
+        string command,
+        string target
+    )
+    {
+        var folder = RepoRoot.TempFolder("extract-climb");
+        try
+        {
+            var project = Path.Combine(folder, "project");
+            Directory.CreateDirectory(project);
+            var assembly = EmitDocument(folder, "{}\n");
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            var exit = ExtractCli.Run(
+                [command, "--assembly", assembly, "--output", target, "--project-dir", project],
+                project,
+                output,
+                error
+            );
+            await Assert.That(exit).IsEqualTo(ExtractCli.Refused);
+            await Assert.That(error.ToString()).Contains("OE0101");
+            await Assert.That(File.Exists(Path.Combine(folder, "outside.json"))).IsFalse();
+            await Assert.That(Directory.Exists(Path.Combine(project, "wwwroot"))).IsFalse();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     [Test]
     public async Task Folder_output_is_refused()
     {

@@ -10,6 +10,7 @@ public static class OemCodes
     public const string MissingFile = "OEM0002";
     public const string InvalidConfig = "OEM0003";
     public const string UnreadableFile = "OEM0004";
+    public const string WriteFailed = "OEM0005";
     public const string VersionFloor = "OEM1001";
     public const string NoSources = "OEM1002";
     public const string UnreachableSource = "OEM1003";
@@ -38,4 +39,6 @@ public static class OemCodes
     public const string SourceServersDropped = "OEM1115";
     public const string RouteHintConflict = "OEM1116";
     public const string BakedLoopback = "OEM1117";
+    public const string InvalidMount = "OEM1118";
+    public const string DuplicateMount = "OEM1119";
 }

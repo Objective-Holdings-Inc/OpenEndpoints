@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using OpenEndpoints.Merge.Diagnostics;
 using OpenEndpoints.Merge.Documents;
 using OpenEndpoints.Merge.Json;
@@ -7,12 +6,79 @@ using OpenEndpoints.Merge.Routing;
 
 namespace OpenEndpoints.Merge.Catalog;
 
-public sealed partial class OpenTransportDocumentKind : IApiDocumentKind
+public sealed class OpenTransportDocumentKind : IApiDocumentKind
 {
     public const string FormatMajorMinor = "1.0";
 
-    [GeneratedRegex("^[a-z][a-z0-9]*(-[a-z0-9]+)*$", RegexOptions.CultureInvariant)]
-    private static partial Regex ServiceIdPattern();
+    // The grammars are scans, not Regex objects: a shared Regex hands a second concurrent caller a
+    // new runner, which makes the allocation of a merge depend on what else is running.
+
+    /// <summary>^[a-z][a-z0-9]*(-[a-z0-9]+)*$ of OT-CAT-010, with the end of the text as the end.</summary>
+    private static bool IsServiceId(string id)
+    {
+        if (id.Length == 0 || !char.IsAsciiLetterLower(id[0]))
+        {
+            return false;
+        }
+
+        for (var i = 1; i < id.Length; i++)
+        {
+            var valid =
+                id[i] == '-'
+                    ? i + 1 < id.Length && IsLowerAlphanumeric(id[i + 1])
+                    : IsLowerAlphanumeric(id[i]);
+            if (!valid)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// The JSON text of a value from a source document, which escapes every control and non-ASCII
+    /// character, cut to 64 characters: the value may be as large as the document.
+    /// </summary>
+    private static string Shown(JsonNode? node)
+    {
+        var text = node?.ToJsonString() ?? "null";
+        return text.Length <= 64 ? text : text[..64] + "...";
+    }
+
+    private static bool IsLowerAlphanumeric(char c) =>
+        char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c);
+
+    /// <summary>
+    /// OT-CAT-070: a non-empty relative path of literal segments, each of which may begin with one
+    /// dot, with no leading or trailing slash.
+    /// </summary>
+    private static bool IsMount(string mount)
+    {
+        foreach (var range in mount.AsSpan().Split('/'))
+        {
+            var segment = mount.AsSpan(range);
+            if (!segment.IsEmpty && segment[0] == '.')
+            {
+                segment = segment[1..];
+            }
+
+            if (segment.IsEmpty || !char.IsAsciiLetterOrDigit(segment[0]))
+            {
+                return false;
+            }
+
+            foreach (var c in segment[1..])
+            {
+                if (!char.IsAsciiLetterOrDigit(c) && c is not ('.' or '_' or '-'))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
 
     public string Kind => DocumentKindNames.OpenTransport;
 
@@ -35,38 +101,23 @@ public sealed partial class OpenTransportDocumentKind : IApiDocumentKind
             return Fail(source, diagnostics);
         }
 
-        var format = JsonTree.GetString(document, "format");
-        if (format is null || !format.StartsWith("1.", StringComparison.Ordinal))
-        {
-            diagnostics.Add(
-                new MergeDiagnostic(
-                    OemCodes.CatalogFormat,
-                    MergeSeverity.Error,
-                    "/format",
-                    $"OpenTransport catalog format 1.0 is required; found '{format ?? "<missing>"}'.",
-                    source.ServiceId
-                )
-            );
-            return Fail(source, diagnostics);
-        }
-
-        var minor = format.AsSpan(2);
+        // OT-CAT-002 and the schema pattern of `format`: this reader implements exactly 1.0, so
+        // every other text (another major, a higher minor, a leading zero, a trailing line feed, a
+        // non-ASCII digit, a value that is not a string) is one refusal.
         if (
-            !int.TryParse(
-                minor,
-                System.Globalization.NumberStyles.None,
-                System.Globalization.CultureInfo.InvariantCulture,
-                out var minorValue
-            )
-            || minorValue > 0
+            !document.TryGetPropertyValue("format", out var formatNode)
+            || formatNode is not JsonValue formatValue
+            || !formatValue.TryGetValue<string>(out var format)
+            || !string.Equals(format, FormatMajorMinor, StringComparison.Ordinal)
         )
         {
+            var found = formatNode is null ? "<missing>" : Shown(formatNode);
             diagnostics.Add(
                 new MergeDiagnostic(
                     OemCodes.CatalogFormat,
                     MergeSeverity.Error,
                     "/format",
-                    $"Catalog minor '{format}' is higher than implemented 1.0.",
+                    $"OpenTransport catalog format {FormatMajorMinor} is required; found {found}.",
                     source.ServiceId
                 )
             );
@@ -84,7 +135,7 @@ public sealed partial class OpenTransportDocumentKind : IApiDocumentKind
                 }
 
                 var id = JsonTree.GetString(service, "id");
-                if (id is null || !ServiceIdPattern().IsMatch(id))
+                if (id is null || !IsServiceId(id))
                 {
                     diagnostics.Add(
                         new MergeDiagnostic(
@@ -99,14 +150,31 @@ public sealed partial class OpenTransportDocumentKind : IApiDocumentKind
                     );
                 }
 
-                var mount = JsonTree.GetString(service, "mount");
-                if (!string.IsNullOrEmpty(mount))
+                if (service.TryGetPropertyValue("mount", out var mountNode))
                 {
-                    var path = mount.StartsWith('/', StringComparison.Ordinal)
-                        ? mount
-                        : "/" + mount;
-                    mounts.Add(new MountContribution("webtransport", path));
-                    mounts.Add(new MountContribution("websocket", path + "-ws"));
+                    if (
+                        mountNode is JsonValue mountValue
+                        && mountValue.TryGetValue<string>(out var mount)
+                        && IsMount(mount)
+                    )
+                    {
+                        mounts.Add(new MountContribution("webtransport", "/" + mount));
+                        mounts.Add(new MountContribution("websocket", "/" + mount + "-ws"));
+                    }
+                    else
+                    {
+                        diagnostics.Add(
+                            new MergeDiagnostic(
+                                OemCodes.InvalidMount,
+                                MergeSeverity.Error,
+                                "/services/"
+                                    + i.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                                    + "/mount",
+                                $"Mount {Shown(mountNode)} is not a relative path of literal segments with no leading or trailing '/' (OT-CAT-070).",
+                                source.ServiceId
+                            )
+                        );
+                    }
                 }
             }
         }
