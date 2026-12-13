@@ -17,5 +17,5 @@ a path from configuration cannot escape its allowed roots and a symlink cannot w
 `$ref` never leaves the document; a fetched document is size-bounded and time-bounded before it
 is parsed; a parser refuses malformed input rather than guessing; YAML cannot instantiate types;
 secrets never appear in logs, errors, reports, URLs or test fixtures; no stringly-typed security
-decision. A finding names the input that triggers it. A vulnerability is fixed in the same
-change, never deferred.
+decision. A finding names the input that triggers it, with a concrete fix. Findings, rounds and
+merging: `AGENTS.md`, "Findings are fixed, not deferred".

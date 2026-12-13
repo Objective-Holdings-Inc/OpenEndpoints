@@ -22,5 +22,6 @@
 7. Behaviour shared with the OpenTransport repositories (generic naming, the generic link, route
    table fields) is agreed there first.
 8. Reviews are done by maintainers and their review agents; there is no automated review bot.
-   A change merges after CI is green and the review ledger approves it.
+   A change merges after CI is green and the review ledger approves it; findings are fixed in the
+   change (`AGENTS.md`, "Findings are fixed, not deferred").
 9. Licence: MIT. By contributing you agree your contribution is MIT-licensed.
