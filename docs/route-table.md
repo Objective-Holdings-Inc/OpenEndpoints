@@ -1,6 +1,6 @@
 # Proxy-neutral route table v1
 
-OpenEndpoints.Merge writes `openendpoints.routes.json`. OpenProxy reads it. YARP
+OpenEndpoints.Merge writes `openendpoints.routes.json`. The proxy project reads it. YARP
 configuration is a renderer (`OpenEndpoints.Merge.Yarp`) over this document. No proxy
 type appears in the model.
 
@@ -8,7 +8,7 @@ Normative JSON Schema: [`docs/schemas/openendpoints.routes.v1.json`](schemas/ope
 Unknown members are refused. Integers only for durations (microseconds). Ordinal key
 order, `\n` line endings.
 
-Goldens shared with OpenProxy reader tests live at
+Goldens shared with the reader tests of the proxy project live at
 `tests/Golden/route-table/` (copied next to this schema).
 
 ## Document

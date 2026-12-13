@@ -50,7 +50,7 @@ exactly that name.
 - Guard: `tests/OpenEndpoints.Merge.Tests/ArchitectureTests.cs::CoreMergeReferencesNoTransport`
 - Status: LOCKED
 
-### D5. The merged output feeds YARP and OpenProxy alike
+### D5. The merged output feeds YARP and a reverse proxy alike
 
 - Decision: besides the merged document, the tool writes a proxy-neutral route table with its own JSON Schema; YARP configuration is a renderer over it, and no proxy type appears in the model.
 - Owner words: "the OpenAPI merge tool's output must be consumable by it as well as by YARP" (relayed, 2026-12-01)
