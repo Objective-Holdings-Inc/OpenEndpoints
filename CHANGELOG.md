@@ -130,6 +130,9 @@ release train of OpenTransport.NET.
 
 ### Fixed
 
+- The allocation gate of the merge (`AllocationGateTests`) no longer fails on the macOS runner: the test project
+  turns tiered compilation off, because the background tier-up of the merge code (run by other tests of the
+  process) changes what it allocates between the two measured calls.
 - Merge on Windows: a drive root (`C:\`) lost its separator and became `C:`, which is relative to
   the current folder of that drive, so every merge input was looked up under the current folder
   (`OEM0002`) and the output folder was created there. The root is now kept whole, and on Windows

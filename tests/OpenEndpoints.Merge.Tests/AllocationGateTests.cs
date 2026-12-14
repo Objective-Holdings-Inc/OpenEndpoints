@@ -8,7 +8,10 @@ namespace OpenEndpoints.Merge.Tests;
 /// <summary>
 /// Deterministic allocation gate (S11): merging the gateway fixture allocates the same bytes every
 /// time on the calling thread, so a change that adds allocations shows as a different count on any
-/// runner. Timing is not gated here (see benchmarks/).
+/// runner. Timing is not gated here (see benchmarks/). The test project turns tiered compilation
+/// off: the background tier-up of the merge code changes what it allocates (the optimizing tier
+/// stack-allocates what the first tier puts on the heap), and other tests of the process run that
+/// code at the same time, so no warm-up of this test could make the count stable.
 /// </summary>
 public sealed class AllocationGateTests
 {

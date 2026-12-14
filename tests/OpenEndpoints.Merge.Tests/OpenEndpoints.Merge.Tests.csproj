@@ -2,6 +2,8 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <RootNamespace>OpenEndpoints.Merge.Tests</RootNamespace>
+    <!-- AllocationGateTests compares byte counts. With tiered compilation a method is recompiled in the background while other tests of this process run the same merge code, and the optimizing tier stack-allocates enumerators and delegates the first tier puts on the heap, so the count changes between two calls. One code generation for the whole process makes the count a property of the merge code only: the gate measures steady-state allocation of fully optimized code by design. -->
+    <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="TUnit" Version="1.90.0" />
