@@ -20,8 +20,8 @@ public static class MergeSession
 
     /// <summary>Writes the report and, when the merge succeeded, the merged documents.</summary>
     /// <exception cref="MergeParseException">
-    /// A folder or file could not be written (<see cref="OemCodes.WriteFailed"/>); its diagnostic
-    /// names no path.
+    /// The output path is invalid (<see cref="OemCodes.InvalidConfig"/>), or a folder or file
+    /// could not be written (<see cref="OemCodes.WriteFailed"/>); its diagnostic names no path.
     /// </exception>
     public static void Write(MergeResult result, string outputDirectory)
     {
@@ -29,8 +29,14 @@ public static class MergeSession
         ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
         try
         {
+            outputDirectory = MergeConfiguration.ResolveConfiguredPath(
+                ".",
+                outputDirectory,
+                source: null,
+                "/outputDirectory"
+            );
             Directory.CreateDirectory(outputDirectory);
-            File.WriteAllBytes(
+            WriteFileChecked(
                 Path.Combine(outputDirectory, ReportFileName),
                 result.WriteReportUtf8()
             );
@@ -41,7 +47,7 @@ public static class MergeSession
 
             if (result.OpenApi is not null)
             {
-                File.WriteAllBytes(
+                WriteFileChecked(
                     Path.Combine(outputDirectory, OpenApiFileName),
                     result.WriteOpenApiUtf8()
                 );
@@ -49,7 +55,7 @@ public static class MergeSession
 
             if (result.Catalog is not null)
             {
-                File.WriteAllBytes(
+                WriteFileChecked(
                     Path.Combine(outputDirectory, CatalogFileName),
                     result.WriteCatalogUtf8()
                 );
@@ -57,7 +63,7 @@ public static class MergeSession
 
             if (result.RouteTable is not null)
             {
-                File.WriteAllBytes(
+                WriteFileChecked(
                     Path.Combine(outputDirectory, RouteTableFileName),
                     result.WriteRouteTableUtf8()
                 );
@@ -74,6 +80,53 @@ public static class MergeSession
                     "The merge output could not be written."
                 )
             );
+        }
+    }
+
+    private static void WriteFileChecked(string targetPath, byte[] bytes)
+    {
+        if (
+            new FileInfo(targetPath).LinkTarget is not null
+            || new DirectoryInfo(targetPath).LinkTarget is not null
+        )
+        {
+            throw new MergeParseException(
+                new MergeDiagnostic(
+                    OemCodes.WriteFailed,
+                    MergeSeverity.Error,
+                    "/",
+                    "The merge output could not be written."
+                )
+            );
+        }
+
+        var directory = Path.GetDirectoryName(targetPath) ?? ".";
+        var fileName = Path.GetFileName(targetPath);
+        var tempPath = Path.Combine(directory, $".{fileName}.{Guid.NewGuid():N}.tmp");
+        var moved = false;
+        try
+        {
+            using (
+                var stream = new FileStream(
+                    tempPath,
+                    FileMode.CreateNew,
+                    FileAccess.Write,
+                    FileShare.None
+                )
+            )
+            {
+                stream.Write(bytes, 0, bytes.Length);
+            }
+
+            File.Move(tempPath, targetPath, overwrite: true);
+            moved = true;
+        }
+        finally
+        {
+            if (!moved && File.Exists(tempPath))
+            {
+                File.Delete(tempPath);
+            }
         }
     }
 }

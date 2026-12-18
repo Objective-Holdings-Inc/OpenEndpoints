@@ -29,24 +29,24 @@ public sealed class MergeReport
         {
             var obj = new JsonObject
             {
-                ["code"] = diagnostic.Code,
+                ["code"] = DiagnosticText.NormalizeBounded(diagnostic.Code ?? "", 64),
                 ["severity"] = diagnostic.Severity.ToString(),
-                ["location"] = diagnostic.Location,
-                ["message"] = diagnostic.Message,
+                ["location"] = DiagnosticText.NormalizeBounded(diagnostic.Location ?? "", 256),
+                ["message"] = DiagnosticText.NormalizeBounded(diagnostic.Message ?? "", 2048),
             };
             if (diagnostic.SourceA is not null)
             {
-                obj["sourceA"] = diagnostic.SourceA;
+                obj["sourceA"] = DiagnosticText.NormalizeBounded(diagnostic.SourceA, 256);
             }
 
             if (diagnostic.SourceB is not null)
             {
-                obj["sourceB"] = diagnostic.SourceB;
+                obj["sourceB"] = DiagnosticText.NormalizeBounded(diagnostic.SourceB, 256);
             }
 
             if (diagnostic.Diff is not null)
             {
-                obj["diff"] = diagnostic.Diff;
+                obj["diff"] = DiagnosticText.NormalizeBoundedDiff(diagnostic.Diff, 2048);
             }
 
             JsonTree.Add(diagnostics, obj);

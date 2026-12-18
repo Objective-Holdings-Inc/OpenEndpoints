@@ -11,11 +11,14 @@ namespace OpenEndpoints.Merge.Tests;
 /// runner. Timing is not gated here (see benchmarks/). The test project turns tiered compilation
 /// off: the background tier-up of the merge code changes what it allocates (the optimizing tier
 /// stack-allocates what the first tier puts on the heap), and other tests of the process run that
-/// code at the same time, so no warm-up of this test could make the count stable.
+/// code at the same time, so no warm-up of this test could make the count stable. It also runs
+/// <see cref="NotInParallelAttribute"/> so concurrent heavy tests cannot trigger a Gen2 GC trim of
+/// runtime shared pools between the two measured calls.
 /// </summary>
 public sealed class AllocationGateTests
 {
     [Test]
+    [NotInParallel]
     public async Task Merging_the_gateway_fixture_allocates_the_same_bytes_every_time()
     {
         var documents = Path.Combine(RepoRoot.Path, "samples", "Sample.Gateway", "documents");
@@ -27,6 +30,10 @@ public sealed class AllocationGateTests
         var engine = new MergeEngine(
             new MergeOptions { Title = "Platform API", Version = "1.0.0" }
         );
+        // Drain any background Gen2 GC left in flight by earlier tests in the process before
+        // warming up runtime pools, so a Gen2 pool trim cannot fire between the two measured calls.
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: false);
+        GC.WaitForPendingFinalizers();
         _ = engine.Merge(inputs);
 
         var first = Allocated(() => engine.Merge(inputs));

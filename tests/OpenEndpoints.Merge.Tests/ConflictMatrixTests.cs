@@ -167,7 +167,7 @@ public sealed class ConflictMatrixTests
             "orders",
             DocumentKindNames.OpenApi,
             """
-            {"openapi":"3.2.0","info":{"title":"a","version":"1"},"paths":{"/a":{"get":{"responses":{"200":{"description":"ok","content":{"application/json":{"schema":{"$ref":"#/paths/~1a"}}}}}}}}}}
+            {"openapi":"3.2.0","info":{"title":"a","version":"1"},"paths":{"/a":{"get":{"responses":{"200":{"description":"ok","content":{"application/json":{"schema":{"$ref":"#/paths/~1a"}}}}}}}}}
             """
         );
         var result = new MergeEngine(SampleDocuments.Options()).Merge([input]);

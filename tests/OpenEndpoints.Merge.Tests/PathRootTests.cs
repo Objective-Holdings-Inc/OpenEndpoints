@@ -403,5 +403,181 @@ public sealed class PathRootTests
         }
     }
 
+    [Test]
+    public async Task Round20_unsafe_segments_and_windows_unc_root_guards()
+    {
+        // B1: Windows drive-relative and ADS segments are refused; Unix colons stay legal.
+        await Assert.That(PathScope.IsUnsafeSegment("C:foo", isWindows: true)).IsTrue();
+        await Assert.That(PathScope.IsUnsafeSegment("C:", isWindows: true)).IsTrue();
+        await Assert.That(PathScope.IsUnsafeSegment("D:bar", isWindows: true)).IsTrue();
+        await Assert.That(PathScope.IsUnsafeSegment("file.json::$DATA", isWindows: true)).IsTrue();
+        await Assert.That(PathScope.IsUnsafeSegment("normal.json", isWindows: true)).IsFalse();
+        await Assert.That(PathScope.IsUnsafeSegment("file:v1.json", isWindows: false)).IsFalse();
+        await Assert
+            .That(
+                PathScope.IsUnsafeSegment(
+                    Path.DirectorySeparatorChar + "abs",
+                    isWindows: OperatingSystem.IsWindows()
+                )
+            )
+            .IsTrue();
+
+        // S1: UNC and Windows device roots are refused unless explicitly matched in allowedRoots.
+        string[] localOnly = [@"C:\"];
+        await Assert
+            .That(PathScope.IsAllowedWindowsUncRoot(@"\\attacker\share", localOnly))
+            .IsFalse();
+        await Assert.That(PathScope.IsAllowedWindowsUncRoot(@"\\attacker\share\", null)).IsFalse();
+        await Assert
+            .That(PathScope.IsAllowedWindowsUncRoot(@"//attacker/share", localOnly))
+            .IsFalse();
+        await Assert
+            .That(PathScope.IsAllowedWindowsUncRoot(@"\\?\UNC\attacker\share", localOnly))
+            .IsFalse();
+        await Assert.That(PathScope.IsAllowedWindowsUncRoot(@"\\.\pipe\x", localOnly)).IsFalse();
+        await Assert.That(PathScope.IsAllowedWindowsUncRoot(@"C:\", localOnly)).IsTrue();
+        await Assert
+            .That(PathScope.IsAllowedWindowsUncRoot(@"//Server/Share\", [@"\\server\share"]))
+            .IsTrue();
+        await Assert
+            .That(PathScope.IsAllowedWindowsUncRoot(@"\\?\UNC\server\share", [@"\\server\share"]))
+            .IsFalse();
+    }
+
+    [Test]
+    [RunOn(OS.Windows)]
+    public async Task Round20_on_windows_unc_and_ads_paths_fail_closed_with_OEM0001()
+    {
+        var project = NewFolder();
+        try
+        {
+            var uncDiags = new List<MergeDiagnostic>();
+            await Assert
+                .That(
+                    PathScope.ResolveFile(
+                        @"\\attacker.invalid\share\secret.json",
+                        [project],
+                        uncDiags,
+                        "unc"
+                    )
+                )
+                .IsNull();
+            await Assert.That(uncDiags.Count).IsEqualTo(1);
+            await Assert.That(uncDiags[0].Code).IsEqualTo(OemCodes.PathEscape);
+
+            var adsDiags = new List<MergeDiagnostic>();
+            await Assert
+                .That(
+                    PathScope.ResolveFile(
+                        Path.Combine(project, "file.json::$DATA"),
+                        [project],
+                        adsDiags,
+                        "ads"
+                    )
+                )
+                .IsNull();
+            await Assert.That(adsDiags.Count).IsEqualTo(1);
+            await Assert.That(adsDiags[0].Code).IsEqualTo(OemCodes.PathEscape);
+        }
+        finally
+        {
+            RepoRoot.DeleteTempFolder(project);
+        }
+    }
+
+    [Test]
+    public async Task Round21_mixed_slash_unc_roots_and_windows_backslash_segment()
+    {
+        string[] localOnly = [@"C:\"];
+        await Assert
+            .That(PathScope.IsAllowedWindowsUncRoot(@"\/attacker\share", localOnly))
+            .IsFalse();
+        await Assert
+            .That(PathScope.IsAllowedWindowsUncRoot(@"/\attacker\share", localOnly))
+            .IsFalse();
+        await Assert
+            .That(PathScope.IsAllowedWindowsUncRoot(@"\/?\UNC\attacker\share", localOnly))
+            .IsFalse();
+        await Assert.That(PathScope.IsAllowedWindowsUncRoot(@"/\.\pipe\x", localOnly)).IsFalse();
+        await Assert.That(PathScope.IsAllowedWindowsUncRoot(@"\/", [@"\\"])).IsFalse();
+        await Assert.That(PathScope.IsAllowedWindowsUncRoot(@"//", [@"\\"])).IsFalse();
+        await Assert
+            .That(PathScope.IsAllowedWindowsUncRoot(@"\/Server/Share\", [@"\\server\share"]))
+            .IsTrue();
+
+        await Assert.That(PathScope.IsUnsafeSegment(@"\foo", isWindows: true)).IsTrue();
+        await Assert.That(PathScope.IsUnsafeSegment(@"\foo", isWindows: false)).IsFalse();
+        await Assert.That(PathScope.IsUnsafeSegment("/foo", isWindows: true)).IsTrue();
+        await Assert.That(PathScope.IsUnsafeSegment("/foo", isWindows: false)).IsTrue();
+    }
+
+    [Test]
+    public async Task Round22_pure_unsafe_segment_extended_nt_roots_and_display_bounds()
+    {
+        // S1: IsUnsafeSegment is pure on isWindows and rejects embedded separators.
+        await Assert.That(PathScope.IsUnsafeSegment("C:foo", isWindows: false)).IsFalse();
+        await Assert.That(PathScope.IsUnsafeSegment("a/b", isWindows: false)).IsTrue();
+        await Assert.That(PathScope.IsUnsafeSegment("a/b", isWindows: true)).IsTrue();
+        await Assert.That(PathScope.IsUnsafeSegment(@"a\b", isWindows: true)).IsTrue();
+        await Assert.That(PathScope.IsUnsafeSegment(@"a\b", isWindows: false)).IsFalse();
+
+        // S2: Extended/NT-namespace roots (\??\, \\?\, \\.\, /?\) fail closed.
+        string[] localOnly = [@"C:\"];
+        await Assert
+            .That(PathScope.IsAllowedWindowsUncRoot(@"\??\UNC\attacker\share", localOnly))
+            .IsFalse();
+        await Assert.That(PathScope.IsAllowedWindowsUncRoot(@"\??\C:\", localOnly)).IsFalse();
+        await Assert.That(PathScope.IsAllowedWindowsUncRoot(@"\??\PIPE\x", localOnly)).IsFalse();
+        await Assert.That(PathScope.IsAllowedWindowsUncRoot(@"\??\", [@"\??\"])).IsFalse();
+        await Assert.That(PathScope.IsAllowedWindowsUncRoot(@"\\?\", [@"\\?\"])).IsFalse();
+        await Assert.That(PathScope.IsAllowedWindowsUncRoot(@"\\.\", [@"\\.\"])).IsFalse();
+        await Assert
+            .That(PathScope.IsAllowedWindowsUncRoot(@"/?\UNC\attacker\share", localOnly))
+            .IsFalse();
+
+        // N1: PathScope.Display and MergeConfiguration.DisplayFileName bound bidi-expanded output.
+        var bidiDisplay = PathScope.Display("/tmp/" + new string('\u202e', 260), null);
+        await Assert.That(bidiDisplay.Length).IsLessThanOrEqualTo(259);
+        await Assert.That(bidiDisplay.Contains('\u202e', StringComparison.Ordinal)).IsFalse();
+
+        var bidiFileName = MergeConfiguration.DisplayFileName("/tmp/" + new string('\u202e', 65));
+        await Assert.That(bidiFileName.Length).IsLessThanOrEqualTo(67);
+        await Assert.That(bidiFileName.Contains('\u202e', StringComparison.Ordinal)).IsFalse();
+    }
+
+    // R23 Security Nit #2 & Nit #3:
+    // PathScope.Display emits "..." for a surrogate pair at index 256 without splitting it, and
+    // IsAllowedWindowsUncRoot unconditionally rejects \?-prefixed NT roots even if listed.
+    [Test]
+    public async Task Round23_display_surrogate_at_256_and_nt_prefix_root_parity()
+    {
+        var displayAt256 = PathScope.Display("/tmp/" + new string('a', 256) + "\U0001F600", null);
+        await Assert.That(displayAt256).IsEqualTo(new string('a', 256) + "...");
+        await Assert.That(displayAt256.Length).IsEqualTo(259);
+
+        await Assert.That(PathScope.IsAllowedWindowsUncRoot(@"\??\C:\", [@"\??\C:\"])).IsFalse();
+        await Assert.That(PathScope.IsAllowedWindowsUncRoot(@"/?\C:\", [@"/?\C:\"])).IsFalse();
+    }
+
+    // R24 Security Nit #1: PathScope.TryValidatePath preserves already-truncated 258/257-char
+    // "..."-ended source strings without double-truncating to "...." / ".....".
+    [Test]
+    public async Task Round24_resolve_file_invalid_path_preserves_already_truncated_source()
+    {
+        var src258 = new string('a', 255) + "...";
+        var diags258 = new List<MergeDiagnostic>();
+        await Assert.That(PathScope.ResolveFile("bad\0.json", ["/tmp"], diags258, src258)).IsNull();
+        var diag258 = diags258.Single(static d => d.Code == OemCodes.InvalidConfig);
+        await Assert.That(diag258.SourceA).IsEqualTo(src258);
+        await Assert.That(diag258.SourceA!.EndsWith("....", StringComparison.Ordinal)).IsFalse();
+
+        var src257 = new string('a', 254) + "...";
+        var diags257 = new List<MergeDiagnostic>();
+        await Assert.That(PathScope.ResolveFile("bad\0.json", ["/tmp"], diags257, src257)).IsNull();
+        var diag257 = diags257.Single(static d => d.Code == OemCodes.InvalidConfig);
+        await Assert.That(diag257.SourceA).IsEqualTo(src257);
+        await Assert.That(diag257.SourceA!.EndsWith("....", StringComparison.Ordinal)).IsFalse();
+    }
+
     private static string NewFolder() => RepoRoot.TempFolder("path-root");
 }

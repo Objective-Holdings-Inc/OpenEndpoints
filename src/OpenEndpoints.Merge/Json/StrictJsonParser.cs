@@ -1,13 +1,20 @@
 using System.Buffers;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Unicode;
 using OpenEndpoints.Merge.Diagnostics;
 
 namespace OpenEndpoints.Merge.Json;
 
 internal static class StrictJsonParser
 {
+    private static readonly UTF8Encoding StrictUtf8 = new(
+        encoderShouldEmitUTF8Identifier: false,
+        throwOnInvalidBytes: true
+    );
+
     private static readonly HashSet<string> PrototypePollutionKeys = new(StringComparer.Ordinal)
     {
         "__proto__",
@@ -19,28 +26,46 @@ internal static class StrictJsonParser
         "prototype",
     };
 
+    internal static bool IsPrototypePollutionKey(string key) =>
+        PrototypePollutionKeys.Contains(key);
+
     public static JsonNode Parse(ReadOnlySpan<byte> utf8, MergeOptions options, string source)
     {
-        if (utf8.Length > options.MaxDocumentBytes)
+        var maxBytes = Math.Min(options.MaxDocumentBytes, MergeConfiguration.MAX_DOCUMENT_BYTES);
+        if (maxBytes < 0 || utf8.Length > maxBytes)
         {
             throw new MergeParseException(
                 new MergeDiagnostic(
                     OemCodes.DocumentTooLarge,
                     MergeSeverity.Error,
                     "/",
-                    $"Document is {utf8.Length} bytes; the limit is {options.MaxDocumentBytes}.",
-                    source
+                    $"Document is {utf8.Length.ToString(CultureInfo.InvariantCulture)} bytes; the limit is {maxBytes.ToString(CultureInfo.InvariantCulture)}.",
+                    DiagnosticText.BoundedSource(source)
                 )
             );
         }
 
+        if (!Utf8.IsValid(utf8))
+        {
+            throw new MergeParseException(
+                new MergeDiagnostic(
+                    OemCodes.InvalidJson,
+                    MergeSeverity.Error,
+                    "/",
+                    "Document is not valid UTF-8.",
+                    DiagnosticText.BoundedSource(source)
+                )
+            );
+        }
+
+        var maxDepth = Math.Clamp(options.MaxNestingDepth, 1, MergeConfiguration.MAX_NESTING_DEPTH);
         var reader = new Utf8JsonReader(
             utf8,
             new JsonReaderOptions
             {
                 AllowTrailingCommas = false,
                 CommentHandling = JsonCommentHandling.Disallow,
-                MaxDepth = options.MaxNestingDepth,
+                MaxDepth = maxDepth,
             }
         );
 
@@ -54,12 +79,40 @@ internal static class StrictJsonParser
                         MergeSeverity.Error,
                         "/",
                         "Document is empty.",
-                        source
+                        DiagnosticText.BoundedSource(source)
                     )
                 );
             }
 
-            return ReadNode(ref reader, options, source, "/")!;
+            var path = new List<(string? Key, int Index)>();
+            var parsed = ReadNode(ref reader, options, source, path);
+            if (reader.Read())
+            {
+                throw new MergeParseException(
+                    new MergeDiagnostic(
+                        OemCodes.InvalidJson,
+                        MergeSeverity.Error,
+                        "/",
+                        $"Unexpected trailing token {reader.TokenType}.",
+                        DiagnosticText.BoundedSource(source)
+                    )
+                );
+            }
+
+            if (parsed is null)
+            {
+                throw new MergeParseException(
+                    new MergeDiagnostic(
+                        OemCodes.InvalidJson,
+                        MergeSeverity.Error,
+                        "/",
+                        "Document root must not be null.",
+                        DiagnosticText.BoundedSource(source)
+                    )
+                );
+            }
+
+            return parsed;
         }
         catch (MergeParseException)
         {
@@ -75,33 +128,89 @@ internal static class StrictJsonParser
                         OemCodes.NestingTooDeep,
                         MergeSeverity.Error,
                         "/",
-                        $"Nesting exceeds {options.MaxNestingDepth}.",
-                        source
+                        $"Nesting exceeds {maxDepth.ToString(CultureInfo.InvariantCulture)}.",
+                        DiagnosticText.BoundedSource(source)
                     )
                 );
             }
 
             throw new MergeParseException(
-                new MergeDiagnostic(OemCodes.InvalidJson, MergeSeverity.Error, "/", message, source)
+                new MergeDiagnostic(
+                    OemCodes.InvalidJson,
+                    MergeSeverity.Error,
+                    "/",
+                    message,
+                    DiagnosticText.BoundedSource(source)
+                )
             );
         }
     }
 
-    public static JsonNode Parse(string text, MergeOptions options, string source) =>
-        Parse(Encoding.UTF8.GetBytes(text), options, source);
+    public static JsonNode Parse(string text, MergeOptions options, string source)
+    {
+        var maxBytes = Math.Min(options.MaxDocumentBytes, MergeConfiguration.MAX_DOCUMENT_BYTES);
+        if (maxBytes < 0 || text.Length > maxBytes)
+        {
+            throw new MergeParseException(
+                new MergeDiagnostic(
+                    OemCodes.DocumentTooLarge,
+                    MergeSeverity.Error,
+                    "/",
+                    $"Document exceeds the limit of {maxBytes.ToString(CultureInfo.InvariantCulture)} bytes (at least {text.Length.ToString(CultureInfo.InvariantCulture)} characters).",
+                    DiagnosticText.BoundedSource(source)
+                )
+            );
+        }
+
+        var byteCount = 0;
+        var utf8 = Array.Empty<byte>();
+        try
+        {
+            byteCount = StrictUtf8.GetByteCount(text);
+            if (byteCount > maxBytes)
+            {
+                throw new MergeParseException(
+                    new MergeDiagnostic(
+                        OemCodes.DocumentTooLarge,
+                        MergeSeverity.Error,
+                        "/",
+                        $"Document is {byteCount.ToString(CultureInfo.InvariantCulture)} bytes; the limit is {maxBytes.ToString(CultureInfo.InvariantCulture)}.",
+                        DiagnosticText.BoundedSource(source)
+                    )
+                );
+            }
+
+            utf8 = new byte[byteCount];
+            StrictUtf8.GetBytes(text, 0, text.Length, utf8, 0);
+        }
+        catch (EncoderFallbackException)
+        {
+            throw new MergeParseException(
+                new MergeDiagnostic(
+                    OemCodes.InvalidJson,
+                    MergeSeverity.Error,
+                    "/",
+                    "Document is not valid UTF-8.",
+                    DiagnosticText.BoundedSource(source)
+                )
+            );
+        }
+
+        return Parse(utf8, options, source);
+    }
 
     private static JsonNode? ReadNode(
         ref Utf8JsonReader reader,
         MergeOptions options,
         string source,
-        string pointer
+        List<(string? Key, int Index)> path
     )
     {
         return reader.TokenType switch
         {
-            JsonTokenType.StartObject => ReadObject(ref reader, options, source, pointer),
-            JsonTokenType.StartArray => ReadArray(ref reader, options, source, pointer),
-            JsonTokenType.String => JsonValue.Create(reader.GetString()),
+            JsonTokenType.StartObject => ReadObject(ref reader, options, source, path),
+            JsonTokenType.StartArray => ReadArray(ref reader, options, source, path),
+            JsonTokenType.String => JsonValue.Create(ReadStringToken(ref reader, path, source)),
             JsonTokenType.Number => ReadNumber(ref reader),
             JsonTokenType.True => JsonValue.Create(true),
             JsonTokenType.False => JsonValue.Create(false),
@@ -110,9 +219,9 @@ internal static class StrictJsonParser
                 new MergeDiagnostic(
                     OemCodes.InvalidJson,
                     MergeSeverity.Error,
-                    pointer,
+                    DiagnosticText.FormatPath(path),
                     $"Unexpected token {reader.TokenType}.",
-                    source
+                    DiagnosticText.BoundedSource(source)
                 )
             ),
         };
@@ -122,7 +231,7 @@ internal static class StrictJsonParser
         ref Utf8JsonReader reader,
         MergeOptions options,
         string source,
-        string pointer
+        List<(string? Key, int Index)> path
     )
     {
         var obj = new JsonObject();
@@ -139,27 +248,24 @@ internal static class StrictJsonParser
                     new MergeDiagnostic(
                         OemCodes.InvalidJson,
                         MergeSeverity.Error,
-                        pointer,
+                        DiagnosticText.FormatPath(path),
                         "Expected a property name.",
-                        source
+                        DiagnosticText.BoundedSource(source)
                     )
                 );
             }
 
-            var name = reader.GetString() ?? string.Empty;
-            var childPointer =
-                pointer == "/"
-                    ? "/" + JsonPointer.Escape(name)
-                    : pointer + "/" + JsonPointer.Escape(name);
+            var name = ReadStringToken(ref reader, path, source);
             if (PrototypePollutionKeys.Contains(name))
             {
+                path.Add((name, -1));
                 throw new MergeParseException(
                     new MergeDiagnostic(
                         OemCodes.PrototypePollutionKey,
                         MergeSeverity.Error,
-                        childPointer,
-                        $"Key '{name}' is refused.",
-                        source
+                        DiagnosticText.FormatPath(path),
+                        $"Key '{DiagnosticText.Bounded(name)}' is refused.",
+                        DiagnosticText.BoundedSource(source)
                     )
                 );
             }
@@ -170,9 +276,9 @@ internal static class StrictJsonParser
                     new MergeDiagnostic(
                         OemCodes.DuplicateJsonKey,
                         MergeSeverity.Error,
-                        pointer,
-                        $"Duplicate key '{name}'.",
-                        source
+                        DiagnosticText.FormatPath(path),
+                        $"Duplicate key '{DiagnosticText.Bounded(name)}'.",
+                        DiagnosticText.BoundedSource(source)
                     )
                 );
             }
@@ -183,23 +289,25 @@ internal static class StrictJsonParser
                     new MergeDiagnostic(
                         OemCodes.InvalidJson,
                         MergeSeverity.Error,
-                        pointer,
+                        DiagnosticText.FormatPath(path),
                         "Expected a value.",
-                        source
+                        DiagnosticText.BoundedSource(source)
                     )
                 );
             }
 
-            obj[name] = ReadNode(ref reader, options, source, childPointer);
+            path.Add((name, -1));
+            obj[name] = ReadNode(ref reader, options, source, path);
+            path.RemoveAt(path.Count - 1);
         }
 
         throw new MergeParseException(
             new MergeDiagnostic(
                 OemCodes.InvalidJson,
                 MergeSeverity.Error,
-                pointer,
+                DiagnosticText.FormatPath(path),
                 "Unterminated object.",
-                source
+                DiagnosticText.BoundedSource(source)
             )
         );
     }
@@ -208,7 +316,7 @@ internal static class StrictJsonParser
         ref Utf8JsonReader reader,
         MergeOptions options,
         string source,
-        string pointer
+        List<(string? Key, int Index)> path
     )
     {
         var array = new JsonArray();
@@ -220,16 +328,9 @@ internal static class StrictJsonParser
                 return array;
             }
 
-            array.Add(
-                ReadNode(
-                    ref reader,
-                    options,
-                    source,
-                    pointer
-                        + "/"
-                        + index.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                )
-            );
+            path.Add((null, index));
+            array.Add(ReadNode(ref reader, options, source, path));
+            path.RemoveAt(path.Count - 1);
             index++;
         }
 
@@ -237,11 +338,35 @@ internal static class StrictJsonParser
             new MergeDiagnostic(
                 OemCodes.InvalidJson,
                 MergeSeverity.Error,
-                pointer,
+                DiagnosticText.FormatPath(path),
                 "Unterminated array.",
-                source
+                DiagnosticText.BoundedSource(source)
             )
         );
+    }
+
+    private static string ReadStringToken(
+        ref Utf8JsonReader reader,
+        List<(string? Key, int Index)> path,
+        string source
+    )
+    {
+        try
+        {
+            return reader.GetString() ?? string.Empty;
+        }
+        catch (InvalidOperationException)
+        {
+            throw new MergeParseException(
+                new MergeDiagnostic(
+                    OemCodes.InvalidJson,
+                    MergeSeverity.Error,
+                    DiagnosticText.FormatPath(path),
+                    "Invalid Unicode escape sequence in JSON string.",
+                    DiagnosticText.BoundedSource(source)
+                )
+            );
+        }
     }
 
     private static JsonValue ReadNumber(ref Utf8JsonReader reader)

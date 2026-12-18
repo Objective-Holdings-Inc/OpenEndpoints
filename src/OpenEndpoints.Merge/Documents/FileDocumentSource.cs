@@ -28,25 +28,20 @@ public sealed class FileDocumentSource : IApiDocumentSource
                 continue;
             }
 
-            byte[] bytes;
+            var bytes = (byte[]?)null;
             try
             {
-                var info = new FileInfo(resolved);
-                if (info.Length > options.MaxDocumentBytes)
-                {
-                    diagnostics.Add(
-                        new MergeDiagnostic(
-                            OemCodes.DocumentTooLarge,
-                            MergeSeverity.Error,
-                            "/",
-                            $"File '{PathScope.Display(item.Path, options.AllowedRoots)}' is {info.Length} bytes; the limit is {options.MaxDocumentBytes}.",
-                            item.ServiceId
-                        )
-                    );
-                    continue;
-                }
-
-                bytes = File.ReadAllBytes(resolved);
+                bytes = MergeConfiguration.ReadBoundedBytes(
+                    resolved,
+                    Math.Min(options.MaxDocumentBytes, MergeConfiguration.MAX_DOCUMENT_BYTES),
+                    PathScope.Display(item.Path, options.AllowedRoots),
+                    item.ServiceId
+                );
+            }
+            catch (MergeParseException ex)
+            {
+                diagnostics.Add(ex.Diagnostic);
+                continue;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -56,7 +51,7 @@ public sealed class FileDocumentSource : IApiDocumentSource
                         MergeSeverity.Error,
                         "/",
                         $"File '{PathScope.Display(item.Path, options.AllowedRoots)}' could not be read.",
-                        item.ServiceId
+                        DiagnosticText.BoundedSource(item.ServiceId)
                     )
                 );
                 continue;

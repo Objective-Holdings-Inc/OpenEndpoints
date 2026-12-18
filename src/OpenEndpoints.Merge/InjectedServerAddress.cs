@@ -61,7 +61,23 @@ public static class InjectedServerAddress
     public static bool IsLoopback(string server)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(server);
+        foreach (var ch in server)
+        {
+            if (char.IsControl(ch))
+            {
+                return true;
+            }
+        }
+
         var trimmed = server.Trim();
+        foreach (var ch in trimmed)
+        {
+            if (char.IsWhiteSpace(ch))
+            {
+                return true;
+            }
+        }
+
         var candidate = trimmed;
         if (candidate.StartsWith("//", StringComparison.Ordinal))
         {
@@ -72,7 +88,32 @@ public static class InjectedServerAddress
             candidate = "http://" + candidate;
         }
 
+        if (candidate.Contains('\\', StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var schemeEnd = candidate.IndexOf("://", StringComparison.Ordinal);
+        if (schemeEnd >= 0)
+        {
+            var authorityStart = schemeEnd + 3;
+            var authorityEnd = candidate.IndexOfAny(['/', '?', '#'], authorityStart);
+            var authority =
+                authorityEnd < 0
+                    ? candidate.AsSpan(authorityStart)
+                    : candidate.AsSpan(authorityStart, authorityEnd - authorityStart);
+            if (authority.Contains('@'))
+            {
+                return true;
+            }
+        }
+
         if (!Uri.TryCreate(candidate, UriKind.Absolute, out var uri))
+        {
+            return true;
+        }
+
+        if (!string.IsNullOrEmpty(uri.UserInfo))
         {
             return true;
         }
@@ -83,21 +124,40 @@ public static class InjectedServerAddress
             return true;
         }
 
-        if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase))
+        if (IsLoopbackHost(host))
         {
             return true;
         }
 
+        return uri.HostNameType == UriHostNameType.Dns && IsLoopbackHost(uri.IdnHost.TrimEnd('.'));
+    }
+
+    private static bool IsLoopbackHost(string host)
+    {
         if (
-            IPAddress.TryParse(host, out var address)
-            && (
+            host.Length == 0
+            || string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return true;
+        }
+
+        if (IPAddress.TryParse(host, out var address))
+        {
+            if (address.IsIPv4MappedToIPv6)
+            {
+                address = address.MapToIPv4();
+            }
+
+            if (
                 IPAddress.IsLoopback(address)
                 || address.Equals(IPAddress.Any)
                 || address.Equals(IPAddress.IPv6Any)
             )
-        )
-        {
-            return true;
+            {
+                return true;
+            }
         }
 
         return string.Equals(host, "0.0.0.0", StringComparison.Ordinal)

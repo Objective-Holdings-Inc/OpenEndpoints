@@ -42,4 +42,5 @@ public static class OemCodes
     public const string InvalidMount = "OEM1118";
     public const string DuplicateMount = "OEM1119";
     public const string InvalidCatalog = "OEM1120";
+    public const string CatalogPathConflict = "OEM1122";
 }

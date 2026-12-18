@@ -17,6 +17,12 @@ public static class MergeDriver
         ArgumentNullException.ThrowIfNull(diagnostics);
         try
         {
+            outputDirectory = MergeConfiguration.ResolveConfiguredPath(
+                ".",
+                outputDirectory,
+                source: null,
+                "/outputDirectory"
+            );
             var configuration = MergeConfiguration.Load(configPath);
             var result = MergeSession.Execute(configuration);
             foreach (var diagnostic in result.Report.Diagnostics)
@@ -42,7 +48,7 @@ public static class MergeDriver
                     OemCodes.UnreadableFile,
                     MergeSeverity.Error,
                     "/",
-                    $"Config file '{Path.GetFileName(configPath)}' could not be read."
+                    $"Config file '{MergeConfiguration.DisplayFileName(configPath)}' could not be read."
                 )
             );
             return ExitIo;

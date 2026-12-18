@@ -1,11 +1,18 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using OpenEndpoints.Merge.Diagnostics;
+using OpenEndpoints.Merge.Json;
 
 namespace OpenEndpoints.Merge.Routing;
 
 public sealed class RouteHints
 {
+    /// <summary>
+    /// Largest timeout in microseconds that converts to <see cref="TimeSpan"/> ticks
+    /// (<c>microseconds * 10</c>) without overflowing <see cref="long"/>.
+    /// </summary>
+    internal const long MAX_TIMEOUT_MICROSECONDS = long.MaxValue / 10;
     public IReadOnlyList<string>? Protocols { get; init; }
 
     public IReadOnlyList<string>? Hosts { get; init; }
@@ -103,6 +110,160 @@ public sealed class RouteHints
         };
     }
 
+    /// <summary>
+    /// The refusals for the route hint of a source document: the reader below takes only an object
+    /// whose <c>protocols</c>, <c>hosts</c> and <c>policies</c> are arrays of strings and whose
+    /// timeouts and body limit are positive 64-bit integers within range, so any other form is
+    /// refused here, never read as absent.
+    /// </summary>
+    internal static void Check(
+        JsonObject document,
+        string source,
+        List<MergeDiagnostic> diagnostics
+    )
+    {
+        if (document.TryGetPropertyValue("x-openendpoints-route", out var node))
+        {
+            CheckNode(node, "/x-openendpoints-route", source, OemCodes.InvalidJson, diagnostics);
+        }
+    }
+
+    /// <summary>
+    /// Validates a route-hint JSON node (from an OpenAPI document extension or <c>merge.json</c>)
+    /// before <see cref="FromExtension"/> reads it.
+    /// </summary>
+    internal static void CheckNode(
+        JsonNode? node,
+        string pointer,
+        string source,
+        string diagnosticCode,
+        List<MergeDiagnostic> diagnostics
+    )
+    {
+        if (node is not JsonObject hint)
+        {
+            Refuse("must be an object", pointer);
+            return;
+        }
+
+        foreach (var name in (ReadOnlySpan<string>)["protocols", "hosts", "policies"])
+        {
+            if (
+                hint.TryGetPropertyValue(name, out var list)
+                && (
+                    list is not JsonArray array || array.Any(static n => !JsonTree.IsStringValue(n))
+                )
+            )
+            {
+                Refuse("must be an array of strings", pointer + "/" + name);
+            }
+        }
+
+        CheckPositiveIntegers(
+            "timeouts",
+            ["requestMicroseconds", "idleMicroseconds"],
+            MAX_TIMEOUT_MICROSECONDS
+        );
+        CheckPositiveIntegers("limits", ["maxRequestBodyBytes"], long.MaxValue);
+
+        void CheckPositiveIntegers(string parent, ReadOnlySpan<string> fields, long max)
+        {
+            if (!hint.TryGetPropertyValue(parent, out var container))
+            {
+                return;
+            }
+
+            if (container is not JsonObject nested)
+            {
+                Refuse("must be an object", pointer + "/" + parent);
+                return;
+            }
+
+            foreach (var name in fields)
+            {
+                if (!nested.TryGetPropertyValue(name, out var rawNode))
+                {
+                    continue;
+                }
+
+                var parsed = ReadInt64Value(rawNode);
+                if (parsed is null || parsed < 1 || parsed > max)
+                {
+                    Refuse(FormatRangeRule(max), pointer + "/" + parent + "/" + name);
+                }
+            }
+        }
+
+        void Refuse(string rule, string location) =>
+            diagnostics.Add(
+                new MergeDiagnostic(
+                    diagnosticCode,
+                    MergeSeverity.Error,
+                    location,
+                    $"The route hint '{location}' {rule}.",
+                    DiagnosticText.BoundedSource(source)
+                )
+            );
+    }
+
+    /// <summary>
+    /// Validates numeric ranges on a pre-constructed <see cref="RouteHints"/> instance (for
+    /// example from <see cref="MergeInput.RouteHints"/>, MSBuild metadata, or a custom
+    /// <see cref="Documents.IApiDocumentKind"/>).
+    /// </summary>
+    internal static void CheckValues(
+        RouteHints? hints,
+        string pointer,
+        string source,
+        string diagnosticCode,
+        List<MergeDiagnostic> diagnostics
+    )
+    {
+        if (hints is null)
+        {
+            return;
+        }
+
+        CheckRange(
+            hints.RequestMicroseconds,
+            MAX_TIMEOUT_MICROSECONDS,
+            pointer + "/timeouts/requestMicroseconds"
+        );
+        CheckRange(
+            hints.IdleMicroseconds,
+            MAX_TIMEOUT_MICROSECONDS,
+            pointer + "/timeouts/idleMicroseconds"
+        );
+        CheckRange(
+            hints.MaxRequestBodyBytes,
+            long.MaxValue,
+            pointer + "/limits/maxRequestBodyBytes"
+        );
+
+        void CheckRange(long? value, long max, string location)
+        {
+            if (value is null || (value >= 1 && value <= max))
+            {
+                return;
+            }
+
+            diagnostics.Add(
+                new MergeDiagnostic(
+                    diagnosticCode,
+                    MergeSeverity.Error,
+                    location,
+                    $"The route hint '{location}' {FormatRangeRule(max)}.",
+                    DiagnosticText.BoundedSource(source)
+                )
+            );
+        }
+    }
+
+    private static string FormatRangeRule(long max) =>
+        max == long.MaxValue
+            ? "must be a positive 64-bit integer"
+            : $"must be an integer between 1 and {max.ToString(CultureInfo.InvariantCulture)}";
+
     private static string[]? ReadStringArray(JsonObject obj, string name)
     {
         if (!obj.TryGetPropertyValue(name, out var node) || node is not JsonArray array)
@@ -110,7 +271,19 @@ public sealed class RouteHints
             return null;
         }
 
-        return array.Select(static n => n?.GetValue<string>() ?? string.Empty).ToArray();
+        var values = new string[array.Count];
+        for (var i = 0; i < array.Count; i++)
+        {
+            if (array[i] is JsonValue value && value.TryGetValue<string>(out var text))
+            {
+                values[i] = text;
+                continue;
+            }
+
+            return null;
+        }
+
+        return values;
     }
 
     private static long? ReadInt64(JsonObject obj, string parent, string name)
@@ -119,12 +292,16 @@ public sealed class RouteHints
             !obj.TryGetPropertyValue(parent, out var node)
             || node is not JsonObject nested
             || !nested.TryGetPropertyValue(name, out var value)
-            || value is null
         )
         {
             return null;
         }
 
+        return ReadInt64Value(value);
+    }
+
+    private static long? ReadInt64Value(JsonNode? value)
+    {
         if (value is not JsonValue jsonValue)
         {
             return null;
@@ -135,7 +312,16 @@ public sealed class RouteHints
             return number;
         }
 
-        if (jsonValue.TryGetValue<JsonElement>(out var element) && element.TryGetInt64(out var raw))
+        if (jsonValue.TryGetValue<int>(out var intNumber))
+        {
+            return intNumber;
+        }
+
+        if (
+            JsonTree.TryGetElement(jsonValue, out var element)
+            && element.ValueKind == JsonValueKind.Number
+            && element.TryGetInt64(out var raw)
+        )
         {
             return raw;
         }
@@ -209,7 +395,7 @@ public sealed class RouteHints
                 MergeSeverity.Error,
                 "/x-openendpoints-route/" + field,
                 $"Route hint '{field}' is set in both the document and the merge configuration with different values.",
-                source,
+                DiagnosticText.BoundedSource(source),
                 "merge.json"
             )
         );

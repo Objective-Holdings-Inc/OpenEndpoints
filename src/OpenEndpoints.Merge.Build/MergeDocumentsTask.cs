@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Build.Framework;
 using OpenEndpoints.Merge.Diagnostics;
 using OpenEndpoints.Merge.Documents;
@@ -37,16 +38,24 @@ public sealed class MergeDocumentsTask : Microsoft.Build.Utilities.Task
     {
         try
         {
-            var project = Path.GetFullPath(ProjectDirectory);
-            var outputRaw = Path.IsPathRooted(OutputDirectory)
-                ? OutputDirectory
-                : Path.Combine(project, OutputDirectory);
+            var project = MergeConfiguration.ResolveConfiguredPath(
+                ".",
+                ProjectDirectory,
+                source: null,
+                "/projectDirectory"
+            );
+            var outputRaw = MergeConfiguration.ResolveConfiguredPath(
+                project,
+                OutputDirectory,
+                source: null,
+                "/outputDirectory"
+            );
             var outputDiagnostics = new List<MergeDiagnostic>();
             var output = PathScope.ResolveDirectory(
                 outputRaw,
                 [project],
                 outputDiagnostics,
-                project
+                PathScope.Display(outputRaw, [project])
             );
             if (output is null)
             {
@@ -67,21 +76,29 @@ public sealed class MergeDocumentsTask : Microsoft.Build.Utilities.Task
                     Split(Servers) is { Length: > 0 } configured ? configured : null
                 ),
                 Self = string.IsNullOrWhiteSpace(Self) ? null : Self,
-                OnSchemaConflict = ParsePolicy<SchemaConflictPolicy>(OnSchemaConflict),
+                OnSchemaConflict = ParsePolicy<SchemaConflictPolicy>(
+                    OnSchemaConflict,
+                    nameof(OnSchemaConflict)
+                ),
                 OnOperationIdConflict = ParsePolicy<OperationIdConflictPolicy>(
-                    OnOperationIdConflict
+                    OnOperationIdConflict,
+                    nameof(OnOperationIdConflict)
                 ),
                 GroupByService = GroupByService,
                 AllowedRoots = roots,
             };
 
             var items = new List<FileDocumentItem>(Documents.Length);
-            foreach (var document in Documents)
+            for (var i = 0; i < Documents.Length; i++)
             {
+                var document = Documents[i];
                 var spec = document.ItemSpec;
-                var path = Path.IsPathRooted(spec)
-                    ? Path.GetFullPath(spec)
-                    : Path.GetFullPath(Path.Combine(project, spec));
+                var path = MergeConfiguration.ResolveConfiguredPath(
+                    project,
+                    spec,
+                    source: null,
+                    "/documents/" + i.ToString(CultureInfo.InvariantCulture) + "/path"
+                );
                 var serviceId = document.GetMetadata("ServiceId");
                 var kind = document.GetMetadata("Kind");
                 if (string.IsNullOrWhiteSpace(serviceId) || string.IsNullOrWhiteSpace(kind))
@@ -92,7 +109,7 @@ public sealed class MergeDocumentsTask : Microsoft.Build.Utilities.Task
                             MergeSeverity.Error,
                             "/",
                             "OpenEndpointsDocument requires ServiceId and Kind metadata.",
-                            spec
+                            PathScope.Display(path, roots)
                         )
                     );
                     continue;
@@ -106,10 +123,11 @@ public sealed class MergeDocumentsTask : Microsoft.Build.Utilities.Task
                         Path = path,
                         MountPrefix = EmptyToNull(document.GetMetadata("MountPrefix")),
                         Destination = EmptyToNull(document.GetMetadata("Destination")),
-                        Order = ParseInt(document.GetMetadata("Order")),
+                        Order = ParseInt(document.GetMetadata("Order"), "Order"),
                         StripPrefix = ParseBool(
                             document.GetMetadata("StripPrefix"),
-                            defaultValue: true
+                            defaultValue: true,
+                            "StripPrefix"
                         ),
                         RouteHints = HintsFromMetadata(document),
                     }
@@ -125,7 +143,7 @@ public sealed class MergeDocumentsTask : Microsoft.Build.Utilities.Task
             var result = MergeSession.Execute(configuration);
             foreach (var diagnostic in result.Report.Diagnostics)
             {
-                LogDiagnostic(diagnostic, file: FirstPath(items));
+                LogDiagnostic(diagnostic, file: FirstDisplayPath(items, roots));
             }
 
             MergeSession.Write(result, output);
@@ -156,9 +174,9 @@ public sealed class MergeDocumentsTask : Microsoft.Build.Utilities.Task
         var hosts = Split(EmptyToNull(document.GetMetadata("Hosts")));
         var protocols = Split(EmptyToNull(document.GetMetadata("Protocols")));
         var policies = Split(EmptyToNull(document.GetMetadata("Policies")));
-        var request = ParseLong(document.GetMetadata("RequestMicroseconds"));
-        var idle = ParseLong(document.GetMetadata("IdleMicroseconds"));
-        var limit = ParseLong(document.GetMetadata("MaxRequestBodyBytes"));
+        var request = ParseLong(document.GetMetadata("RequestMicroseconds"), "RequestMicroseconds");
+        var idle = ParseLong(document.GetMetadata("IdleMicroseconds"), "IdleMicroseconds");
+        var limit = ParseLong(document.GetMetadata("MaxRequestBodyBytes"), "MaxRequestBodyBytes");
         if (
             hosts.Length == 0
             && protocols.Length == 0
@@ -184,7 +202,7 @@ public sealed class MergeDocumentsTask : Microsoft.Build.Utilities.Task
 
     private void LogDiagnostic(MergeDiagnostic diagnostic, string? file = null)
     {
-        var path = DiagnosticText.Printable(diagnostic.SourceA ?? file ?? "");
+        var path = DiagnosticText.NormalizeBounded(diagnostic.SourceA ?? file ?? "", 256);
         if (diagnostic.Severity == MergeSeverity.Error)
         {
             Log.LogError(
@@ -219,12 +237,16 @@ public sealed class MergeDocumentsTask : Microsoft.Build.Utilities.Task
     private static List<string> ParseRoots(string? allowedRoots, string projectDirectory)
     {
         var roots = new List<string> { projectDirectory };
-        foreach (var root in Split(allowedRoots))
+        var configured = Split(allowedRoots);
+        for (var i = 0; i < configured.Length; i++)
         {
             roots.Add(
-                Path.IsPathRooted(root)
-                    ? Path.GetFullPath(root)
-                    : Path.GetFullPath(Path.Combine(projectDirectory, root))
+                MergeConfiguration.ResolveConfiguredPath(
+                    projectDirectory,
+                    configured[i],
+                    source: null,
+                    "/allowedRoots/" + i.ToString(CultureInfo.InvariantCulture)
+                )
             );
         }
 
@@ -244,26 +266,119 @@ public sealed class MergeDocumentsTask : Microsoft.Build.Utilities.Task
         );
     }
 
-    private static TEnum ParsePolicy<TEnum>(string? value)
-        where TEnum : struct, Enum =>
-        string.IsNullOrWhiteSpace(value) ? default : Enum.Parse<TEnum>(value, ignoreCase: true);
+    private static TEnum ParsePolicy<TEnum>(string? value, string propertyName)
+        where TEnum : struct, Enum
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return default;
+        }
 
-    private static int ParseInt(string? value) =>
-        int.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var number)
-            ? number
-            : 0;
+        if (MergeConfiguration.TryParsePolicy(value, out TEnum parsed))
+        {
+            return parsed;
+        }
 
-    private static long? ParseLong(string? value) =>
-        long.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var number)
-            ? number
-            : null;
+        throw new MergeParseException(
+            new MergeDiagnostic(
+                OemCodes.InvalidConfig,
+                MergeSeverity.Error,
+                "/",
+                $"'{propertyName}' value '{DiagnosticText.Bounded(value)}' is not recognized."
+            )
+        );
+    }
 
-    private static bool ParseBool(string? value, bool defaultValue) =>
-        string.IsNullOrWhiteSpace(value) ? defaultValue : bool.Parse(value);
+    private static int ParseInt(string? value, string metadataName)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return 0;
+        }
+
+        if (
+            int.TryParse(
+                value,
+                NumberStyles.AllowLeadingSign,
+                CultureInfo.InvariantCulture,
+                out var number
+            )
+        )
+        {
+            return number;
+        }
+
+        throw new MergeParseException(
+            new MergeDiagnostic(
+                OemCodes.InvalidConfig,
+                MergeSeverity.Error,
+                "/",
+                $"'{metadataName}' value '{DiagnosticText.Bounded(value)}' is not a valid 32-bit integer."
+            )
+        );
+    }
+
+    private static long? ParseLong(string? value, string metadataName)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return null;
+        }
+
+        if (
+            long.TryParse(
+                value,
+                NumberStyles.AllowLeadingSign,
+                CultureInfo.InvariantCulture,
+                out var number
+            )
+        )
+        {
+            return number;
+        }
+
+        throw new MergeParseException(
+            new MergeDiagnostic(
+                OemCodes.InvalidConfig,
+                MergeSeverity.Error,
+                "/",
+                $"'{metadataName}' value '{DiagnosticText.Bounded(value)}' is not a valid 64-bit integer."
+            )
+        );
+    }
+
+    private static bool ParseBool(string? value, bool defaultValue, string metadataName)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return defaultValue;
+        }
+
+        if (string.Equals(value, "true", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (string.Equals(value, "false", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        throw new MergeParseException(
+            new MergeDiagnostic(
+                OemCodes.InvalidConfig,
+                MergeSeverity.Error,
+                "/",
+                $"'{metadataName}' value '{DiagnosticText.Bounded(value)}' is not a valid boolean."
+            )
+        );
+    }
 
     private static string? EmptyToNull(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value;
 
-    private static string? FirstPath(List<FileDocumentItem> items) =>
-        items.Count == 0 ? null : items[0].Path;
+    private static string? FirstDisplayPath(
+        List<FileDocumentItem> items,
+        IReadOnlyList<string> roots
+    ) => items.Count == 0 ? null : PathScope.Display(items[0].Path, roots);
 }

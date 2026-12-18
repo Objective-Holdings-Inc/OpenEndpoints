@@ -127,7 +127,7 @@ names the variable; nothing is skipped.
 
 | Variable | Folder | Needed by |
 | --- | --- | --- |
-| `OPENTRANSPORT_SPEC` | `OpenTransport` (the spec repository) | `OpenEndpoints.Generator.Tests` |
+| `OPENTRANSPORT_SPEC` | `OpenTransport` (the spec repository) | `OpenEndpoints.Generator.Tests`, `OpenEndpoints.Merge.Tests` |
 | `OPENTRANSPORT_NET` | `OpenTransport.NET` | `OpenEndpoints.Generator` and its tests |
 
 No project file holds an absolute path; `ProjectFileHygieneTests` fails on one.

@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using OpenEndpoints.Merge.Diagnostics;
 using OpenEndpoints.Merge.Json;
+using OpenEndpoints.Merge.OpenApi;
 
 namespace OpenEndpoints.Merge.Validation;
 
@@ -22,17 +23,11 @@ public sealed class StructuralOpenApiValidator : IOpenApiDocumentValidator
             return diagnostics;
         }
 
-        var version = JsonTree.GetString(obj, "openapi");
-        if (version is null || !version.StartsWith("3.2.", StringComparison.Ordinal))
+        if (
+            OpenApiTexts.CheckVersionFloor(obj, "OpenAPI 3.2 is required; found ") is { } floorError
+        )
         {
-            diagnostics.Add(
-                new MergeDiagnostic(
-                    OemCodes.VersionFloor,
-                    MergeSeverity.Error,
-                    "/openapi",
-                    $"OpenAPI 3.2 is required; found '{version ?? "<missing>"}'."
-                )
-            );
+            diagnostics.Add(floorError);
         }
 
         if (JsonTree.GetObject(obj, "info") is null)

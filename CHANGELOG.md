@@ -130,6 +130,21 @@ release train of OpenTransport.NET.
 
 ### Fixed
 
+- Merge, entity linking (OpenEndpoints#75, OT-CAT-022, spec PR 115): `CatalogShape.MapCatalogType` stops at
+  130 syntactic levels (`MAX_PARSE_DEPTH = 130`, iterative with no recursion) and refuses deeper catalog member
+  type expressions with `OEM1120` instead of recursing unboundedly.
+- Merge, alignment with spec `91583a7` (OpenEndpoints#72, OT-CAT-090, OT-CAT-001): a type or service conflict is
+  reported at `/<i>/types/<k>` or `/<i>/services/<k>` with the index of its fragment; two services with one composed
+  path (compared as route templates, without regard to case) are `OEM1122`; a number of a catalog that is not an
+  integer in canonical text, or has more than 40 characters, is refused (`OEM1120`). The merge cases of the spec's
+  `pairs.json` run in `SpecMergePairsTests`.
+- Merge: no value of another JSON type makes the merge throw (OpenEndpoints#68, OpenEndpoints#65). A `type` or
+  `format` of an OpenAPI component schema that is not a string (also in a `type` array, a property, an array
+  item or a referenced schema) is `OEM1004`, as are a tag `name` or `description`, an `operationId` and a
+  route hint (`x-openendpoints-route`) of another form; an `openapi` that is not a string is `OEM1001` with the
+  text found. A route hint with a wrong type is refused, no longer read as absent. The refusals of one catalog
+  are listed up to 100, the rest counted in one `OEM1120`; the location of an unknown catalog key and the
+  mounts and ids in `OEM1119` messages are escaped and cut like the other messages. A `pattern` of a service, hub or operation of more than 8,192 code points is `OEM1120` at its key (OT-CAT-071, spec `91583a7`).
 - The allocation gate of the merge (`AllocationGateTests`) no longer fails on the macOS runner: the test project
   turns tiered compilation off, because the background tier-up of the merge code (run by other tests of the
   process) changes what it allocates between the two measured calls.

@@ -10,6 +10,11 @@ namespace OpenEndpoints.Merge;
 
 public sealed class MergeConfiguration
 {
+    /// <summary>Upper bound on configured JSON nesting depth, aligned with <see cref="Utf8JsonWriter"/> default max depth.</summary>
+    internal const int MAX_NESTING_DEPTH = 1000;
+
+    /// <summary>Upper bound on configured <c>maxDocumentBytes</c> (128 MiB).</summary>
+    internal const int MAX_DOCUMENT_BYTES = 128 * 1024 * 1024;
     private static readonly HashSet<string> RootKeys = new(StringComparer.Ordinal)
     {
         "title",
@@ -46,7 +51,8 @@ public sealed class MergeConfiguration
     public static MergeConfiguration Load(string configPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(configPath);
-        var full = Path.GetFullPath(configPath);
+        var full = ResolveConfiguredPath(".", configPath, source: null, "/configPath");
+        var displayName = DisplayFileName(full);
         if (!File.Exists(full))
         {
             throw new MergeParseException(
@@ -54,15 +60,116 @@ public sealed class MergeConfiguration
                     OemCodes.MissingFile,
                     MergeSeverity.Error,
                     "/",
-                    $"Config file '{configPath}' does not exist."
+                    $"Config file '{displayName}' does not exist."
                 )
             );
         }
 
-        var bytes = File.ReadAllBytes(full);
-        var node = StrictJsonParser.Parse(bytes, MergeOptions.Default, full);
+        var bytes = ReadBoundedBytes(
+            full,
+            MergeOptions.Default.MaxDocumentBytes,
+            displayName,
+            displayName
+        );
+        var node = StrictJsonParser.Parse(bytes, MergeOptions.Default, displayName);
         var directory = Path.GetDirectoryName(full) ?? Directory.GetCurrentDirectory();
-        return Parse(node, directory, full, Environment.GetEnvironmentVariable);
+        return Parse(node, directory, displayName, Environment.GetEnvironmentVariable);
+    }
+
+    internal static byte[] ReadBoundedBytes(
+        string fullPath,
+        int maxBytes,
+        string displayPath,
+        string source
+    )
+    {
+        if (maxBytes < 0)
+        {
+            throw new MergeParseException(
+                new MergeDiagnostic(
+                    OemCodes.DocumentTooLarge,
+                    MergeSeverity.Error,
+                    "/",
+                    $"File '{displayPath}' exceeds the limit of {maxBytes.ToString(CultureInfo.InvariantCulture)} bytes.",
+                    DiagnosticText.BoundedSource(source)
+                )
+            );
+        }
+
+        using var stream = new FileStream(
+            fullPath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite
+        );
+        return ReadBoundedBytes(stream, maxBytes, displayPath, source);
+    }
+
+    internal static byte[] ReadBoundedBytes(
+        Stream stream,
+        int maxBytes,
+        string displayPath,
+        string source
+    )
+    {
+        if (maxBytes < 0)
+        {
+            throw new MergeParseException(
+                new MergeDiagnostic(
+                    OemCodes.DocumentTooLarge,
+                    MergeSeverity.Error,
+                    "/",
+                    $"File '{displayPath}' exceeds the limit of {maxBytes.ToString(CultureInfo.InvariantCulture)} bytes.",
+                    DiagnosticText.BoundedSource(source)
+                )
+            );
+        }
+
+        var initialCapacity = 0;
+        if (stream.CanSeek)
+        {
+            var streamLength = stream.Length;
+            if (streamLength > maxBytes)
+            {
+                throw new MergeParseException(
+                    new MergeDiagnostic(
+                        OemCodes.DocumentTooLarge,
+                        MergeSeverity.Error,
+                        "/",
+                        $"File '{displayPath}' is {streamLength.ToString(CultureInfo.InvariantCulture)} bytes; the limit is {maxBytes.ToString(CultureInfo.InvariantCulture)}.",
+                        DiagnosticText.BoundedSource(source)
+                    )
+                );
+            }
+
+            initialCapacity = (int)Math.Min(Math.Max(streamLength, 0L), 65_536L);
+        }
+
+        using var buffer = new MemoryStream(initialCapacity);
+        var chunk = new byte[8192];
+        var limit = (long)maxBytes;
+        var total = 0L;
+        var read = 0;
+        while ((read = stream.Read(chunk, 0, (int)Math.Min(chunk.Length, limit + 1L - total))) > 0)
+        {
+            total += read;
+            if (total > limit)
+            {
+                throw new MergeParseException(
+                    new MergeDiagnostic(
+                        OemCodes.DocumentTooLarge,
+                        MergeSeverity.Error,
+                        "/",
+                        $"File '{displayPath}' exceeds {maxBytes.ToString(CultureInfo.InvariantCulture)} bytes.",
+                        DiagnosticText.BoundedSource(source)
+                    )
+                );
+            }
+
+            buffer.Write(chunk, 0, read);
+        }
+
+        return buffer.ToArray();
     }
 
     public static MergeConfiguration Parse(
@@ -83,7 +190,33 @@ public sealed class MergeConfiguration
         var title = RequireString(root, "title", sourceName);
         var version = RequireString(root, "version", sourceName);
         var allowedRoots = ReadStringArray(root, "allowedRoots", sourceName, "/allowedRoots");
-        var resolvedRoots = ResolveRoots(allowedRoots, baseDirectory);
+        var resolvedRoots = ResolveRoots(allowedRoots, baseDirectory, sourceName);
+        var maxNestingDepth = OptionalInt(root, "maxNestingDepth", sourceName, "/maxNestingDepth")
+            ?? MergeOptions.Default.MaxNestingDepth;
+        if (maxNestingDepth < 1 || maxNestingDepth > MAX_NESTING_DEPTH)
+        {
+            throw Invalid(
+                sourceName,
+                "/maxNestingDepth",
+                $"'maxNestingDepth' must be between 1 and {MAX_NESTING_DEPTH.ToString(CultureInfo.InvariantCulture)}."
+            );
+        }
+
+        var maxDocumentBytes = OptionalInt(
+            root,
+            "maxDocumentBytes",
+            sourceName,
+            "/maxDocumentBytes"
+        ) ?? MergeOptions.Default.MaxDocumentBytes;
+        if (maxDocumentBytes < 1 || maxDocumentBytes > MAX_DOCUMENT_BYTES)
+        {
+            throw Invalid(
+                sourceName,
+                "/maxDocumentBytes",
+                $"'maxDocumentBytes' must be between 1 and {MAX_DOCUMENT_BYTES.ToString(CultureInfo.InvariantCulture)}."
+            );
+        }
+
         var options = new MergeOptions
         {
             Title = title,
@@ -112,14 +245,8 @@ public sealed class MergeConfiguration
             GroupByService = OptionalBool(root, "groupByService", sourceName, "/groupByService")
                 ?? true,
             AllowPartial = OptionalBool(root, "allowPartial", sourceName, "/allowPartial") ?? false,
-            MaxDocumentBytes = OptionalInt(
-                root,
-                "maxDocumentBytes",
-                sourceName,
-                "/maxDocumentBytes"
-            ) ?? MergeOptions.Default.MaxDocumentBytes,
-            MaxNestingDepth = OptionalInt(root, "maxNestingDepth", sourceName, "/maxNestingDepth")
-                ?? MergeOptions.Default.MaxNestingDepth,
+            MaxDocumentBytes = maxDocumentBytes,
+            MaxNestingDepth = maxNestingDepth,
             AllowedRoots = resolvedRoots,
         };
 
@@ -144,9 +271,37 @@ public sealed class MergeConfiguration
 
             RefuseUnknown(document, DocumentKeys, sourceName, pointer);
             var relative = RequireString(document, "path", sourceName, pointer + "/path");
-            var path = Path.IsPathRooted(relative)
-                ? Path.GetFullPath(relative)
-                : Path.GetFullPath(Path.Combine(baseDirectory, relative));
+            var path = ResolveConfiguredPath(
+                baseDirectory,
+                relative,
+                sourceName,
+                pointer + "/path"
+            );
+            var routeHints = (RouteHints?)null;
+            if (document.TryGetPropertyValue("routeHints", out var hints))
+            {
+                var hintDiagnostics = new List<MergeDiagnostic>();
+                RouteHints.CheckNode(
+                    hints,
+                    pointer + "/routeHints",
+                    sourceName,
+                    OemCodes.InvalidConfig,
+                    hintDiagnostics
+                );
+                if (hintDiagnostics.Count > 0)
+                {
+                    throw new MergeParseException(hintDiagnostics[0]);
+                }
+
+                routeHints = RouteHints.FromExtension(hints);
+            }
+
+            var rawDestination = OptionalString(
+                document,
+                "destination",
+                sourceName,
+                pointer + "/destination"
+            );
             items.Add(
                 new FileDocumentItem
                 {
@@ -164,12 +319,7 @@ public sealed class MergeConfiguration
                         sourceName,
                         pointer + "/mountPrefix"
                     ),
-                    Destination = OptionalString(
-                        document,
-                        "destination",
-                        sourceName,
-                        pointer + "/destination"
-                    ),
+                    Destination = string.IsNullOrWhiteSpace(rawDestination) ? null : rawDestination,
                     Order = OptionalInt(document, "order", sourceName, pointer + "/order") ?? 0,
                     StripPrefix = OptionalBool(
                         document,
@@ -177,9 +327,7 @@ public sealed class MergeConfiguration
                         sourceName,
                         pointer + "/stripPrefix"
                     ) ?? true,
-                    RouteHints = document.TryGetPropertyValue("routeHints", out var hints)
-                        ? RouteHints.FromExtension(hints)
-                        : null,
+                    RouteHints = routeHints,
                 }
             );
         }
@@ -187,20 +335,86 @@ public sealed class MergeConfiguration
         return new MergeConfiguration { Options = options, Documents = items };
     }
 
-    private static string[] ResolveRoots(string[]? allowedRoots, string baseDirectory)
+    internal static string ResolveConfiguredPath(
+        string baseDirectory,
+        string rawPath,
+        string? source,
+        string pointer
+    )
+    {
+        if (
+            string.IsNullOrWhiteSpace(baseDirectory)
+            || string.IsNullOrWhiteSpace(rawPath)
+            || baseDirectory.Contains('\0', StringComparison.Ordinal)
+            || rawPath.Contains('\0', StringComparison.Ordinal)
+        )
+        {
+            throw new MergeParseException(
+                new MergeDiagnostic(
+                    OemCodes.InvalidConfig,
+                    MergeSeverity.Error,
+                    pointer,
+                    $"Path value at '{pointer}' is not a valid filesystem path.",
+                    DiagnosticText.BoundedSource(source)
+                )
+            );
+        }
+
+        try
+        {
+            return Path.GetFullPath(rawPath, Path.GetFullPath(baseDirectory));
+        }
+        catch (Exception ex)
+            when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            throw new MergeParseException(
+                new MergeDiagnostic(
+                    OemCodes.InvalidConfig,
+                    MergeSeverity.Error,
+                    pointer,
+                    $"Path value at '{pointer}' is not a valid filesystem path.",
+                    DiagnosticText.BoundedSource(source)
+                )
+            );
+        }
+    }
+
+    internal static string DisplayFileName(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || path.Contains('\0', StringComparison.Ordinal))
+        {
+            return "config";
+        }
+
+        var rawName = Path.GetFileName(path);
+        return string.IsNullOrEmpty(rawName)
+            ? "config"
+            : DiagnosticText.BoundedPrintable(rawName, 64);
+    }
+
+    private static string[] ResolveRoots(
+        string[]? allowedRoots,
+        string baseDirectory,
+        string sourceName
+    )
     {
         if (allowedRoots is null || allowedRoots.Length == 0)
         {
-            return [Path.GetFullPath(baseDirectory)];
+            return [ResolveConfiguredPath(".", baseDirectory, sourceName, "/allowedRoots")];
         }
 
-        return allowedRoots
-            .Select(root =>
-                Path.IsPathRooted(root)
-                    ? Path.GetFullPath(root)
-                    : Path.GetFullPath(Path.Combine(baseDirectory, root))
-            )
-            .ToArray();
+        var resolved = new string[allowedRoots.Length];
+        for (var i = 0; i < allowedRoots.Length; i++)
+        {
+            resolved[i] = ResolveConfiguredPath(
+                baseDirectory,
+                allowedRoots[i],
+                sourceName,
+                "/allowedRoots/" + i.ToString(CultureInfo.InvariantCulture)
+            );
+        }
+
+        return resolved;
     }
 
     private static void RefuseUnknown(
@@ -214,10 +428,18 @@ public sealed class MergeConfiguration
         {
             if (!allowed.Contains(property.Key))
             {
+                var fullPointer =
+                    pointer == "/"
+                        ? new JsonTree.PathPointer(null, "/", property.Key).Format()
+                        : new JsonTree.PathPointer(
+                            new JsonTree.PathPointer(null, pointer, null),
+                            "/",
+                            property.Key
+                        ).Format();
                 throw Invalid(
                     source,
-                    pointer == "/" ? "/" + property.Key : pointer + "/" + property.Key,
-                    $"Unknown property '{property.Key}'."
+                    fullPointer,
+                    $"Unknown property '{DiagnosticText.Bounded(property.Key)}'."
                 );
             }
         }
@@ -288,7 +510,11 @@ public sealed class MergeConfiguration
                 return i;
             }
 
-            if (value.TryGetValue<JsonElement>(out var element) && element.TryGetInt32(out var n))
+            if (
+                JsonTree.TryGetElement(value, out var element)
+                && element.ValueKind == JsonValueKind.Number
+                && element.TryGetInt32(out var n)
+            )
             {
                 return n;
             }
@@ -333,6 +559,24 @@ public sealed class MergeConfiguration
         return values;
     }
 
+    internal static bool TryParsePolicy<TEnum>(string text, out TEnum parsed)
+        where TEnum : struct, Enum
+    {
+        var names = Enum.GetNames<TEnum>();
+        var values = Enum.GetValues<TEnum>();
+        for (var i = 0; i < names.Length; i++)
+        {
+            if (string.Equals(text, names[i], StringComparison.OrdinalIgnoreCase))
+            {
+                parsed = values[i];
+                return true;
+            }
+        }
+
+        parsed = default;
+        return false;
+    }
+
     private static TEnum ReadPolicy<TEnum>(JsonObject obj, string name, string source)
         where TEnum : struct, Enum
     {
@@ -342,12 +586,16 @@ public sealed class MergeConfiguration
             return default;
         }
 
-        if (Enum.TryParse(text, ignoreCase: true, out TEnum value))
+        if (TryParsePolicy(text, out TEnum value))
         {
             return value;
         }
 
-        throw Invalid(source, "/" + name, $"'{name}' value '{text}' is not recognized.");
+        throw Invalid(
+            source,
+            "/" + name,
+            $"'{name}' value '{DiagnosticText.Bounded(text)}' is not recognized."
+        );
     }
 
     private static MergeParseException Invalid(string source, string pointer, string message) =>
@@ -357,7 +605,7 @@ public sealed class MergeConfiguration
                 MergeSeverity.Error,
                 pointer,
                 message,
-                source
+                DiagnosticText.BoundedSource(source)
             )
         );
 }

@@ -15,6 +15,37 @@ public sealed class OpenApiDocumentKind : IApiDocumentKind
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(options);
         var diagnostics = new List<MergeDiagnostic>();
+        if (StrictJsonParser.IsPrototypePollutionKey(source.ServiceId))
+        {
+            diagnostics.Add(
+                new MergeDiagnostic(
+                    OemCodes.PrototypePollutionKey,
+                    MergeSeverity.Error,
+                    "/serviceId",
+                    "ServiceId must not use a forbidden prototype-pollution property name.",
+                    DiagnosticText.BoundedSource(source.ServiceId)
+                )
+            );
+            return Fail(source, diagnostics);
+        }
+
+        if (
+            source.Destination is not null
+            && StrictJsonParser.IsPrototypePollutionKey(source.Destination)
+        )
+        {
+            diagnostics.Add(
+                new MergeDiagnostic(
+                    OemCodes.PrototypePollutionKey,
+                    MergeSeverity.Error,
+                    "/destination",
+                    "Destination must not use a forbidden prototype-pollution property name.",
+                    DiagnosticText.BoundedSource(source.ServiceId)
+                )
+            );
+            return Fail(source, diagnostics);
+        }
+
         if (source.Root is not JsonObject document)
         {
             diagnostics.Add(
@@ -23,35 +54,59 @@ public sealed class OpenApiDocumentKind : IApiDocumentKind
                     MergeSeverity.Error,
                     "/",
                     "OpenAPI document must be an object.",
-                    source.ServiceId
+                    DiagnosticText.BoundedSource(source.ServiceId)
                 )
             );
             return Fail(source, diagnostics);
         }
 
-        var version = JsonTree.GetString(document, "openapi");
-        if (version is null || !version.StartsWith("3.2.", StringComparison.Ordinal))
+        var clampedMaxDepth = Math.Clamp(
+            options.MaxNestingDepth,
+            1,
+            MergeConfiguration.MAX_NESTING_DEPTH
+        );
+        var treeError = JsonTree.ValidateTree(document, clampedMaxDepth);
+        if (
+            JsonTree.CreateValidationDiagnostic(treeError, clampedMaxDepth, source.ServiceId) is
+            { } treeDiag
+        )
         {
-            diagnostics.Add(
-                new MergeDiagnostic(
-                    OemCodes.VersionFloor,
-                    MergeSeverity.Error,
-                    "/openapi",
-                    $"OpenAPI 3.2 is the floor; found '{version ?? "<missing>"}'.",
-                    source.ServiceId
-                )
-            );
+            diagnostics.Add(treeDiag);
             return Fail(source, diagnostics);
         }
 
-        var clone = (JsonObject)document.DeepClone();
+        if (
+            OpenApiTexts.CheckVersionFloor(
+                document,
+                "OpenAPI 3.2 is the floor; found ",
+                source.ServiceId
+            ) is
+            { } floorError
+        )
+        {
+            diagnostics.Add(floorError);
+            return Fail(source, diagnostics);
+        }
+
+        // The merge reads these texts without a type test: a value that is not a string is refused
+        // here, never read as absent.
+        OpenApiTexts.Check(document, source.ServiceId, diagnostics);
+        RouteHints.Check(document, source.ServiceId, diagnostics);
+        if (diagnostics.Count > 0)
+        {
+            return Fail(source, diagnostics);
+        }
+
+        var clone = (JsonObject)JsonTree.Clone(document)!;
         return new NormalizedDocument
         {
             ServiceId = source.ServiceId,
             Kind = Kind,
             OpenApi = clone,
             MountPrefix = source.MountPrefix ?? "/" + source.ServiceId,
-            Destination = source.Destination ?? source.ServiceId,
+            Destination = string.IsNullOrWhiteSpace(source.Destination)
+                ? source.ServiceId
+                : source.Destination,
             StripPrefix = source.StripPrefix,
             RouteHints = RouteHints.FromDocument(clone),
             Diagnostics = diagnostics,
@@ -67,7 +122,9 @@ public sealed class OpenApiDocumentKind : IApiDocumentKind
             ServiceId = source.ServiceId,
             Kind = DocumentKindNames.OpenApi,
             Diagnostics = diagnostics,
-            Destination = source.Destination ?? source.ServiceId,
+            Destination = string.IsNullOrWhiteSpace(source.Destination)
+                ? source.ServiceId
+                : source.Destination,
             MountPrefix = source.MountPrefix ?? "/" + source.ServiceId,
             StripPrefix = source.StripPrefix,
         };

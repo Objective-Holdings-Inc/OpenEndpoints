@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
+using OpenEndpoints.Merge.Diagnostics;
 using OpenEndpoints.Merge.Documents;
 using OpenEndpoints.Merge.Json;
 
@@ -6,8 +8,14 @@ namespace OpenEndpoints.Merge.Routing;
 
 internal static class RouteTableBuilder
 {
-    public static RouteTable Build(IReadOnlyList<NormalizedDocument> documents, JsonObject? openApi)
+    public static RouteTable? Build(
+        IReadOnlyList<NormalizedDocument> documents,
+        JsonObject? openApi,
+        long maxDocBytes,
+        List<MergeDiagnostic> diagnostics
+    )
     {
+        var cap = maxDocBytes == long.MaxValue ? long.MaxValue : maxDocBytes + 1L;
         var services = new Dictionary<string, RouteServiceEntry>(StringComparer.Ordinal);
         foreach (var document in documents)
         {
@@ -21,6 +29,22 @@ internal static class RouteTableBuilder
             }
         }
 
+        var serviceCosts = new Dictionary<string, long>(services.Count, StringComparer.Ordinal);
+        foreach (var pair in services)
+        {
+            var entry = pair.Value;
+            var cost = ComputeEntryBytes(
+                entry.Service,
+                entry.Destination,
+                entry.Hosts,
+                entry.RequestMicroseconds,
+                entry.IdleMicroseconds,
+                cap
+            );
+            serviceCosts[pair.Key] = cost;
+        }
+
+        var totalRouteBytes = 0L;
         var routes = new List<RouteEntry>();
         if (openApi is not null)
         {
@@ -28,17 +52,106 @@ internal static class RouteTableBuilder
             {
                 var service = JsonTree.GetString(pathItem, "x-openendpoints-service") ?? "";
                 services.TryGetValue(service, out var entry);
+                var serviceEntryBytes = serviceCosts.TryGetValue(service, out var cachedCost)
+                    ? cachedCost
+                    : ComputeEntryBytes(
+                        service,
+                        entry?.Destination ?? service,
+                        entry?.Hosts,
+                        entry?.RequestMicroseconds,
+                        entry?.IdleMicroseconds,
+                        cap
+                    );
+                var pathBytes = JsonTree.EscapedJsonStringBytes(path, cap);
+                var routeBytes = AddSaturating(
+                    AddSaturating(120L, routes.Count == 0 ? 2L : 0L, cap),
+                    AddSaturating(serviceEntryBytes, pathBytes, cap),
+                    cap
+                );
+                if (AddSaturating(totalRouteBytes, routeBytes, cap) > maxDocBytes)
+                {
+                    diagnostics.Add(
+                        new MergeDiagnostic(
+                            OemCodes.DocumentTooLarge,
+                            MergeSeverity.Error,
+                            "/",
+                            $"Route table exceeds maxDocumentBytes ({maxDocBytes.ToString(CultureInfo.InvariantCulture)}).",
+                            DiagnosticText.BoundedSource(service)
+                        )
+                    );
+                    return null;
+                }
+
                 var methods = new List<string>();
                 string? operationId = null;
                 var roles = new List<string>();
-                foreach (var (method, operation) in JsonTree.EnumerateOperations(pathItem))
+                foreach (
+                    var (method, isAdditional, operation, _) in JsonTree.EnumerateAllOperations(
+                        pathItem
+                    )
+                )
                 {
-                    methods.Add(method.ToUpperInvariant());
+                    methods.Add(isAdditional ? method : method.ToUpperInvariant());
                     operationId ??= JsonTree.GetString(operation, "operationId");
                     roles.AddRange(ReadRoles(operation));
                 }
 
                 methods.Sort(StringComparer.Ordinal);
+                var distinctRoles = roles
+                    .Distinct(StringComparer.Ordinal)
+                    .OrderBy(static r => r, StringComparer.Ordinal)
+                    .ToArray();
+
+                if (methods.Count > 0)
+                {
+                    routeBytes = AddSaturating(routeBytes, 7L, cap);
+                    foreach (var method in methods)
+                    {
+                        routeBytes = AddSaturating(
+                            routeBytes,
+                            AddSaturating(12L, JsonTree.EscapedJsonStringBytes(method, cap), cap),
+                            cap
+                        );
+                    }
+                }
+
+                if (operationId is not null)
+                {
+                    routeBytes = AddSaturating(
+                        routeBytes,
+                        AddSaturating(25L, JsonTree.EscapedJsonStringBytes(operationId, cap), cap),
+                        cap
+                    );
+                }
+
+                if (distinctRoles.Length > 0)
+                {
+                    routeBytes = AddSaturating(routeBytes, 26L, cap);
+                    foreach (var role in distinctRoles)
+                    {
+                        routeBytes = AddSaturating(
+                            routeBytes,
+                            AddSaturating(12L, JsonTree.EscapedJsonStringBytes(role, cap), cap),
+                            cap
+                        );
+                    }
+                }
+
+                totalRouteBytes = AddSaturating(totalRouteBytes, routeBytes, cap);
+                if (totalRouteBytes > maxDocBytes)
+                {
+                    diagnostics.Add(
+                        new MergeDiagnostic(
+                            OemCodes.DocumentTooLarge,
+                            MergeSeverity.Error,
+                            "/",
+                            $"Route table exceeds maxDocumentBytes ({maxDocBytes.ToString(CultureInfo.InvariantCulture)}).",
+                            DiagnosticText.BoundedSource(service)
+                        )
+                    );
+                    return null;
+                }
+
                 routes.Add(
                     new RouteEntry
                     {
@@ -47,10 +160,7 @@ internal static class RouteTableBuilder
                         Path = path,
                         Methods = methods,
                         OperationId = operationId,
-                        Roles = roles
-                            .Distinct(StringComparer.Ordinal)
-                            .OrderBy(static r => r, StringComparer.Ordinal)
-                            .ToArray(),
+                        Roles = distinctRoles,
                         Shape = "rest",
                         Hosts = entry?.Hosts ?? [],
                         RequestMicroseconds = entry?.RequestMicroseconds,
@@ -62,12 +172,51 @@ internal static class RouteTableBuilder
 
         foreach (var document in documents)
         {
+            if (document.Mounts.Count == 0)
+            {
+                continue;
+            }
+
+            var docEntryBytes = ComputeEntryBytes(
+                document.ServiceId,
+                document.Destination,
+                document.RouteHints?.Hosts,
+                document.RouteHints?.RequestMicroseconds,
+                document.RouteHints?.IdleMicroseconds,
+                cap
+            );
+
             foreach (var mount in document.Mounts)
             {
-                var shape =
-                    mount.Kind == "webtransport" ? "webtransport"
-                    : mount.Kind == "websocket" ? "websocket"
-                    : "opentransport-hub";
+                var (shape, shapeBaseBytes) =
+                    mount.Kind == "webtransport" ? ("webtransport", 153L)
+                    : mount.Kind == "websocket" ? ("websocket", 150L)
+                    : ("opentransport-hub", 158L);
+                var mountPathBytes = AddSaturating(
+                    JsonTree.EscapedJsonStringBytes(mount.Path, cap),
+                    mount.Path.StartsWith('/', StringComparison.Ordinal) ? 0L : 1L,
+                    cap
+                );
+                var mountRouteBytes = AddSaturating(
+                    AddSaturating(shapeBaseBytes, routes.Count == 0 ? 2L : 0L, cap),
+                    AddSaturating(docEntryBytes, mountPathBytes, cap),
+                    cap
+                );
+                totalRouteBytes = AddSaturating(totalRouteBytes, mountRouteBytes, cap);
+                if (totalRouteBytes > maxDocBytes)
+                {
+                    diagnostics.Add(
+                        new MergeDiagnostic(
+                            OemCodes.DocumentTooLarge,
+                            MergeSeverity.Error,
+                            "/",
+                            $"Route table exceeds maxDocumentBytes ({maxDocBytes.ToString(CultureInfo.InvariantCulture)}).",
+                            DiagnosticText.BoundedSource(document.ServiceId)
+                        )
+                    );
+                    return null;
+                }
+
                 routes.Add(
                     new RouteEntry
                     {
@@ -94,6 +243,61 @@ internal static class RouteTableBuilder
             Routes = routes,
         };
     }
+
+    private static long ComputeEntryBytes(
+        string service,
+        string destination,
+        IReadOnlyList<string>? hosts,
+        long? requestMicroseconds,
+        long? idleMicroseconds,
+        long cap
+    )
+    {
+        var cost = AddSaturating(
+            JsonTree.EscapedJsonStringBytes(service, cap),
+            JsonTree.EscapedJsonStringBytes(destination, cap),
+            cap
+        );
+        if (hosts is { Count: > 0 })
+        {
+            cost = AddSaturating(cost, 26L, cap);
+            foreach (var host in hosts)
+            {
+                var hostEntryBytes = AddSaturating(
+                    12L,
+                    JsonTree.EscapedJsonStringBytes(host, cap),
+                    cap
+                );
+                cost = AddSaturating(cost, hostEntryBytes, cap);
+            }
+        }
+
+        if (requestMicroseconds is not null || idleMicroseconds is not null)
+        {
+            cost = AddSaturating(cost, 29L, cap);
+            if (idleMicroseconds is { } idle)
+            {
+                cost = AddSaturating(cost, AddSaturating(29L, Digits(idle), cap), cap);
+            }
+
+            if (requestMicroseconds is { } request)
+            {
+                cost = AddSaturating(cost, AddSaturating(32L, Digits(request), cap), cap);
+            }
+
+            if (requestMicroseconds is not null && idleMicroseconds is not null)
+            {
+                cost = AddSaturating(cost, 1L, cap);
+            }
+        }
+
+        return cost;
+    }
+
+    private static long Digits(long value) => value.ToString(CultureInfo.InvariantCulture).Length;
+
+    private static long AddSaturating(long left, long right, long cap) =>
+        left >= cap || right >= cap - left ? cap : left + right;
 
     private static RouteServiceEntry ToService(NormalizedDocument document)
     {
