@@ -12,7 +12,7 @@
     {
       "destination": "notes",
       "methods": [
-        "CONNECT"
+        "GET"
       ],
       "path": "/notes/.well-known/ot-ws",
       "service": "notes",

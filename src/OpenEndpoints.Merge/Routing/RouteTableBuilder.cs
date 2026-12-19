@@ -85,6 +85,8 @@ internal static class RouteTableBuilder
                 var methods = new List<string>();
                 string? operationId = null;
                 var roles = new List<string>();
+                var rolesPresent = false;
+                var denyAll = false;
                 foreach (
                     var (method, isAdditional, operation, _) in JsonTree.EnumerateAllOperations(
                         pathItem
@@ -93,14 +95,47 @@ internal static class RouteTableBuilder
                 {
                     methods.Add(isAdditional ? method : method.ToUpperInvariant());
                     operationId ??= JsonTree.GetString(operation, "operationId");
-                    roles.AddRange(ReadRoles(operation));
+                    var operationRoles = new List<string>();
+                    switch (TryReadRoles(operation, operationRoles))
+                    {
+                        case RolesRead.Present:
+                            rolesPresent = true;
+                            // One deny-all operation on the path item wins over any-of siblings.
+                            if (operationRoles.Count == 0)
+                            {
+                                denyAll = true;
+                            }
+                            else if (!denyAll)
+                            {
+                                roles.AddRange(operationRoles);
+                            }
+
+                            break;
+                        case RolesRead.Invalid:
+                            var rolesLocation = isAdditional
+                                ? $"/paths/{JsonPointer.Escape(path)}/additionalOperations/{JsonPointer.Escape(method)}/x-roles"
+                                : $"/paths/{JsonPointer.Escape(path)}/{method}/x-roles";
+                            diagnostics.Add(
+                                new MergeDiagnostic(
+                                    OemCodes.InvalidJson,
+                                    MergeSeverity.Error,
+                                    rolesLocation,
+                                    "'x-roles' must be an array of strings, or null.",
+                                    DiagnosticText.BoundedSource(service)
+                                )
+                            );
+                            return null;
+                    }
                 }
 
                 methods.Sort(StringComparer.Ordinal);
-                var distinctRoles = roles
-                    .Distinct(StringComparer.Ordinal)
-                    .OrderBy(static r => r, StringComparer.Ordinal)
-                    .ToArray();
+                string[]? distinctRoles =
+                    !rolesPresent ? null
+                    : denyAll ? []
+                    : roles
+                        .Distinct(StringComparer.Ordinal)
+                        .OrderBy(static r => r, StringComparer.Ordinal)
+                        .ToArray();
 
                 if (methods.Count > 0)
                 {
@@ -124,7 +159,7 @@ internal static class RouteTableBuilder
                     );
                 }
 
-                if (distinctRoles.Length > 0)
+                if (distinctRoles is not null)
                 {
                     routeBytes = AddSaturating(routeBytes, 26L, cap);
                     foreach (var role in distinctRoles)
@@ -190,7 +225,7 @@ internal static class RouteTableBuilder
             {
                 var (shape, shapeBaseBytes) =
                     mount.Kind == "webtransport" ? ("webtransport", 153L)
-                    : mount.Kind == "websocket" ? ("websocket", 150L)
+                    : mount.Kind == "websocket" ? ("websocket", 146L)
                     : ("opentransport-hub", 158L);
                 var mountPathBytes = AddSaturating(
                     JsonTree.EscapedJsonStringBytes(mount.Path, cap),
@@ -225,7 +260,7 @@ internal static class RouteTableBuilder
                         Path = mount.Path.StartsWith('/', StringComparison.Ordinal)
                             ? mount.Path
                             : "/" + mount.Path,
-                        Methods = ["CONNECT"],
+                        Methods = mount.Kind == "websocket" ? ["GET"] : ["CONNECT"],
                         Shape = shape,
                         Hosts = document.RouteHints?.Hosts ?? [],
                         RequestMicroseconds = document.RouteHints?.RequestMicroseconds,
@@ -340,17 +375,42 @@ internal static class RouteTableBuilder
         };
     }
 
-    private static IEnumerable<string> ReadRoles(JsonObject operation)
+    /// <summary>
+    /// Reads OpenAPI <c>x-roles</c>. A present array of strings is deny-all when empty and any-of
+    /// otherwise; omitted or JSON <c>null</c> is anonymous; any other shape is invalid.
+    /// </summary>
+    private static RolesRead TryReadRoles(JsonObject operation, List<string> roles)
     {
-        if (operation.TryGetPropertyValue("x-roles", out var node) && node is JsonArray array)
+        if (!operation.TryGetPropertyValue("x-roles", out var node) || node is null)
         {
-            foreach (var item in array)
+            return RolesRead.Omitted;
+        }
+
+        if (node is not JsonArray array)
+        {
+            return RolesRead.Invalid;
+        }
+
+        foreach (var item in array)
+        {
+            if (!JsonTree.IsStringValue(item))
             {
-                if (item is JsonValue value && value.TryGetValue<string>(out var role))
-                {
-                    yield return role;
-                }
+                return RolesRead.Invalid;
+            }
+
+            if (item is JsonValue value && value.TryGetValue<string>(out var role))
+            {
+                roles.Add(role);
             }
         }
+
+        return RolesRead.Present;
+    }
+
+    private enum RolesRead
+    {
+        Omitted,
+        Present,
+        Invalid,
     }
 }

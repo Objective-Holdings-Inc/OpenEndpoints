@@ -144,7 +144,11 @@ public sealed class RouteEntry
 
     public string? OperationId { get; init; }
 
-    public IReadOnlyList<string> Roles { get; init; } = [];
+    /// <summary>
+    /// Unified roles for the route: <see langword="null"/> is anonymous (omitted on the wire),
+    /// empty is deny-all, and a non-empty list is any-of.
+    /// </summary>
+    public IReadOnlyList<string>? Roles { get; init; }
 
     public required string Shape { get; init; }
 
@@ -169,7 +173,7 @@ public sealed class RouteEntry
             obj["operationId"] = OperationId;
         }
 
-        if (Roles.Count > 0)
+        if (Roles is not null)
         {
             obj["roles"] = RolesToArray(Roles);
         }

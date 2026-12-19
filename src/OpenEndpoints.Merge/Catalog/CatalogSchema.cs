@@ -10,11 +10,12 @@ using OpenEndpoints.Merge.Json;
 namespace OpenEndpoints.Merge.Catalog;
 
 /// <summary>
-/// The part of the catalog schema (OT-CAT-001) that the merge reads: the closed set of top-level
-/// keys, the required keys, and the JSON type of every container and every text the merge or the
-/// cross-kind entity link reads (a member the merge never reads, such as a hub <c>id</c>, is not
-/// judged). The merge stops before <c>CatalogMerger</c> when this refuses a catalog, so the merger
-/// reads these members without a type test.
+/// The part of the catalog schema (OT-CAT-001, OT-CAT-120, OT-CAT-121) that the merge reads: the
+/// closed set of top-level keys, the required keys, unified <c>security.roles</c>, and the JSON
+/// type of every container and every text the merge or the cross-kind entity link reads (a member
+/// the merge never reads, such as a hub <c>id</c>, is not judged). The merge stops before
+/// <c>CatalogMerger</c> when this refuses a catalog, so the merger reads these members without a
+/// type test.
 /// <c>OpenEndpoints.Merge</c> references no OpenTransport assembly (design lock), so this is a
 /// second copy of those rules, not the shared validator; whatever it does not read, it does not
 /// judge, and the merged catalog is for a tool that runs the validator.
@@ -563,6 +564,7 @@ internal static class CatalogSchema
         OptionalString(service, "mount", path, refusals);
         OptionalString(service, "pattern", path, refusals);
         LimitPattern(service, path, refusals);
+        CheckSecurity(service, path, refusals, allowNullRoles: false);
         CheckOperations(service, path, refusals);
         if (service["hubs"] is not JsonArray hubs)
         {
@@ -597,6 +599,7 @@ internal static class CatalogSchema
 
             RequireString(hub, "pattern", hubPath, refusals);
             LimitPattern(hub, hubPath, refusals);
+            CheckSecurity(hub, hubPath, refusals, allowNullRoles: false);
             CheckOperations(hub, hubPath, refusals);
         }
     }
@@ -637,6 +640,114 @@ internal static class CatalogSchema
             RequireString(operation, "name", operationPath, refusals);
             RequireString(operation, "pattern", operationPath, refusals);
             LimitPattern(operation, operationPath, refusals);
+            CheckSecurity(operation, operationPath, refusals, allowNullRoles: true);
+        }
+    }
+
+    /// <summary>
+    /// OT-CAT-120 and OT-CAT-121: <c>security</c> is <c>{ "roles": ... }</c>. On an operation,
+    /// <c>roles</c> may be <c>null</c> (anonymous), <c>[]</c> (deny-all) or <c>[r…]</c> (any-of).
+    /// On a service or hub, <c>null</c> is refused. A legacy <c>anonymous</c> key is not a member
+    /// of <c>security</c>.
+    /// </summary>
+    private static void CheckSecurity(
+        JsonObject owner,
+        string path,
+        Refusals refusals,
+        bool allowNullRoles
+    )
+    {
+        if (!owner.TryGetPropertyValue("security", out var node))
+        {
+            return;
+        }
+
+        if (node is not JsonObject security)
+        {
+            if (refusals.IsFull)
+            {
+                refusals.CountOnly();
+            }
+            else
+            {
+                refusals.Add(path + "/security", "'security' must be an object (OT-CAT-120).");
+            }
+
+            return;
+        }
+
+        var hasRoles = false;
+        foreach (var property in security)
+        {
+            if (string.Equals(property.Key, "roles", StringComparison.Ordinal))
+            {
+                hasRoles = true;
+                continue;
+            }
+
+            if (refusals.IsFull)
+            {
+                refusals.CountOnly();
+            }
+            else
+            {
+                refusals.Add(
+                    new JsonTree.PathPointer(null, path + "/security/", property.Key).Format(),
+                    $"The key {Shown(property.Key)} is not a key of security (OT-CAT-120)."
+                );
+            }
+        }
+
+        if (!hasRoles)
+        {
+            if (refusals.IsFull)
+            {
+                refusals.CountOnly();
+            }
+            else
+            {
+                refusals.Add(path + "/security", "'security' must have 'roles' (OT-CAT-121).");
+            }
+
+            return;
+        }
+
+        var roles = security["roles"];
+        if (roles is null)
+        {
+            if (!allowNullRoles)
+            {
+                if (refusals.IsFull)
+                {
+                    refusals.CountOnly();
+                }
+                else
+                {
+                    refusals.Add(
+                        path + "/security/roles",
+                        "'roles' must be an array (OT-CAT-121); null is allowed only on an operation."
+                    );
+                }
+            }
+
+            return;
+        }
+
+        if (roles is not JsonArray array || array.Any(static item => !JsonTree.IsStringValue(item)))
+        {
+            if (refusals.IsFull)
+            {
+                refusals.CountOnly();
+            }
+            else
+            {
+                refusals.Add(
+                    path + "/security/roles",
+                    allowNullRoles
+                        ? "'roles' must be an array of strings, or null (OT-CAT-121)."
+                        : "'roles' must be an array of strings (OT-CAT-121)."
+                );
+            }
         }
     }
 

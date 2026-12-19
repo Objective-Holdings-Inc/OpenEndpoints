@@ -6040,8 +6040,8 @@ public sealed class OpenApiTextTests
         await Assert.That(addRoute.Methods.Contains("PURGE")).IsTrue();
         await Assert.That(addRoute.Methods.Contains("LOCK")).IsTrue();
         await Assert.That(addRoute.OperationId).IsEqualTo("PurgeA");
-        await Assert.That(addRoute.Roles.Contains("admin")).IsTrue();
-        await Assert.That(addRoute.Roles.Contains("editor")).IsTrue();
+        await Assert.That(addRoute.Roles!).Contains("admin");
+        await Assert.That(addRoute.Roles!).Contains("editor");
         await Assert.That(SchemaFiles.OpenApi32().IsValid(addOkRes.WriteOpenApiUtf8())).IsTrue();
 
         var addBCollide = new MergeInput
@@ -8501,7 +8501,7 @@ public sealed class OpenApiTextTests
     }
 
     // R23 Security Should #1, Security Should #4, Security Nit #1:
-    // - RouteTableBuilder charges exact catalog mount bases (153/150/158), saturating timeouts, and REST
+    // - RouteTableBuilder charges exact catalog mount bases (153/146/158), saturating timeouts, and REST
     //   methods/operationId/roles.
     // - OpenApiMerger charges empty {} operation expansion in PrepareSecurityPush/ExceedsSecurityPushBudget
     //   (12 + 4*depth) and PrefixPathsAndStamp (45/49 + escapedServiceIdBytes).
@@ -8509,7 +8509,7 @@ public sealed class OpenApiTextTests
     [Test]
     public async Task Round23_route_table_exact_budget_empty_op_expansion_and_record_rename_no_double_charge()
     {
-        // S1a: Catalog mount base shortfall (1 service -> webtransport + websocket mounts: old 274 <= 290, new 316 > 290).
+        // S1a: Catalog mount base shortfall (1 service -> webtransport + websocket mounts: 314 > 290).
         var mountShortfall = new MergeEngine(
             new MergeOptions
             {
@@ -8812,13 +8812,14 @@ public sealed class OpenApiTextTests
     [Test]
     public async Task Round24_route_table_first_route_array_expansion_and_slash_only_mount_prefix()
     {
-        // N2a: 1-catalog / 1-mount ("m1", ServiceId="s"): 158+158+2 = 318 > 316 -> OEM1008.
+        // N2a: 1-catalog / 1-mount ("m1", ServiceId="s"): websocket GET is 4 bytes shorter than
+        // CONNECT, so 153+146 + first-route 2 + service/destination/path bytes = 314 > 312 -> OEM1008.
         var catAt316 = new MergeEngine(
             new MergeOptions
             {
                 Title = "t",
                 Version = "1.0.0",
-                MaxDocumentBytes = 316,
+                MaxDocumentBytes = 312,
             }
         ).Merge([
             new MergeInput

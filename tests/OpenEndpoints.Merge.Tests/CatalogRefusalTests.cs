@@ -105,6 +105,148 @@ public sealed class CatalogRefusalTests
     }
 
     [Test]
+    public async Task Legacy_security_anonymous_is_refused()
+    {
+        var catalog = Catalog("orders", mount: null);
+        catalog["services"]![0]!["operations"] = new JsonArray(
+            new JsonObject
+            {
+                ["name"] = "Ping",
+                ["pattern"] = "ping",
+                ["security"] = new JsonObject { ["anonymous"] = true },
+            }
+        );
+
+        var result = Merge(catalog);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert
+            .That(
+                result.Report.Diagnostics.Any(static d =>
+                    d.Code == OemCodes.InvalidCatalog
+                    && d.Location == "/services/0/operations/0/security/anonymous"
+                )
+            )
+            .IsTrue();
+    }
+
+    [Test]
+    public async Task Roles_null_on_a_service_is_refused()
+    {
+        var catalog = Catalog("orders", mount: null);
+        catalog["services"]![0]!["security"] = new JsonObject { ["roles"] = null };
+
+        var result = Merge(catalog);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert
+            .That(
+                result.Report.Diagnostics.Any(static d =>
+                    d.Code == OemCodes.InvalidCatalog && d.Location == "/services/0/security/roles"
+                )
+            )
+            .IsTrue();
+    }
+
+    [Test]
+    public async Task Roles_null_on_a_hub_is_refused()
+    {
+        var catalog = Catalog("orders", mount: null);
+        catalog["services"]![0]!["hubs"] = new JsonArray(
+            new JsonObject
+            {
+                ["id"] = "room",
+                ["pattern"] = "room",
+                ["operations"] = new JsonArray(),
+                ["security"] = new JsonObject { ["roles"] = null },
+            }
+        );
+
+        var result = Merge(catalog);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert
+            .That(
+                result.Report.Diagnostics.Any(static d =>
+                    d.Code == OemCodes.InvalidCatalog
+                    && d.Location == "/services/0/hubs/0/security/roles"
+                )
+            )
+            .IsTrue();
+    }
+
+    [Test]
+    public async Task Roles_null_on_an_operation_is_kept()
+    {
+        var catalog = WithOperation(null, "orders", "ping", null);
+        catalog["services"]![0]!["operations"]![0]!["security"] = new JsonObject
+        {
+            ["roles"] = null,
+        };
+
+        var result = Merge(catalog);
+
+        await Assert.That(result.Succeeded).IsTrue();
+        await Assert
+            .That(result.Catalog!["services"]![0]!["operations"]![0]!["security"]!.ToJsonString())
+            .IsEqualTo("""{"roles":null}""");
+    }
+
+    [Test]
+    public async Task Security_that_is_not_an_object_is_refused()
+    {
+        var catalog = Catalog("orders", mount: null);
+        catalog["services"]![0]!["security"] = "User";
+
+        var result = Merge(catalog);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert
+            .That(
+                result.Report.Diagnostics.Any(static d =>
+                    d.Code == OemCodes.InvalidCatalog && d.Location == "/services/0/security"
+                )
+            )
+            .IsTrue();
+    }
+
+    [Test]
+    public async Task Security_without_roles_is_refused()
+    {
+        var catalog = Catalog("orders", mount: null);
+        catalog["services"]![0]!["security"] = new JsonObject();
+
+        var result = Merge(catalog);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert
+            .That(
+                result.Report.Diagnostics.Any(static d =>
+                    d.Code == OemCodes.InvalidCatalog && d.Location == "/services/0/security"
+                )
+            )
+            .IsTrue();
+    }
+
+    [Test]
+    public async Task Roles_that_are_not_an_array_of_strings_are_refused()
+    {
+        var catalog = Catalog("orders", mount: null);
+        catalog["services"]![0]!["security"] = new JsonObject { ["roles"] = new JsonArray(1) };
+
+        var result = Merge(catalog);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert
+            .That(
+                result.Report.Diagnostics.Any(static d =>
+                    d.Code == OemCodes.InvalidCatalog && d.Location == "/services/0/security/roles"
+                )
+            )
+            .IsTrue();
+    }
+
+    [Test]
     [Arguments("a/.well-known/ot")]
     [Arguments(".well-known/ot")]
     [Arguments("a.b/c_d-e")]

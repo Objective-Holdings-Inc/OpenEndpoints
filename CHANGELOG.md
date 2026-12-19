@@ -83,6 +83,12 @@ release train of OpenTransport.NET.
 
 ### Changed
 
+- Breaking, merge: OpenTransport catalogs use unified `security.roles` (`null` anonymous on an
+  operation, `[]` deny-all, `[r…]` any-of). A legacy `security.anonymous` key is refused
+  (`OEM1120`). WebSocket session mounts in the route table use method `GET`; WebTransport stays
+  `CONNECT`. Empty OpenAPI `x-roles` is deny-all in the route table (`roles: []`); omitted or
+  JSON-null `x-roles` stays anonymous; a non-array or non-string array is refused (`OEM1004`);
+  a path item with any deny-all `x-roles: []` keeps deny-all for the whole row (OpenEndpoints#78).
 - The package id of the merge tool is `OpenEndpoints.Merge.Tool` (it was `openendpoints-merge`, outside the reserved
   id prefix `OpenEndpoints.`); the command a user types is still `openendpoints-merge` (OpenEndpoints#43).
 - The generator and merge tests validate with Corvus.Text.Json.Validator 5.8.14 (Apache-2.0, test-only)

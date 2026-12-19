@@ -24,22 +24,31 @@ public sealed class CatalogMergeTests
     }
 
     [Test]
-    public async Task AnonymousMarker_IsPartOfTheServiceSignature()
+    public async Task UnifiedRoles_ArePartOfTheServiceSignature()
     {
-        var marked = SampleDocuments.FromJson(
+        var anonymous = SampleDocuments.FromJson(
             "orders",
             DocumentKindNames.OpenTransport,
-            Hub(""","security":{"anonymous":true}""")
+            Hub(""" ,"security":{"roles":null}""")
         );
         var same = SampleDocuments.FromJson(
             "billing",
             DocumentKindNames.OpenTransport,
-            Hub(""","security":{"anonymous":true}""")
+            Hub(""" ,"security":{"roles":null}""")
         );
-        var unmarked = SampleDocuments.FromJson("notes", DocumentKindNames.OpenTransport, Hub(""));
+        var denyAll = SampleDocuments.FromJson(
+            "notes",
+            DocumentKindNames.OpenTransport,
+            Hub(""" ,"security":{"roles":[]}""")
+        );
+        var gated = SampleDocuments.FromJson(
+            "mail",
+            DocumentKindNames.OpenTransport,
+            Hub(""" ,"security":{"roles":["User"]}""")
+        );
         var engine = new MergeEngine(SampleDocuments.Options());
 
-        var agreeing = engine.Merge([marked, same]);
+        var agreeing = engine.Merge([anonymous, same]);
         await Assert.That(agreeing.Succeeded).IsTrue();
         await Assert
             .That(
@@ -47,17 +56,79 @@ public sealed class CatalogMergeTests
                     "security"
                 ]!.ToJsonString()
             )
-            .IsEqualTo("""{"anonymous":true}""");
+            .IsEqualTo("""{"roles":null}""");
 
-        var differing = engine.Merge([marked, unmarked]);
-        await Assert.That(differing.Succeeded).IsFalse();
+        var empty = engine.Merge([denyAll]);
+        await Assert.That(empty.Succeeded).IsTrue();
         await Assert
             .That(
-                differing.Report.Diagnostics.Any(static d =>
+                empty.Catalog!["services"]![0]!["hubs"]![0]!["operations"]![0]![
+                    "security"
+                ]!.ToJsonString()
+            )
+            .IsEqualTo("""{"roles":[]}""");
+
+        var anyOf = engine.Merge([gated]);
+        await Assert.That(anyOf.Succeeded).IsTrue();
+        await Assert
+            .That(
+                anyOf.Catalog!["services"]![0]!["hubs"]![0]!["operations"]![0]![
+                    "security"
+                ]!.ToJsonString()
+            )
+            .IsEqualTo("""{"roles":["User"]}""");
+
+        var nullVsEmpty = engine.Merge([anonymous, denyAll]);
+        await Assert.That(nullVsEmpty.Succeeded).IsFalse();
+        await Assert
+            .That(
+                nullVsEmpty.Report.Diagnostics.Any(static d =>
                     d.Code == OemCodes.CatalogServiceConflict
                 )
             )
             .IsTrue();
+
+        var nullVsGated = engine.Merge([anonymous, gated]);
+        await Assert.That(nullVsGated.Succeeded).IsFalse();
+        await Assert
+            .That(
+                nullVsGated.Report.Diagnostics.Any(static d =>
+                    d.Code == OemCodes.CatalogServiceConflict
+                )
+            )
+            .IsTrue();
+
+        var emptyVsGated = engine.Merge([denyAll, gated]);
+        await Assert.That(emptyVsGated.Succeeded).IsFalse();
+        await Assert
+            .That(
+                emptyVsGated.Report.Diagnostics.Any(static d =>
+                    d.Code == OemCodes.CatalogServiceConflict
+                )
+            )
+            .IsTrue();
+    }
+
+    [Test]
+    public async Task ServiceHubAndOperationRoles_AreKept()
+    {
+        var input = SampleDocuments.FromJson(
+            "chat",
+            DocumentKindNames.OpenTransport,
+            """
+            {"format":"1.0","info":{"title":"x","version":"1.0"},"types":[],"services":[{"id":"chat","pattern":"chat","security":{"roles":["User"]},"hubs":[{"id":"room","pattern":"room","security":{"roles":[]},"operations":[{"name":"Hello","pattern":"hello","shape":"unary","method":"GET","transports":["rest","websocket","webtransport"],"parameters":[],"response":"Ack","problems":[],"security":{"roles":null}}]}],"operations":[]}]}
+            """
+        );
+        var result = new MergeEngine(SampleDocuments.Options()).Merge([input]);
+        await Assert.That(result.Succeeded).IsTrue();
+        var service = result.Catalog!["services"]![0]!;
+        await Assert.That(service["security"]!.ToJsonString()).IsEqualTo("""{"roles":["User"]}""");
+        await Assert
+            .That(service["hubs"]![0]!["security"]!.ToJsonString())
+            .IsEqualTo("""{"roles":[]}""");
+        await Assert
+            .That(service["hubs"]![0]!["operations"]![0]!["security"]!.ToJsonString())
+            .IsEqualTo("""{"roles":null}""");
     }
 
     [Test]

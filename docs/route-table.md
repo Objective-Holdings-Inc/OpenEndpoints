@@ -47,10 +47,11 @@ content is `OEM1116`. Identical values are accepted.
 | `path` | path pattern after mount prefixing |
 | `methods` | upper-case HTTP methods, ordinal |
 | `operationId` | OpenAPI operation id when present |
-| `roles` | security roles hint from `x-roles` |
+| `roles` | unified roles from OpenAPI `x-roles` across the path item: omitted or JSON `null` is anonymous, `[]` is deny-all, `[r…]` is any-of; if any operation is deny-all the row is deny-all; a non-array or an array with a non-string item is refused (`OEM1004`) |
 | `shape` | `rest`, `opentransport-hub`, `websocket`, or `webtransport` |
 | `hosts[]` | copied from the service when set |
 | `timeouts` | copied from the service when set |
 
-OpenTransport catalog mounts produce two routes: `<mount>` as `webtransport` and
-`<mount>-ws` as `websocket`, both with method `CONNECT`.
+OpenTransport catalog mounts produce two routes: `<mount>` as `webtransport` with
+method `CONNECT` (extended CONNECT, OT-SES-001) and `<mount>-ws` as `websocket` with
+method `GET` (the HTTP upgrade).
