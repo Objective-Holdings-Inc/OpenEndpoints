@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Text;
 
 namespace OpenEndpoints.Generator;
 
@@ -115,8 +117,12 @@ internal static class CatalogServicesWriter
         json.String(operation.Pattern);
         json.Name("shape");
         json.String(operation.Shape);
-        json.Name("method");
-        json.String(operation.Method);
+        if (HasRest(operation.Transports))
+        {
+            json.Name("method");
+            json.String(operation.Method);
+        }
+
         json.Name("transports");
         json.Strings(operation.Transports);
         json.Name("parameters");
@@ -135,8 +141,8 @@ internal static class CatalogServicesWriter
         {
             json.Name("security");
             json.BeginObject();
-            json.Name("anonymous");
-            json.Boolean(true);
+            json.Name("roles");
+            json.Null();
             json.EndObject();
         }
 
@@ -172,10 +178,53 @@ internal static class CatalogServicesWriter
             return;
         }
 
+        IReadOnlyList<string> ordered = roles;
+        if (roles.Count > 1)
+        {
+            var copy = new string[roles.Count];
+            for (var i = 0; i < roles.Count; i++)
+            {
+                copy[i] = roles[i];
+            }
+
+            Array.Sort(copy, CompareUtf8);
+            ordered = copy;
+        }
+
         json.Name("security");
         json.BeginObject();
         json.Name("roles");
-        json.Strings(roles);
+        json.Strings(ordered);
         json.EndObject();
+    }
+
+    private static int CompareUtf8(string left, string right)
+    {
+        var a = Encoding.UTF8.GetBytes(left);
+        var b = Encoding.UTF8.GetBytes(right);
+        var length = a.Length < b.Length ? a.Length : b.Length;
+        for (var i = 0; i < length; i++)
+        {
+            var diff = a[i].CompareTo(b[i]);
+            if (diff != 0)
+            {
+                return diff;
+            }
+        }
+
+        return a.Length.CompareTo(b.Length);
+    }
+
+    private static bool HasRest(IReadOnlyList<string> transports)
+    {
+        for (var i = 0; i < transports.Count; i++)
+        {
+            if (string.Equals(transports[i], "rest", System.StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

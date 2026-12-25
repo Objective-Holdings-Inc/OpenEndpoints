@@ -6,10 +6,10 @@ namespace OpenEndpoints.Generator.Tests;
 
 /// <summary>
 /// Pins the emitter against the spec fixture <c>conformance/catalog/anonymous.catalog.json</c>
-/// (issue OpenEndpoints-archive#51, OT-CAT-120 and OT-CAT-121): the hubs and the service members the emitter writes for
-/// the equivalent contract equal the fixture key by key. The fixture's own operations of a service
-/// (Ping, Register, Status) have no authoring surface here: a service writes <c>operations: []</c>,
-/// so they are not compared.
+/// (issue OpenEndpoints-archive#51, OT-CAT-120 and OT-CAT-121, C32): the hubs and the service
+/// members the emitter writes for the equivalent contract equal the fixture key by key. The
+/// fixture's own operations of a service (Health, Ping, Register, Status) and per-operation
+/// role overrides (account/Settings) have no authoring surface here, so they are not compared.
 /// </summary>
 public sealed class AnonymousFixtureTests
 {
@@ -47,7 +47,7 @@ public sealed class AnonymousFixtureTests
             public static string Pattern => "members";
             public static string Mount => "members/.well-known/members";
             public static IReadOnlyCollection<Enum>? Roles => [AppRoles.User];
-            public static string Description => "A service with a role gate. Its hub 'welcome' lifts the gate with an empty roles array and marks one operation anonymous; its hub 'account' keeps the gate and marks nothing.";
+            public static string Description => "A service with a role gate. Its hub 'welcome' overrides the gate with an empty roles array (deny-all, so 'Whoami' denies all) and marks 'Hello' anonymous (roles: null); its hub 'account' inherits the service's role gate and includes 'Settings' with sorted roles ['Admin', 'User']; its own operation 'Health' sets roles: null directly inside the role-gated service.";
             public static void RegisterHubs()
             {
                 AccountHub.Register();
@@ -106,7 +106,7 @@ public sealed class AnonymousFixtureTests
             public static string Pattern => "public";
             public static string Mount => "public/.well-known/public";
             public static IReadOnlyCollection<Enum>? Roles => null;
-            public static string Description => "A service with no role gate: anonymous operations of every shape that can be called, a REST-only one and one that needs a sign-in.";
+            public static string Description => "A service omitting security (defaults to empty roles, deny-all): anonymous operations (roles: null) of every callable shape, a REST-only one, and unmarked operations that inherit deny-all.";
             public static void RegisterHubs()
             {
                 LobbyHub.Register();
@@ -259,11 +259,7 @@ public sealed class AnonymousFixtureTests
         var wrong = fixture
             .RootElement.GetProperty("services"u8)
             .GetRawText()
-            .Replace(
-                ", \"security\": { \"anonymous\": true }",
-                string.Empty,
-                StringComparison.Ordinal
-            );
+            .Replace(", \"security\": { \"roles\": null }", string.Empty, StringComparison.Ordinal);
         using var wrongCopy = JsonDocument.Parse(wrong);
 
         var differences = ServiceDifferences(
@@ -303,7 +299,14 @@ public sealed class AnonymousFixtureTests
                 var inEmitted = emitted[i].TryGetProperty(key, out var e);
                 if (inFixture && inEmitted)
                 {
-                    differences.AddRange(SpecFixture.Differences(f, e, $"services[{i}].{key}"));
+                    if (key == "hubs")
+                    {
+                        differences.AddRange(HubDifferences(f, e, $"services[{i}].hubs"));
+                    }
+                    else
+                    {
+                        differences.AddRange(SpecFixture.Differences(f, e, $"services[{i}].{key}"));
+                    }
                 }
                 else if (inFixture != inEmitted)
                 {
@@ -311,6 +314,89 @@ public sealed class AnonymousFixtureTests
                         inFixture
                             ? $"services[{i}].{key}: only in the fixture"
                             : $"services[{i}].{key}: only emitted ({e.GetRawText()})"
+                    );
+                }
+            }
+        }
+
+        return differences;
+    }
+
+    private static List<string> HubDifferences(
+        JsonElement fixtureHubs,
+        JsonElement emittedHubs,
+        string path
+    )
+    {
+        var differences = new List<string>();
+        var count = fixtureHubs.GetArrayLength();
+        if (emittedHubs.GetArrayLength() != count)
+        {
+            differences.Add(
+                $"{path}: fixture has {count} items, emitted {emittedHubs.GetArrayLength()}"
+            );
+            return differences;
+        }
+
+        for (var i = 0; i < count; i++)
+        {
+            var fHub = fixtureHubs[i];
+            var eHub = emittedHubs[i];
+            foreach (var prop in fHub.EnumerateObject())
+            {
+                if (prop.Name == "operations")
+                {
+                    // Skip fixture operations with per-operation security.roles arrays (e.g.
+                    // account/Settings), which have no IHubOperation authoring surface yet.
+                    var fOps = prop
+                        .Value.EnumerateArray()
+                        .Where(static op =>
+                            !(
+                                op.TryGetProperty("security"u8, out var sec)
+                                && sec.TryGetProperty("roles"u8, out var roles)
+                                && roles.ValueKind == JsonValueKind.Array
+                            )
+                        )
+                        .ToArray();
+                    var eOps = eHub.GetProperty("operations"u8).EnumerateArray().ToArray();
+                    if (fOps.Length != eOps.Length)
+                    {
+                        differences.Add(
+                            $"{path}[{i}].operations: fixture has {fOps.Length} items, emitted {eOps.Length}"
+                        );
+                    }
+                    else
+                    {
+                        for (var j = 0; j < fOps.Length; j++)
+                        {
+                            differences.AddRange(
+                                SpecFixture.Differences(
+                                    fOps[j],
+                                    eOps[j],
+                                    $"{path}[{i}].operations[{j}]"
+                                )
+                            );
+                        }
+                    }
+                }
+                else if (eHub.TryGetProperty(prop.Name, out var eVal))
+                {
+                    differences.AddRange(
+                        SpecFixture.Differences(prop.Value, eVal, $"{path}[{i}].{prop.Name}")
+                    );
+                }
+                else
+                {
+                    differences.Add($"{path}[{i}].{prop.Name}: only in the fixture");
+                }
+            }
+
+            foreach (var prop in eHub.EnumerateObject())
+            {
+                if (!fHub.TryGetProperty(prop.Name, out _))
+                {
+                    differences.Add(
+                        $"{path}[{i}].{prop.Name}: only emitted ({prop.Value.GetRawText()})"
                     );
                 }
             }

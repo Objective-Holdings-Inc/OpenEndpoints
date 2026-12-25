@@ -531,7 +531,7 @@ internal static class HubReader
             return null;
         }
 
-        var omitRequest = shape == "unary" && (method is "GET" or "DELETE");
+        var omitRequest = shape == "push" || (shape == "unary" && (method is "GET" or "DELETE"));
         return new HubOperationModel(
             type,
             name,
@@ -863,8 +863,9 @@ internal static class HubReader
         );
     }
 
-    // OT-CAT-120 and OT-CAT-121: every rule that fails is reported, so a push of a record hub
-    // gets both codes (the spec's refusal case anonymous-on-push-in-record-hub).
+    // OT-CAT-120 (OE0035, OE0036) and OpenEndpoints' fail-closed restriction refusing
+    // IsAnonymous => true under non-empty effective Roles (OE0037): every rule that fails is
+    // reported, so a push of a record hub gets both codes (anonymous-on-push-in-record-hub).
     private static bool AnonymousAllowed(
         HubOperationModel operation,
         INamedTypeSymbol hub,

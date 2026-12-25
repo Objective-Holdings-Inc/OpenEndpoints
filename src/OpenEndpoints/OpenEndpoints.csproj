@@ -15,25 +15,16 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../OpenEndpoints.Abstractions/OpenEndpoints.Abstractions.csproj" />
-    <!-- The runtime of the generated codecs (D10): the OpenTransport.NET checkout, see Directory.Build.props. -->
-    <ProjectReference
-      Include="$(OpenTransportNetRoot)/src/OpenTransport.Serialization/OpenTransport.Serialization.csproj"
-      Condition="'$(OpenTransportNetRoot)' != ''"
+    <!-- The runtime of the generated codecs (D10): pinned exact version from local PackAll folder (see nuget.config). -->
+    <PackageReference
+      Include="OpenTransport.Serialization"
+      Version="[$(OpenTransportSerializationVersion)]"
     />
   </ItemGroup>
   <ItemGroup>
     <None Include="build/OpenEndpoints.targets" Pack="true" PackagePath="build" />
     <None Include="build/OpenEndpoints.targets" Pack="true" PackagePath="buildTransitive" />
   </ItemGroup>
-  <Target
-    Name="RequireOpenTransportNetRoot"
-    BeforeTargets="CollectPackageReferences;ResolveProjectReferences"
-  >
-    <Error
-      Condition="'$(OpenTransportNetRoot)' == '' Or !Exists('$(OpenTransportNetRoot)/src/OpenTransport.Serialization/OpenTransport.Serialization.csproj')"
-      Text="OpenTransport.Serialization was not found: set OPENTRANSPORT_NET to the path of the OpenTransport.NET checkout (the folder that holds src/OpenTransport.Serialization)."
-    />
-  </Target>
   <ItemGroup>
     <InternalsVisibleTo Include="OpenEndpoints.Tests" />
   </ItemGroup>

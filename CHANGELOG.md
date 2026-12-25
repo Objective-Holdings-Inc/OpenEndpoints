@@ -41,11 +41,12 @@ release train of OpenTransport.NET.
   allocation gates for static serving and merge (OpenEndpoints-archive#25).
 - The emitted duplex hub catalog is pinned against the spec fixture
   `conformance/catalog/duplex-hub.catalog.json` (OpenEndpoints-archive#41).
-- The anonymous-operation marker (OpenEndpoints-archive#51, spec OT-CAT-120 and OT-CAT-121, rules of spec commit
-  `abfab399d5907009cdf3e29795ae3431cd674554`): a hub operation sets `IsAnonymous => true` and the
-  catalog carries `security: { "anonymous": true }` on it and on no other operation (never inferred
-  from `Roles`). A `push` is `OE0035`, an operation of a record hub `OE0036`, and an anonymous
-  operation with effective roles `OE0037`. The emitted catalog is pinned against
+- The anonymous-operation marker (OpenEndpoints-archive#51, spec OT-CAT-120, rules of spec commit
+  `20b65f2329d58bbca6fe35d70e1ee86fb0b49af1`, `C32`): a hub operation sets `IsAnonymous => true`
+  and the catalog carries `security: { "roles": null }` on it and on no other operation (never
+  inferred from `Roles`). A `push` is `OE0035` (`OT-CAT-120`), an operation of a record hub
+  `OE0036` (`OT-CAT-120`), and OpenEndpoints' fail-closed restriction refuses `IsAnonymous => true`
+  under non-empty effective `Roles` (`OE0037`). The emitted catalog is pinned against
   `conformance/catalog/anonymous.catalog.json`. The OpenAPI document and the REST mapping of an
   endpoint with `Roles` null were already `security: []` and allow-anonymous; the host contract for
   the `Authorization` header is `docs/rest-authentication.md`.
@@ -83,6 +84,16 @@ release train of OpenTransport.NET.
 
 ### Changed
 
+- `OpenEndpoints` pins `OpenTransport.Serialization` as an exact `PackageReference`
+  (`[$(OpenTransportSerializationVersion)]`, defaulting to `0.0.0-local.54d78aeed80d` from the
+  local `PackAll` feed mapped in `nuget.config`), all packable `src/` projects carry the
+  `-local.54d78aeed80d` prerelease suffix in lockstep, and `OpenEndpoints.Generator` checks that
+  `OPENTRANSPORT_NET` matches the pinned 40-char commit with clean `Generator.Core` (#19).
+- `OpenEndpoints.Generator` catalog emitter aligns with `OpenTransport` spec `20b65f23`
+  (`OT-CAT-060` + `C32`): omits `"method"` on hub operations that do not list `"rest"`, omits
+  `"request"` on `push` operations, sorts emitted `security.roles` in ascending UTF-8 byte order
+  (`OT-CAT-122`), and emits `security: { "roles": null }` for `IsAnonymous` hub operations
+  (matching `OpenEndpoints.Merge` #78).
 - Breaking, merge: OpenTransport catalogs use unified `security.roles` (`null` anonymous on an
   operation, `[]` deny-all, `[r…]` any-of). A legacy `security.anonymous` key is refused
   (`OEM1120`). WebSocket session mounts in the route table use method `GET`; WebTransport stays

@@ -29,10 +29,11 @@ public interface IHubOperation
 
     /// <summary>
     /// True when the operation can be called without a principal: the catalog carries
-    /// <c>security: { "anonymous": true }</c> on it (OT-CAT-120). Never inferred; the default is
-    /// false. Not allowed on a <see cref="OperationShapes.Push"/> operation, on an operation of
-    /// an <see cref="IRecordHub{TRecord, TPatch}"/>, or where the effective <c>Roles</c> of the
-    /// hub (else of the service) are not empty (OT-CAT-121): the generator refuses all three.
+    /// <c>security: { "roles": null }</c> on it (OT-CAT-120, C32). Never inferred; the default is
+    /// false. Not allowed on a <see cref="OperationShapes.Push"/> operation or on an operation of
+    /// an <see cref="IRecordHub{TRecord, TPatch}"/> (OT-CAT-120); OpenEndpoints also refuses
+    /// <c>IsAnonymous => true</c> where the effective <c>Roles</c> of the hub (else of the
+    /// service) are non-empty (<c>OE0037</c>).
     /// </summary>
     public static virtual bool IsAnonymous => false;
 }

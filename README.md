@@ -57,6 +57,29 @@ openendpoints-merge --config samples/Sample.Gateway/merge.json --out wwwroot
 
 ## Build
 
+`OpenEndpoints` pins `OpenTransport.Serialization` as an exact `PackageReference` sourced from
+the local folder `../opentransport-packages-54d78aeed80d` (`nuget.config` maps `OpenTransport`,
+`OpenTransport.*`, `OpenEndpoints`, `OpenEndpoints.*`, `OpenSerializers`, and `OpenSerializers.*`
+exclusively to that source so none of these prefixes can fall through to `nuget.org`). Populate it
+locally with `dotnet Scripts/PackAll.cs` from `OpenTransport.NET` at commit
+`54d78aeed80d68ba11e957d8f602b39653840141` (with `OPENTRANSPORT_QUIC` and `OPENTRANSPORT_SPEC`
+exported, and `--output <parent-of-OpenEndpoints>/opentransport-packages-54d78aeed80d`).
+`OpenEndpoints.Generator` and the tests still read `OPENTRANSPORT_NET` and `OPENTRANSPORT_SPEC`
+(or sibling checkouts), and the generator build verifies that `OPENTRANSPORT_NET` is checked out
+at the pinned commit `54d78aeed80d`.
+
+NuGet caches unpacked packages by ID and version in the global packages folder
+(`~/.nuget/packages` by default). If you repack `OpenTransport.Serialization` at the same commit
+version `0.0.0-local.54d78aeed80d`, clear the cached entry (for example
+`rm -rf ~/.nuget/packages/opentransport.serialization/0.0.0-local.54d78aeed80d` or
+`dotnet nuget locals global-packages --clear`) before restoring so NuGet picks up the new bytes.
+
+Downstream consumers referencing local `OpenEndpoints` or `OpenTransport` packages must configure
+the same `<packageSourceMapping>` in their own `nuget.config` (package source mappings do not
+travel inside `.nupkg` files), mapping `OpenTransport`, `OpenTransport.*`, `OpenEndpoints`,
+`OpenEndpoints.*`, `OpenSerializers`, and `OpenSerializers.*` exclusively to their local feed so
+restore cannot fall through to `nuget.org`.
+
 ```text
 dotnet tool restore
 dotnet csharpier check .

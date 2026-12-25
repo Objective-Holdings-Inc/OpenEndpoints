@@ -8,10 +8,11 @@ permissions:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
-# The generator compiles the OpenTransport.NET generator core and the runtime references its codec runtime; the
-# generator tests read the OpenTransport spec repository. Both are checked out beside this repository at the
-# commits pinned in the repository variables OPENTRANSPORT_SPEC_REF and OPENTRANSPORT_NET_REF (never a branch),
-# and found through OPENTRANSPORT_SPEC and OPENTRANSPORT_NET.
+# The generator compiles the OpenTransport.NET generator core; the runtime references OpenTransport.Serialization
+# as an exact local package packed from the checked-out OpenTransport.NET before build; the tests read the
+# OpenTransport spec repository. Both siblings are checked out beside this repository at the commits pinned in
+# the repository variables OPENTRANSPORT_SPEC_REF and OPENTRANSPORT_NET_REF (never a branch), and found through
+# OPENTRANSPORT_SPEC and OPENTRANSPORT_NET.
 env:
   OPENTRANSPORT_SPEC: ${{ github.workspace }}/OpenTransport
   OPENTRANSPORT_NET: ${{ github.workspace }}/OpenTransport.NET
@@ -76,6 +77,23 @@ jobs:
       - name: Banned terms (skipped, the pattern is not available)
         if: ${{ matrix.os == 'ubuntu-latest' && env.HAS_TERMS != 'true' }}
         run: echo "::notice::The banned-terms scan was skipped because the BANNED_TERMS secret is not available to this run (a pull request from a fork)."
+      - name: Verify pinned OpenTransport.NET commit and pack OpenTransport.Serialization
+        run: |
+          PINNED_SHA="$(dotnet msbuild -nologo -getProperty:OpenTransportNetPinnedCommit src/OpenEndpoints/OpenEndpoints.csproj | tr -d '\r\n')"
+          if ! [[ "${PINNED_SHA}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::OpenTransportNetPinnedCommit '${PINNED_SHA}' must be a full 40-char lowercase hex commit SHA"
+            exit 1
+          fi
+          ACTUAL_SHA="$(git -C "$OPENTRANSPORT_NET" rev-parse HEAD)"
+          if [[ "${ACTUAL_SHA}" != "${PINNED_SHA}" ]]; then
+            echo "::error::OPENTRANSPORT_NET checkout is at ${ACTUAL_SHA}, expected ${PINNED_SHA}"
+            exit 1
+          fi
+          PINNED_SHORT="${PINNED_SHA:0:12}"
+          dotnet pack "$OPENTRANSPORT_NET/src/OpenTransport.Serialization/OpenTransport.Serialization.csproj" \
+            --configuration Release \
+            -p:Version="0.0.0-local.${PINNED_SHORT}" \
+            --output "${{ github.workspace }}/opentransport-packages-${PINNED_SHORT}"
       - name: Build
         run: dotnet build --configuration Release
       - name: Banned packages (restored graph)

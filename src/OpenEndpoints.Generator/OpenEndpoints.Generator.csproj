@@ -32,6 +32,57 @@
       Text="OpenTransport.Serialization.Generator.Core was not found: set OPENTRANSPORT_NET to the path of the OpenTransport.NET checkout (the folder that holds src/OpenTransport.Serialization.Generator.Core)."
     />
   </Target>
+  <Target
+    Name="VerifyOpenTransportNetPin"
+    DependsOnTargets="RequireOpenTransportNetRoot"
+    BeforeTargets="BeforeBuild;CoreCompile"
+    Condition="$(OpenTransportSerializationVersion.Contains('-local.')) And '$(SkipOpenTransportNetPinCheck)' != 'true'"
+  >
+    <Error
+      Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(OpenTransportNetPinnedCommit)', '^[0-9a-f]{40}$'))"
+      Text="OpenTransportNetPinnedCommit '$(OpenTransportNetPinnedCommit)' must be a full 40-character lowercase hexadecimal commit SHA."
+    />
+    <Exec
+      Command="git -C &quot;$(OpenTransportNetRoot)&quot; rev-parse HEAD"
+      ConsoleToMSBuild="true"
+      StandardOutputImportance="Low"
+      IgnoreExitCode="true"
+    >
+      <Output TaskParameter="ConsoleOutput" PropertyName="_OpenTransportNetActualCommit" />
+      <Output TaskParameter="ExitCode" PropertyName="_OpenTransportNetGitExitCode" />
+    </Exec>
+    <PropertyGroup>
+      <_OpenTransportNetActualCommit>$([System.String]::Copy('$(_OpenTransportNetActualCommit)').Trim())</_OpenTransportNetActualCommit>
+    </PropertyGroup>
+    <Error
+      Condition="'$(_OpenTransportNetGitExitCode)' != '0' Or '$(_OpenTransportNetActualCommit)' == ''"
+      Text="Could not determine git HEAD of OpenTransportNetRoot '$(OpenTransportNetRoot)' (expected pinned commit '$(OpenTransportNetPinnedCommit)'). Set OPENTRANSPORT_NET to a checkout at $(OpenTransportNetPinnedCommit), or pass -p:SkipOpenTransportNetPinCheck=true to bypass."
+    />
+    <Error
+      Condition="!$([System.String]::Equals('$(_OpenTransportNetActualCommit)', '$(OpenTransportNetPinnedCommit)', System.StringComparison.OrdinalIgnoreCase))"
+      Text="OpenTransport.NET generator/runtime drift: OpenTransportNetRoot '$(OpenTransportNetRoot)' is at commit '$(_OpenTransportNetActualCommit)', but OpenEndpoints pins '$(OpenTransportNetPinnedCommit)' (OpenTransportSerializationVersion='$(OpenTransportSerializationVersion)'). Check out $(OpenTransportNetPinnedCommit) or set OPENTRANSPORT_NET to a matching checkout (pass -p:SkipOpenTransportNetPinCheck=true to bypass)."
+    />
+    <Exec
+      Command="git -C &quot;$(OpenTransportNetRoot)&quot; status --porcelain -- src/OpenTransport.Serialization.Generator.Core"
+      ConsoleToMSBuild="true"
+      StandardOutputImportance="Low"
+      IgnoreExitCode="true"
+    >
+      <Output TaskParameter="ConsoleOutput" PropertyName="_OpenTransportNetGeneratorCoreStatus" />
+      <Output TaskParameter="ExitCode" PropertyName="_OpenTransportNetStatusExitCode" />
+    </Exec>
+    <PropertyGroup>
+      <_OpenTransportNetGeneratorCoreStatus>$([System.String]::Copy('$(_OpenTransportNetGeneratorCoreStatus)').Trim())</_OpenTransportNetGeneratorCoreStatus>
+    </PropertyGroup>
+    <Error
+      Condition="'$(_OpenTransportNetStatusExitCode)' != '0'"
+      Text="Could not inspect git status of '$(OpenTransportNetRoot)/src/OpenTransport.Serialization.Generator.Core'."
+    />
+    <Error
+      Condition="'$(_OpenTransportNetGeneratorCoreStatus)' != ''"
+      Text="OpenTransport.NET generator/runtime drift: '$(OpenTransportNetRoot)/src/OpenTransport.Serialization.Generator.Core' has uncommitted changes ($(_OpenTransportNetGeneratorCoreStatus)). Commit or revert them so generator source matches the pinned runtime package $(OpenTransportNetPinnedCommit) (pass -p:SkipOpenTransportNetPinCheck=true to bypass)."
+    />
+  </Target>
   <ItemGroup>
     <PackageReference
       Include="Microsoft.CodeAnalysis.CSharp"

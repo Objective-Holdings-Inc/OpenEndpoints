@@ -6,10 +6,11 @@ using TUnit.Core;
 namespace OpenEndpoints.Generator.Tests;
 
 /// <summary>
-/// The anonymous-operation marker (spec catalog.md OT-CAT-120 and OT-CAT-121, issue OpenEndpoints-archive#51): the
-/// emitter writes <c>security: { "anonymous": true }</c> on an operation the contract marks with
-/// <c>IsAnonymous</c> and on nothing else, and refuses at generation time what the catalog check
-/// refuses.
+/// The anonymous-operation marker (spec catalog.md OT-CAT-120, C32): the emitter writes
+/// <c>security: { "roles": null }</c> on an operation the contract marks with <c>IsAnonymous</c>
+/// and on nothing else, refuses at generation time what OT-CAT-120 refuses (<c>OE0035</c>,
+/// <c>OE0036</c>), and enforces OpenEndpoints' fail-closed restriction refusing
+/// <c>IsAnonymous => true</c> under non-empty effective <c>Roles</c> (<c>OE0037</c>).
 /// </summary>
 public sealed class AnonymousOperationTests
 {
@@ -51,7 +52,7 @@ public sealed class AnonymousOperationTests
         );
 
         var chat = operations.Single(static o => (string?)o["name"] == "Chat");
-        await Assert.That(chat["security"]!.ToJsonString()).IsEqualTo("""{"anonymous":true}""");
+        await Assert.That(chat["security"]!.ToJsonString()).IsEqualTo("""{"roles":null}""");
         var plain = operations.Single(static o => (string?)o["name"] == "Plain");
         await Assert.That(plain.ContainsKey("security")).IsFalse();
     }
@@ -100,7 +101,42 @@ public sealed class AnonymousOperationTests
         await Assert.That(hub["security"]!.ToJsonString()).IsEqualTo("""{"roles":[]}""");
         await Assert
             .That(hub["operations"]![0]!["security"]!.ToJsonString())
-            .IsEqualTo("""{"anonymous":true}""");
+            .IsEqualTo("""{"roles":null}""");
+    }
+
+    [Test]
+    public async Task Emitted_roles_are_sorted_in_ascending_utf8_byte_order()
+    {
+        var (json, diagnostics, _) = CompilationHost.ComposeCatalog(
+            Snippets.ChatHub(
+                shape: "OperationShapes.Unary",
+                transports: RestTransports,
+                extraTypes: "public enum AppRoles { User, Admin }",
+                serviceRoles: "[AppRoles.User, AppRoles.Admin]",
+                hubRoles: "[AppRoles.User, AppRoles.Admin]"
+            )
+        );
+
+        await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
+        await Assert.That(json).IsNotNull();
+        var findings = new OpenTransport.Validation.CatalogChecker().Check(json!);
+        await Assert
+            .That(
+                string.Join(
+                    "\n",
+                    findings.Select(static f => f.Code + " " + f.Path + " " + f.Message)
+                )
+            )
+            .IsEqualTo(string.Empty);
+
+        var service = JsonNode.Parse(json!)!["services"]![0]!;
+        await Assert
+            .That(service["security"]!.ToJsonString())
+            .IsEqualTo("""{"roles":["Admin","User"]}""");
+        var hub = service["hubs"]![0]!;
+        await Assert
+            .That(hub["security"]!.ToJsonString())
+            .IsEqualTo("""{"roles":["Admin","User"]}""");
     }
 
     [Test]
@@ -187,7 +223,7 @@ public sealed class AnonymousOperationTests
                     .GetMessage(CultureInfo.InvariantCulture)
             )
             .IsEqualTo(
-                "anonymous-with-roles: 'ChatOperation' is anonymous but its effective Roles are [User]; OT-CAT-121: an anonymous caller holds no role, so the Roles of the hub (else of the service) must be null or empty"
+                "anonymous-with-roles: 'ChatOperation' is anonymous but its effective Roles are [User]; OpenEndpoints refuses IsAnonymous => true under non-empty effective Roles, so the Roles of the hub (else of the service) must be null or empty"
             );
     }
 
@@ -214,8 +250,8 @@ public sealed class AnonymousOperationTests
         await Assert.That(ids).IsEquivalentTo(new[] { "OE0036" });
     }
 
-    // Spec refusal case anonymous-with-roles.each-operation: every anonymous operation under the
-    // gate is refused, each at its own location.
+    // OpenEndpoints fail-closed restriction (OE0037): every anonymous operation under a non-empty
+    // role gate is refused, each at its own location.
     [Test]
     public async Task Every_anonymous_operation_under_a_role_gate_is_OE0037_at_its_own_location()
     {

@@ -38,7 +38,6 @@
               "name": "Chat",
               "pattern": "chat/{id}",
               "shape": "duplex",
-              "method": "GET",
               "transports": [
                 "websocket",
                 "webtransport"

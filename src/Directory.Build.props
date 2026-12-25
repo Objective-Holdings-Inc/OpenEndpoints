@@ -7,6 +7,10 @@
     <EnableAotAnalyzer>true</EnableAotAnalyzer>
     <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
     <IsPackable>true</IsPackable>
+    <!-- When OpenEndpoints pins a local prerelease OpenTransport.Serialization package, all packable src/ projects carry the same prerelease suffix in lockstep (avoids NU5104 without double-suffixing prerelease VERSION or interfering with release-train overrides). -->
+    <Version
+      Condition="$(OpenTransportSerializationVersion.Contains('-local.')) And '$(OpenTransportNetPinnedCommitShort)' != '' And !$(Version.Contains('-'))"
+      >$(Version)-local.$(OpenTransportNetPinnedCommitShort)</Version>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>preview</LangVersion>
     <!-- Public XML docs land with the public API baseline; CS1591 would fail every imported type. -->

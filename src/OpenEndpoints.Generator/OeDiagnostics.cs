@@ -6,8 +6,9 @@ namespace OpenEndpoints.Generator;
 /// <summary>
 /// Generator diagnostics. Every one is an error. The message starts with the code name so tests
 /// can match without parsing the whole string. Ids <c>OE0001</c> to <c>OE0010</c> are the S4
-/// walking-skeleton set; <c>OE0035</c> to <c>OE0037</c> are the anonymous-operation rules
-/// (OT-CAT-120 and OT-CAT-121).
+/// walking-skeleton set; <c>OE0035</c> and <c>OE0036</c> are the anonymous-operation rules
+/// (OT-CAT-120), and <c>OE0037</c> is the OpenEndpoints fail-closed restriction refusing
+/// <c>IsAnonymous => true</c> under non-empty effective <c>Roles</c>.
 /// </summary>
 internal static class OeDiagnostics
 {
@@ -151,7 +152,7 @@ internal static class OeDiagnostics
     internal static readonly DiagnosticDescriptor AnonymousWithRoles = Create(
         "OE0037",
         "An anonymous operation has effective roles",
-        "anonymous-with-roles: '{0}' is anonymous but its effective Roles are [{1}]; OT-CAT-121: an anonymous caller holds no role, so the Roles of the hub (else of the service) must be null or empty",
+        "anonymous-with-roles: '{0}' is anonymous but its effective Roles are [{1}]; OpenEndpoints refuses IsAnonymous => true under non-empty effective Roles, so the Roles of the hub (else of the service) must be null or empty",
         notConfigurable: true
     );
 

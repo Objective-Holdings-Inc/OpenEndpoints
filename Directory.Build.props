@@ -14,6 +14,12 @@
     <NuGetAuditMode>all</NuGetAuditMode>
     <RestoreEnablePackagePruning>true</RestoreEnablePackagePruning>
     <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</Version>
+    <OpenTransportNetPinnedCommit>54d78aeed80d68ba11e957d8f602b39653840141</OpenTransportNetPinnedCommit>
+    <OpenTransportNetPinnedCommitShort
+      Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(OpenTransportNetPinnedCommit)', '^[0-9a-f]{40}$'))"
+      >$(OpenTransportNetPinnedCommit.Substring(0, 12))</OpenTransportNetPinnedCommitShort>
+    <OpenTransportSerializationVersion Condition="'$(OpenTransportSerializationVersion)' == ''"
+      >0.0.0-local.$(OpenTransportNetPinnedCommitShort)</OpenTransportSerializationVersion>
     <Authors>Objective Holdings Inc</Authors>
     <Copyright>Copyright (c) Objective Holdings Inc and contributors</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
