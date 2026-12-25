@@ -42,7 +42,7 @@ OpenEndpoints and OpenTransport emit. The rules are stable. A rename is a breaki
 - Arrays, `List<T>`, `IList<T>`, `IReadOnlyList<T>`, `IEnumerable<T>` → `type: array`.
 - `HashSet<T>`, `ISet<T>`, `IReadOnlySet<T>` → `type: array` with `uniqueItems: true`.
 - `Dictionary<string, T>` and the read-only interfaces → `additionalProperties` of `T`.
-- `byte[]` → `type: string`, `format: byte`.
+- `byte[]` → `type: string`, `contentEncoding: base64` (see Primitives).
 
 ## Primitives
 
@@ -61,7 +61,7 @@ Every scalar is its OpenTransport kind, and its schema is that kind's `openapi.s
 | `Guid` | uuid | `type: string`, `format: uuid`, the lowercase `pattern` |
 | `DateTimeOffset` | datetime | `type: string`, `format: date-time`, `pattern` (six fraction digits, `Z` or an offset) |
 | `DateOnly` | date | `type: string`, `format: date`, `pattern` |
-| `TimeOnly` | time | `type: string`, `format: time`, `pattern` (six fraction digits, no offset) |
+| `TimeOnly` | time | `type: string`, `pattern` (six fraction digits, no offset, no `format` — spec P111) |
 | `byte[]` | bytes | `type: string`, `contentEncoding: base64` |
 | `Uri` | uri | `type: string`, `format: uri`, `pattern` (an absolute URI with an authority, ASCII), `maxLength: 8192` |
 
@@ -78,8 +78,12 @@ issue OpenEndpoints-archive#46, option a): one strict form on every wire.
 Route, query, header and form parameters are read in the spec's canonical text of their kind
 (`spec/number-text.md`, `spec/protocol.md`), the text a JSON body carries, not every text the
 OpenAPI type admits: clients must send canonical forms. `1.0` for an integer, `1e3` for a float,
-`-0` or `-0.0`, a datetime without six fraction digits or with an offset beyond ±14:00 are
-answered 422 although `type: number`, `type: integer` and the patterns admit some of them.
+`-0` or `-0.0`, a datetime without six fraction digits or with an offset beyond ±14:00, or a date
+or time out of range (`24:00:00.000000`, `23:59:60.000000`, `99:99:99.999999`) are answered 422
+although `type: number`, `type: integer` and the patterns admit some of them. Patterns are
+ECMA-262, where `$` is the end of the text (unlike .NET or Python, where `$` also matches before a
+trailing line feed). The OpenAPI schema of a kind intentionally admits a superset of its canonical
+text, and no member states the text a second time (spec `fe97ba5`, point P111, lock record C23).
 
 A consumer profile may replace formats through a declarative type map. The default profile
 follows `System.Text.Json`.

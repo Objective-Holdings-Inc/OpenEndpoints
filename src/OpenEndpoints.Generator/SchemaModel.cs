@@ -106,7 +106,7 @@ internal sealed class SchemaRef
             "date" => Projection("string", "date", kind, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"),
             "time" => Projection(
                 "string",
-                "time",
+                null,
                 kind,
                 pattern: "^[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}$"
             ),

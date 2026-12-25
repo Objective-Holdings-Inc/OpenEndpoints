@@ -113,6 +113,7 @@ public sealed class ParameterAgreementTests
             ("clock", "10:00:00", false),
             ("clock", "10:00:00.5", false),
             ("clock", "10:00:00.000000Z", false),
+            ("clock", "10:00:00.000000\n", false),
             ("on", "2026-12-06", true),
             ("on", "2026-12-6", false),
             ("on", "12/06/2026", false),
@@ -259,16 +260,25 @@ public sealed class ParameterAgreementTests
                 value = JsonElement.Parse("\"" + JsonEncodedText.Encode(text) + "\"");
             }
 
+            if (parameter == "clock" && schema.TryGetProperty("format"u8, out _))
+            {
+                throw new InvalidOperationException(
+                    "The 'clock' (time) parameter schema must omit 'format' (spec fe97ba5, point P111)."
+                );
+            }
+
             // OpenAPI 3.2's default dialect has the format-annotation vocabulary: `format` and the
             // x- keywords (kind, exactness, member names) annotate; type, pattern, bounds and enum
-            // constrain. (Asserted as RFC 3339, `format: time` would refuse every text of the spec's
-            // time pattern, which has no offset: raised with the owner, see the PR.)
+            // constrain. (The `time` slot omits `format` because RFC 3339 full-time requires an
+            // offset and the spec's time pattern forbids one; spec fe97ba5, point P111.)
+            var removeFormat = parameter != "clock";
             var constraints = JsonNode.Parse(schema.GetRawText())!.AsObject();
             foreach (
                 var name in constraints
                     .Select(static p => p.Key)
-                    .Where(static k =>
-                        k == "format" || k.StartsWith("x-", StringComparison.Ordinal)
+                    .Where(k =>
+                        (removeFormat && k == "format")
+                        || k.StartsWith("x-", StringComparison.Ordinal)
                     )
                     .ToArray()
             )

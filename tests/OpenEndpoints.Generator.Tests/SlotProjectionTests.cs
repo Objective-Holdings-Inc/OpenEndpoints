@@ -114,12 +114,16 @@ public sealed class SlotProjectionTests
         );
 
         await Assert.That(diagnostics.Length).IsEqualTo(0);
+        await OpenApi32ValidationTests.AssertValid(json!);
         using var document = JsonDocument.Parse(json!);
         var properties = document
             .RootElement.GetProperty("components"u8)
             .GetProperty("schemas"u8)
             .GetProperty("Scalars"u8)
             .GetProperty("properties"u8);
+        await Assert
+            .That(properties.GetProperty("clock"u8).TryGetProperty("format"u8, out _))
+            .IsFalse();
         foreach (var (member, _, kind) in kinds)
         {
             await Assert
