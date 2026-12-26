@@ -64,8 +64,12 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
         );
 
         var profiles = context
-            .AdditionalTextsProvider.Where(static text => IsProfileFile(text.Path))
-            .Select(static (text, token) => text.GetText(token)?.ToString() ?? string.Empty)
+            .AdditionalTextsProvider.Combine(context.AnalyzerConfigOptionsProvider)
+            .Select(
+                static (pair, token) =>
+                    ReadProfileCandidate(pair.Left, pair.Right.GetOptions(pair.Left), token)
+            )
+            .Where(static candidate => candidate.IsCandidate)
             .Collect();
 
         context.RegisterSourceOutput(
@@ -123,7 +127,41 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
         output.AddSource(DocumentEmitter.MergedHintName, DocumentEmitter.MergedSource(texts[0]!));
     }
 
-    private static bool IsProfileFile(string path)
+    private readonly struct ProfileCandidate
+    {
+        internal ProfileCandidate(bool isCandidate, bool hasMetadata, string? text)
+        {
+            IsCandidate = isCandidate;
+            HasMetadata = hasMetadata;
+            Text = text;
+        }
+
+        internal bool IsCandidate { get; }
+
+        internal bool HasMetadata { get; }
+
+        internal string? Text { get; }
+    }
+
+    private static ProfileCandidate ReadProfileCandidate(
+        AdditionalText file,
+        AnalyzerConfigOptions options,
+        System.Threading.CancellationToken token
+    )
+    {
+        var hasMetadata =
+            options.TryGetValue("build_metadata.AdditionalFiles.OpenEndpointsProfile", out var flag)
+            && string.Equals(flag?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+        var isDefaultName = IsDefaultProfileFileName(file.Path);
+        if (!hasMetadata && !isDefaultName)
+        {
+            return default;
+        }
+
+        return new ProfileCandidate(true, hasMetadata, file.GetText(token)?.ToString());
+    }
+
+    private static bool IsDefaultProfileFileName(string path)
     {
         var slash = path.LastIndexOfAny(['/', '\\']);
         var name = slash < 0 ? path : path.Substring(slash + 1);
@@ -140,6 +178,7 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
         options.TryGetValue("build_property.OpenEndpointsDocumentTitle", out var title);
         options.TryGetValue("build_property.OpenEndpointsDocumentVersion", out var version);
         options.TryGetValue("build_property.OpenEndpointsGenericNaming", out var naming);
+        options.TryGetValue("build_property.OpenEndpointsProfile", out var profilePath);
         options.TryGetValue("build_property.OpenEndpointsCatalog", out var catalog);
         options.TryGetValue("build_property.OpenEndpointsCatalogTitle", out var catalogTitle);
         options.TryGetValue("build_property.OpenEndpointsCatalogVersion", out var catalogVersion);
@@ -156,7 +195,8 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
             catalogOn,
             string.IsNullOrWhiteSpace(catalogTitle) ? documentTitle : catalogTitle!.Trim(),
             string.IsNullOrWhiteSpace(catalogVersion) ? "1.0" : catalogVersion!.Trim(),
-            string.Equals(runtime?.Trim(), "true", StringComparison.OrdinalIgnoreCase)
+            string.Equals(runtime?.Trim(), "true", StringComparison.OrdinalIgnoreCase),
+            profilePath is { Length: > 0 } ? profilePath : null
         );
     }
 
@@ -167,11 +207,33 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
         ImmutableArray<INamedTypeSymbol> groups,
         ImmutableArray<INamedTypeSymbol> services,
         DocumentOptions options,
-        ImmutableArray<string> profileTexts
+        ImmutableArray<ProfileCandidate> profileCandidates
     )
     {
+        if (
+            options.GenericNamingOverride is not null
+            && !string.Equals(
+                options.GenericNamingOverride,
+                SchemaNames.Underscore,
+                StringComparison.Ordinal
+            )
+        )
+        {
+            output.ReportDiagnostic(
+                OeDiagnostics.Error(
+                    OeDiagnostics.ProfileInvalid,
+                    Location.None,
+                    "profile-invalid: OpenEndpointsGenericNaming must be Underscore"
+                )
+            );
+            return;
+        }
+
         var diagnostics = new System.Collections.Generic.List<Diagnostic>();
-        if (profileTexts.Length > 1)
+        var selectedProfiles = options.ProfilePath is not null
+            ? profileCandidates.Where(static c => c.HasMetadata).ToImmutableArray()
+            : profileCandidates;
+        if (selectedProfiles.Length > 1)
         {
             output.ReportDiagnostic(
                 OeDiagnostics.Error(
@@ -183,8 +245,31 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
             return;
         }
 
-        var profileJson = profileTexts.Length == 1 ? profileTexts[0] : null;
-        if (!DocumentProfile.TryLoad(profileJson, Location.None, diagnostics, out var profile))
+        DocumentProfile profile;
+        if (selectedProfiles.Length == 0)
+        {
+            if (options.ProfilePath is not null)
+            {
+                output.ReportDiagnostic(
+                    OeDiagnostics.Error(
+                        OeDiagnostics.ProfileInvalid,
+                        Location.None,
+                        "profile-invalid: OpenEndpointsProfile file was not found"
+                    )
+                );
+                return;
+            }
+
+            profile = DocumentProfile.Default;
+        }
+        else if (
+            !DocumentProfile.TryLoad(
+                selectedProfiles[0].Text,
+                Location.None,
+                diagnostics,
+                out profile
+            )
+        )
         {
             foreach (var diagnostic in diagnostics)
             {
@@ -203,7 +288,8 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
             options.CatalogEnabled,
             options.CatalogTitle,
             options.CatalogVersion,
-            options.RuntimeEnabled
+            options.RuntimeEnabled,
+            options.ProfilePath
         );
         // The hubs are read once for the catalog and for the generated runtime (the 405 routes of
         // the operations that list no rest), so each refusal is reported once.

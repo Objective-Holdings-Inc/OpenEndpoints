@@ -252,7 +252,7 @@ internal sealed class JsonValue
                 if (fields.ContainsKey(keyValue.String))
                 {
                     value = Null;
-                    error = "profile-invalid: duplicate key '" + keyValue.String + "'";
+                    error = "profile-invalid: duplicate key in object";
                     return false;
                 }
 

@@ -18,8 +18,6 @@ internal sealed class DocumentProfile
 
     internal string? Version { get; private set; }
 
-    internal string GenericNaming { get; private set; } = SchemaNames.Underscore;
-
     internal string PropertyNaming { get; private set; } = "camelCase";
 
     internal bool DataContract { get; private set; }
@@ -48,9 +46,28 @@ internal sealed class DocumentProfile
     )
     {
         profile = Default;
+        if (json is null)
+        {
+            diagnostics.Add(
+                OeDiagnostics.Error(
+                    OeDiagnostics.ProfileInvalid,
+                    location,
+                    "profile-invalid: the profile file could not be read"
+                )
+            );
+            return false;
+        }
+
         if (string.IsNullOrWhiteSpace(json))
         {
-            return true;
+            diagnostics.Add(
+                OeDiagnostics.Error(
+                    OeDiagnostics.ProfileInvalid,
+                    location,
+                    "profile-invalid: the profile file is empty"
+                )
+            );
+            return false;
         }
 
         if (!JsonValue.TryParse(json!, out var root, out var error))
@@ -99,19 +116,17 @@ internal sealed class DocumentProfile
         if (root.TryGet("genericNaming", out var naming))
         {
             var text = naming.AsString();
-            if (text is not (SchemaNames.Underscore or SchemaNames.OfAnd))
+            if (text is not SchemaNames.Underscore)
             {
                 diagnostics.Add(
                     OeDiagnostics.Error(
                         OeDiagnostics.ProfileInvalid,
                         location,
-                        "profile-invalid: genericNaming must be Underscore or OfAnd"
+                        "profile-invalid: genericNaming must be Underscore"
                     )
                 );
                 return false;
             }
-
-            loaded.GenericNaming = text;
         }
 
         if (root.TryGet("propertyNaming", out var propertyNaming))
@@ -171,19 +186,19 @@ internal sealed class DocumentProfile
         if (root.TryGet("securitySchemeName", out var schemeName))
         {
             var text = schemeName.AsString();
-            if (string.IsNullOrWhiteSpace(text))
+            if (text is null || !SchemaNames.IsValidSchemaName(text))
             {
                 diagnostics.Add(
                     OeDiagnostics.Error(
                         OeDiagnostics.ProfileInvalid,
                         location,
-                        "profile-invalid: securitySchemeName must be a string"
+                        "profile-invalid: securitySchemeName must match ^[a-zA-Z0-9.\\-_]+$"
                     )
                 );
                 return false;
             }
 
-            loaded.SecuritySchemeName = text!;
+            loaded.SecuritySchemeName = text;
         }
 
         if (root.TryGet("servers", out var servers))
@@ -226,19 +241,62 @@ internal sealed class DocumentProfile
             loaded.Servers = list;
         }
 
-        if (!TryMap(root, "securitySchemes", location, diagnostics, out var schemes))
+        if (
+            !TryMap(
+                root,
+                "securitySchemes",
+                validateComponentKeys: true,
+                location,
+                diagnostics,
+                out var schemes
+            )
+        )
         {
             return false;
         }
 
         loaded.SecuritySchemes = schemes;
-        if (!TryMap(root, "typeMap", location, diagnostics, out var typeMap))
+        var schemeDeclared =
+            schemes.Count == 0
+                ? string.Equals(loaded.SecuritySchemeName, "bearer", StringComparison.Ordinal)
+                : schemes.ContainsKey(loaded.SecuritySchemeName);
+        if (!schemeDeclared)
+        {
+            diagnostics.Add(
+                OeDiagnostics.Error(
+                    OeDiagnostics.ProfileInvalid,
+                    location,
+                    "profile-invalid: securitySchemeName must match a declared securitySchemes key"
+                )
+            );
+            return false;
+        }
+
+        if (
+            !TryMap(
+                root,
+                "typeMap",
+                validateComponentKeys: false,
+                location,
+                diagnostics,
+                out var typeMap
+            )
+        )
         {
             return false;
         }
 
         loaded.TypeMap = typeMap;
-        if (!TryMap(root, "extraSchemas", location, diagnostics, out var extra))
+        if (
+            !TryMap(
+                root,
+                "extraSchemas",
+                validateComponentKeys: true,
+                location,
+                diagnostics,
+                out var extra
+            )
+        )
         {
             return false;
         }
@@ -251,6 +309,7 @@ internal sealed class DocumentProfile
     private static bool TryMap(
         JsonValue root,
         string name,
+        bool validateComponentKeys,
         Location location,
         IList<Diagnostic> diagnostics,
         out IReadOnlyDictionary<string, JsonValue> map
@@ -272,6 +331,24 @@ internal sealed class DocumentProfile
                 )
             );
             return false;
+        }
+
+        if (validateComponentKeys)
+        {
+            foreach (var key in node.Object.Keys)
+            {
+                if (!SchemaNames.IsValidSchemaName(key))
+                {
+                    diagnostics.Add(
+                        OeDiagnostics.Error(
+                            OeDiagnostics.ProfileInvalid,
+                            location,
+                            "profile-invalid: " + name + " keys must match ^[a-zA-Z0-9.\\-_]+$"
+                        )
+                    );
+                    return false;
+                }
+            }
         }
 
         map = node.Object;

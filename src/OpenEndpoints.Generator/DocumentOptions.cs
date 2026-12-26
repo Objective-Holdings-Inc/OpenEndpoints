@@ -24,7 +24,8 @@ internal sealed class DocumentOptions
         bool catalogEnabled,
         string catalogTitle,
         string catalogVersion,
-        bool runtimeEnabled = false
+        bool runtimeEnabled = false,
+        string? profilePath = null
     )
     {
         RuntimeEnabled = runtimeEnabled;
@@ -32,23 +33,24 @@ internal sealed class DocumentOptions
         Title = title;
         Version = version;
         Profile = profile;
+        ProfilePath = profilePath is { Length: > 0 } ? profilePath : null;
         GenericNamingOverride = string.IsNullOrWhiteSpace(genericNaming) ? null : genericNaming;
-        GenericNaming = GenericNamingOverride ?? profile.GenericNaming;
         CatalogEnabled = catalogEnabled;
         CatalogTitle = string.IsNullOrWhiteSpace(catalogTitle) ? title : catalogTitle;
         CatalogVersion = string.IsNullOrWhiteSpace(catalogVersion) ? "1.0" : catalogVersion;
     }
 
+    /// <summary>Optional <c>OpenEndpointsGenericNaming</c> MSBuild value; only <see cref="SchemaNames.Underscore"/> is accepted.</summary>
     internal string? GenericNamingOverride { get; }
+
+    /// <summary>Optional <c>OpenEndpointsProfile</c> MSBuild value; when set, a profile file must be supplied.</summary>
+    internal string? ProfilePath { get; }
 
     internal bool Enabled { get; }
 
     internal string Title { get; }
 
     internal string Version { get; }
-
-    /// <summary><see cref="SchemaNames.Underscore"/> or <see cref="SchemaNames.OfAnd"/>.</summary>
-    internal string GenericNaming { get; }
 
     internal DocumentProfile Profile { get; }
 

@@ -84,6 +84,13 @@ release train of OpenTransport.NET.
 
 ### Changed
 
+- A configured `OpenEndpointsProfile` that is missing, has surrounding whitespace, or contains `;`, `#`,
+  CR or LF, and any blank or unreadable profile file, is refused with `OE0021` instead of silently using
+  the default profile; `securitySchemeName`, `securitySchemes` keys, and `extraSchemas` keys must match
+  `^[a-zA-Z0-9.\-_]+$` and `securitySchemeName` must be `bearer` (when `securitySchemes` is empty) or
+  match a declared `securitySchemes` key or are refused with `OE0021` (OpenEndpoints#73). `extraSchemas`
+  and user types cannot collide with built-in `ProblemDetails` or `ValidationProblemDetails` (`OE0020`).
+  With the property unset and no file present, the default still applies.
 - `OpenEndpoints` pins `OpenTransport.Serialization` as an exact `PackageReference`
   (`[$(OpenTransportSerializationVersion)]`, defaulting to `0.0.0-local.54d78aeed80d` from the
   local `PackAll` feed mapped in `nuget.config`), all packable `src/` projects carry the
@@ -245,6 +252,12 @@ release train of OpenTransport.NET.
 
 ### Removed
 
+- The `OfAnd` closed-generic naming profile (`SchemaNames.OfAnd`, profile `genericNaming: "OfAnd"` and
+  MSBuild `OpenEndpointsGenericNaming=OfAnd`); `Underscore` (`Name_Arg_Arg`, OT-CAT-096) is the only
+  accepted value, and any other value is refused with `OE0021` (OpenEndpoints#73). Under OT-CAT-096,
+  default component names for closed generics with primitive, nullable, or `byte[]` arguments also align
+  to catalog kind names (`Page_Int32` -> `Page_int32`, `Nullable_` prefix, and `bytes`). Empty
+  `[OpenApiSchemaName]` values or values outside `^[a-zA-Z0-9.\-_]+$` are refused with `OE0023`.
 - The `release-beta` and `release-production` workflows, `Scripts/Release.cs` and its tests: they pushed this
   repository's packages to nuget.org on their own. The release train of OpenTransport.NET packs and pushes all
   the packages of the five repositories in lockstep behind an approval (OpenEndpoints#44).

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using TUnit.Assertions;
 using TUnit.Core;
 
@@ -104,7 +105,154 @@ public sealed class DocumentTargetsTests
         }
     }
 
-    private static void WriteProbe(string folder, string output = "wwwroot/help/v1/openapi.json")
+    [Test]
+    [Arguments("Underscore;OfAnd", false)]
+    [Arguments(";OfAnd", false)]
+    [Arguments("Underscore#OfAnd", false)]
+    [Arguments("underscore", false)]
+    [Arguments("Underscore;OfAnd", true)]
+    public async Task Invalid_OpenEndpointsGenericNaming_is_OE0021_before_CoreCompile(
+        string genericNaming,
+        bool documentEnabled
+    )
+    {
+        var folder = RepoRoot.TempFolder("targets-naming");
+        try
+        {
+            WriteProbe(
+                folder,
+                documentEnabled: documentEnabled,
+                extraProperties: $"<OpenEndpointsGenericNaming>{genericNaming}</OpenEndpointsGenericNaming>"
+            );
+            var result = Run(folder, "build");
+            await Assert.That(result.Exit).IsNotEqualTo(0);
+            await Assert.That(result.Output.Contains("OE0021", StringComparison.Ordinal)).IsTrue();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Test]
+    [Arguments("typo.profile.json", false, true, false, false)]
+    [Arguments("typo.profile.json", false, false, false, false)]
+    [Arguments("   ", true, false, false, false)]
+    [Arguments(";typo.json", false, false, false, false)]
+    [Arguments("#typo.json", false, false, false, false)]
+    [Arguments("\nvalid.profile.json\n", true, false, true, false)]
+    [Arguments("typo.profile.json", false, true, false, true)]
+    public async Task Invalid_or_missing_OpenEndpointsProfile_in_msbuild_is_OE0021(
+        string profileValue,
+        bool passViaCli,
+        bool documentEnabled,
+        bool createValidProfile,
+        bool addProjectListedDefaultProfile
+    )
+    {
+        var folder = RepoRoot.TempFolder("targets-profile-invalid");
+        try
+        {
+            if (createValidProfile)
+            {
+                File.WriteAllText(
+                    Path.Combine(folder, "valid.profile.json"),
+                    """{ "propertyNaming": "camelCase" }"""
+                );
+            }
+
+            var extraItems = "";
+            if (addProjectListedDefaultProfile)
+            {
+                File.WriteAllText(
+                    Path.Combine(folder, "openendpoints.profile.json"),
+                    """{ "propertyNaming": "camelCase" }"""
+                );
+                extraItems = """<AdditionalFiles Include="openendpoints.profile.json" />""";
+            }
+
+            WriteProbe(
+                folder,
+                documentEnabled: documentEnabled,
+                extraProperties: passViaCli
+                    ? ""
+                    : $"<OpenEndpointsProfile>{profileValue}</OpenEndpointsProfile>",
+                extraItems: extraItems
+            );
+            var result = passViaCli
+                ? Run(folder, "build", $"-p:OpenEndpointsProfile={profileValue}")
+                : Run(folder, "build");
+            await Assert.That(result.Exit).IsNotEqualTo(0);
+            await Assert.That(result.Output.Contains("OE0021", StringComparison.Ordinal)).IsTrue();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Valid_OpenEndpointsProfile_is_accepted_and_wins_over_unmarked_default_profile(
+        bool addUnmarkedDefaultProfile
+    )
+    {
+        var folder = RepoRoot.TempFolder("targets-profile-valid");
+        try
+        {
+            File.WriteAllText(
+                Path.Combine(folder, "valid.profile.json"),
+                """{ "propertyNaming": "PascalCase" }"""
+            );
+            var extraItems = "";
+            if (addUnmarkedDefaultProfile)
+            {
+                File.WriteAllText(
+                    Path.Combine(folder, "openendpoints.profile.json"),
+                    """{ "propertyNaming": "camelCase" }"""
+                );
+                extraItems = """<AdditionalFiles Include="openendpoints.profile.json" />""";
+            }
+
+            WriteProbe(
+                folder,
+                extraProperties: "<OpenEndpointsProfile>valid.profile.json</OpenEndpointsProfile>",
+                extraItems: extraItems
+            );
+            var result = Run(folder, "build");
+            if (result.Exit != 0)
+            {
+                throw new InvalidOperationException(
+                    "valid OpenEndpointsProfile build failed:\n" + result.Output
+                );
+            }
+
+            await Assert.That(result.Exit).IsEqualTo(0);
+            var docPath = Path.Combine(folder, "wwwroot", "help", "v1", "openapi.json");
+            await Assert.That(File.Exists(docPath)).IsTrue();
+            using var document = JsonDocument.Parse(await File.ReadAllTextAsync(docPath));
+            var properties = document
+                .RootElement.GetProperty("components"u8)
+                .GetProperty("schemas"u8)
+                .GetProperty("ProbeDto"u8)
+                .GetProperty("properties"u8);
+            await Assert.That(properties.TryGetProperty("Name"u8, out _)).IsTrue();
+            await Assert.That(properties.TryGetProperty("name"u8, out _)).IsFalse();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static void WriteProbe(
+        string folder,
+        string output = "wwwroot/help/v1/openapi.json",
+        bool documentEnabled = true,
+        string extraProperties = "",
+        string extraItems = ""
+    )
     {
         File.WriteAllText(Path.Combine(folder, "Directory.Build.props"), "<Project />\n");
         File.WriteAllText(Path.Combine(folder, "Directory.Build.targets"), "<Project />\n");
@@ -114,6 +262,10 @@ public sealed class DocumentTargetsTests
         )
             .Parent!
             .Name;
+        var documentTag = documentEnabled ? "true" : "false";
+        var outputProperty = documentEnabled
+            ? $"<OpenEndpointsDocumentOutput>{output}</OpenEndpointsDocumentOutput>"
+            : "";
         File.WriteAllText(
             Path.Combine(folder, "Probe.csproj"),
             $$"""
@@ -124,10 +276,11 @@ public sealed class DocumentTargetsTests
                 <ImplicitUsings>enable</ImplicitUsings>
                 <GenerateDocumentationFile>false</GenerateDocumentationFile>
                 <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-                <OpenEndpointsDocument>true</OpenEndpointsDocument>
+                <OpenEndpointsDocument>{{documentTag}}</OpenEndpointsDocument>
                 <OpenEndpointsDocumentTitle>Probe</OpenEndpointsDocumentTitle>
                 <OpenEndpointsDocumentVersion>0.1.0</OpenEndpointsDocumentVersion>
-                <OpenEndpointsDocumentOutput>{{output}}</OpenEndpointsDocumentOutput>
+                {{outputProperty}}
+                {{extraProperties}}
                 <OpenEndpointsGenCommand>dotnet "{{Path.Combine(
                 root,
                 "src",
@@ -139,6 +292,7 @@ public sealed class DocumentTargetsTests
             )}}"</OpenEndpointsGenCommand>
               </PropertyGroup>
               <ItemGroup>
+                {{extraItems}}
                 <FrameworkReference Include="Microsoft.AspNetCore.App" />
                 <ProjectReference Include="{{Path.Combine(
                 root,

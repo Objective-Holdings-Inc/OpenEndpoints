@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.CodeAnalysis;
 using OpenEndpoints.Generator;
 using TUnit.Assertions;
@@ -184,6 +185,66 @@ public sealed class DiagnosticTests
                 """
             )
         );
+    }
+
+    [Test]
+    [Arguments("ProblemDetails")]
+    [Arguments("ValidationProblemDetails")]
+    public async Task OE0020_user_type_named_like_built_in_problem_schema(string schemaName)
+    {
+        var (json, diagnostics, _) = CompilationHost.Compose(
+            Snippets.GetEndpoint(
+                responseType: $"Custom.{schemaName}",
+                extraTypes: $$"""
+                public static class Custom
+                {
+                    public sealed record {{schemaName}}
+                    {
+                        public required string Detail { get; init; }
+                    }
+                }
+                """
+            )
+        );
+        await Assert.That(json).IsNull();
+        var oe0020 = diagnostics.Single(static d => d.Id == "OE0020");
+        await Assert
+            .That(
+                oe0020
+                    .GetMessage(CultureInfo.InvariantCulture)
+                    .Contains(schemaName, StringComparison.Ordinal)
+            )
+            .IsTrue();
+    }
+
+    [Test]
+    [Arguments("ProblemDetails")]
+    [Arguments("ValidationProblemDetails")]
+    public async Task OE0020_schema_name_attribute_colliding_with_built_in_problem_schema(
+        string schemaName
+    )
+    {
+        var (json, diagnostics, _) = CompilationHost.Compose(
+            Snippets.GetEndpoint(
+                responseType: "CustomResponse",
+                extraTypes: $$"""
+                [OpenApiSchemaName("{{schemaName}}")]
+                public sealed record CustomResponse
+                {
+                    public required string Detail { get; init; }
+                }
+                """
+            )
+        );
+        await Assert.That(json).IsNull();
+        var oe0020 = diagnostics.Single(static d => d.Id == "OE0020");
+        await Assert
+            .That(
+                oe0020
+                    .GetMessage(CultureInfo.InvariantCulture)
+                    .Contains(schemaName, StringComparison.Ordinal)
+            )
+            .IsTrue();
     }
 
     [Test]

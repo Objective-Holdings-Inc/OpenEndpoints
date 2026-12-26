@@ -18,6 +18,7 @@ OE0010 | OpenEndpoints.OpenApi | Error | registration-not-static
 OE0020 | OpenEndpoints.OpenApi | Error | schema-name-collision
 OE0021 | OpenEndpoints.OpenApi | Error | profile-invalid
 OE0022 | OpenEndpoints.OpenApi | Error | merged-document-not-single
+OE0023 | OpenEndpoints.OpenApi | Error | invalid-schema-name
 OE0030 | OpenEndpoints.OpenApi | Error | hub-metadata-not-constant
 OE0031 | OpenEndpoints.OpenApi | Error | hub-operation-metadata-not-constant
 OE0032 | OpenEndpoints.OpenApi | Error | catalog-service-metadata-not-constant

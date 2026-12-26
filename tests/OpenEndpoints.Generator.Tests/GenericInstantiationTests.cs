@@ -161,7 +161,7 @@ public sealed class GenericInstantiationTests
         var schemas = ComposeNestedGenericSchemas();
         var documents = ComponentDocuments(schemas);
         var expanded = CompiledSchema.FromText(
-            documents[ComponentId("Swap_Item_Int32")],
+            documents[ComponentId("Swap_Item_int32")],
             documents
         );
         var bound = BindTemplate(

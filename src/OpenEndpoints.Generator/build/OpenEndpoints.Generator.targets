@@ -16,6 +16,30 @@
   -->
 
   <Target
+    Name="OpenEndpointsGenericNamingOption"
+    BeforeTargets="CoreCompile"
+    Condition="'$(OpenEndpointsGenericNaming)' != ''"
+  >
+    <Error
+      Code="OE0021"
+      Condition="'$(OpenEndpointsGenericNaming.Trim())' != '' And !$([System.String]::Equals('$(OpenEndpointsGenericNaming.Trim())', 'Underscore', System.StringComparison.Ordinal))"
+      Text="profile-invalid: OpenEndpointsGenericNaming must be Underscore"
+    />
+  </Target>
+
+  <Target
+    Name="OpenEndpointsProfileOption"
+    BeforeTargets="CoreCompile"
+    Condition="'$(OpenEndpointsProfile)' != ''"
+  >
+    <Error
+      Code="OE0021"
+      Condition="'$(OpenEndpointsProfile.Trim())' == '' Or '$(OpenEndpointsProfile.Trim())' != '$(OpenEndpointsProfile)' Or '$(OpenEndpointsProfile.Contains(`;`))' == 'True' Or '$(OpenEndpointsProfile.Contains(`#`))' == 'True' Or '$(OpenEndpointsProfile.Contains($([System.Char]::ConvertFromUtf32(10))))' == 'True' Or '$(OpenEndpointsProfile.Contains($([System.Char]::ConvertFromUtf32(13))))' == 'True' Or !Exists('$(MSBuildProjectDirectory)/$(OpenEndpointsProfile)')"
+      Text="profile-invalid: OpenEndpointsProfile must name an existing relative file without ';', '#', line breaks, or surrounding whitespace"
+    />
+  </Target>
+
+  <Target
     Name="OpenEndpointsDocumentOptions"
     BeforeTargets="CoreCompile"
     Condition="'$(OpenEndpointsDocument)' == 'true'"

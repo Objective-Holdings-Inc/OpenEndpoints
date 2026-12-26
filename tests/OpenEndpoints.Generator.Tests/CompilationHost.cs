@@ -157,11 +157,11 @@ internal static class CompilationHost
         return (ran.GetRunResult(), output);
     }
 
-    /// <summary>Runs the generator with additional files; every file gets the global options.</summary>
+    /// <summary>Runs the generator with additional files; every file gets the global options. A null text simulates an unreadable file.</summary>
     internal static GeneratorDriverRunResult RunWithAdditionalFiles(
         string source,
         IReadOnlyDictionary<string, string> properties,
-        params (string Path, string Text)[] files
+        params (string Path, string? Text)[] files
     )
     {
         var compilation = Compile(source);
@@ -176,13 +176,13 @@ internal static class CompilationHost
         return driver.RunGenerators(compilation).GetRunResult();
     }
 
-    private sealed class InMemoryText(string path, string text) : AdditionalText
+    private sealed class InMemoryText(string path, string? text) : AdditionalText
     {
         public override string Path { get; } = path;
 
-        public override Microsoft.CodeAnalysis.Text.SourceText GetText(
+        public override Microsoft.CodeAnalysis.Text.SourceText? GetText(
             CancellationToken cancellationToken = default
-        ) => Microsoft.CodeAnalysis.Text.SourceText.From(text);
+        ) => text is null ? null : Microsoft.CodeAnalysis.Text.SourceText.From(text);
     }
 
     internal static Dictionary<string, string> Defaults() =>

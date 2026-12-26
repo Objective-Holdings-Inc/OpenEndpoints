@@ -6,15 +6,18 @@ OpenEndpoints and OpenTransport emit. The rules are stable. A rename is a breaki
 ## Component keys
 
 - Component name = the CLR simple type name.
-- Closed generics follow the OpenTransport rule by default: `Name_Arg_Arg`
+- Closed generics follow the single OpenTransport rule (OT-CAT-096): `Name_Arg_Arg`
   (`QueryResultDto_ContactDto_ContactFields`).
-- The `OfAnd` profile (`OpenEndpointsGenericNaming=OfAnd`) emits `NameOfArgAndArg`
-  (`QueryResultDtoOfContactDtoAndContactFields`) so existing generated clients keep their names.
-- Nested generics apply the same rule inside each argument: `Box_List_Item` /
-  `BoxOfListOfItem`.
-- Arrays append `Array` to the element name (`Int32Array`).
-- Two types that would share one simple name in different namespaces are `OE0020`
-  unless one carries `[OpenApiSchemaName("...")]`.
+- Primitive generic arguments use their OpenTransport catalog kind names (`Page<int>` → `Page_int32`,
+  `Pair<string, Guid>` → `Pair_string_uuid`), nullable arguments prefix `Nullable_` (`Page<int?>` →
+  `Page_Nullable_int32`, `Outer<Page<Item>?>` → `Outer_Nullable_Page_Item`), and `byte[]` maps to
+  `bytes`.
+- Nested generics apply the same rule inside each argument: `Box_List_Item`.
+- Arrays append `Array` to the element name (`int32Array`); one-dimensional `byte[]` is `bytes`.
+- Two types that would share one simple name in different namespaces, or a user type or
+  `extraSchemas` entry whose name collides with the built-in `ProblemDetails` or
+  `ValidationProblemDetails` schemas, are `OE0020` unless the type carries a non-colliding
+  `[OpenApiSchemaName("...")]`.
 - `$ref` is always `#/components/schemas/{Name}`.
 
 ## Identifiers

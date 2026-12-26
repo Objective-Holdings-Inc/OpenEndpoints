@@ -35,14 +35,17 @@
     <CompilerVisibleProperty Include="OpenEndpointsCatalogTitle" />
     <CompilerVisibleProperty Include="OpenEndpointsCatalogVersion" />
     <CompilerVisibleProperty Include="OpenEndpointsRuntime" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="OpenEndpointsProfile" />
   </ItemGroup>
   <ItemGroup>
     <AdditionalFiles
       Include="$(MSBuildProjectDirectory)/openendpoints.profile.json"
+      OpenEndpointsProfile="true"
       Condition="Exists('$(MSBuildProjectDirectory)/openendpoints.profile.json') And '$(OpenEndpointsProfile)' == ''"
     />
     <AdditionalFiles
       Include="$(MSBuildProjectDirectory)/$(OpenEndpointsProfile)"
+      OpenEndpointsProfile="true"
       Condition="'$(OpenEndpointsProfile)' != '' And Exists('$(MSBuildProjectDirectory)/$(OpenEndpointsProfile)')"
     />
   </ItemGroup>

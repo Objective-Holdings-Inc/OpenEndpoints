@@ -93,6 +93,12 @@ internal static class OeDiagnostics
         "merged-document-not-single: {0} AdditionalFiles items carry OpenEndpointsMerged and {1} of them can be read; exactly one readable item may carry it"
     );
 
+    internal static readonly DiagnosticDescriptor InvalidSchemaName = Create(
+        "OE0023",
+        "An [OpenApiSchemaName] value is not a valid OpenAPI component key",
+        "invalid-schema-name: [OpenApiSchemaName] must be a non-empty string matching ^[a-zA-Z0-9.\\-_]+$"
+    );
+
     internal static readonly DiagnosticDescriptor HubMetadataNotConstant = Create(
         "OE0030",
         "Hub metadata is not a constant",

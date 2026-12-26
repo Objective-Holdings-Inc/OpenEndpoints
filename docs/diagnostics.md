@@ -16,9 +16,10 @@ Every diagnostic is an error. The message starts with the code name. `OE0035`, `
 | OE0008 | tags-or-obsolete-not-constant | `Tags`, `IsObsolete`, or a group `Pattern` is not a constant |
 | OE0009 | type-not-describable | A type, path or schema cannot be described statically (object, delegate, open generic, `EndpointResult`, duplicate path+method) |
 | OE0010 | registration-not-static | `RegisterEndpoints` / `RegisterSubGroups` is not a sequence of `Type.Register(builder)` |
-| OE0020 | schema-name-collision | Two types would share one component name; give one `[OpenApiSchemaName]` |
-| OE0021 | profile-invalid | `openendpoints.profile.json` is missing, not JSON, or has a bad field |
+| OE0020 | schema-name-collision | Two types would share one component name, or a type or `extraSchemas` entry uses a built-in `ProblemDetails` or `ValidationProblemDetails` schema name; give the type `[OpenApiSchemaName]` |
+| OE0021 | profile-invalid | `openendpoints.profile.json` or configured `OpenEndpointsProfile` is missing, blank, unreadable, not JSON, has a bad field, or holds surrounding whitespace, `;`, `#`, CR, or LF; or `OpenEndpointsGenericNaming` is not `Underscore` |
 | OE0022 | merged-document-not-single | More than one `AdditionalFiles` item carries `OpenEndpointsMerged`, or the marked item cannot be read; exactly one readable merged document can be embedded |
+| OE0023 | invalid-schema-name | An `[OpenApiSchemaName]` value is empty or contains a character outside `[a-zA-Z0-9.\-_]` |
 | OE0030 | hub-metadata-not-constant | Hub `Id`, `Pattern`, `Roles`, `Description`, or nested operations are not constant |
 | OE0031 | hub-operation-metadata-not-constant | Hub operation metadata (`IsAnonymous` included) is not constant, or the catalog method, OT-CAT-063 problems, or OT-CAT-080 record rules fail |
 | OE0032 | catalog-service-metadata-not-constant | Catalog service `Id`, `Pattern`, `Mount`, `Roles`, or `Description` is not constant |

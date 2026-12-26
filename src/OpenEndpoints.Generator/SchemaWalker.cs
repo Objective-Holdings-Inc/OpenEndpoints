@@ -16,6 +16,9 @@ internal sealed class SchemaWalker
         SchemaObject
     >(StringComparer.Ordinal);
     private readonly HashSet<string> _templates = new HashSet<string>(StringComparer.Ordinal);
+    private readonly HashSet<string> _invalidSchemaNameTypes = new HashSet<string>(
+        StringComparer.Ordinal
+    );
     private readonly IList<Diagnostic> _diagnostics;
     private readonly DocumentOptions _options;
 
@@ -69,6 +72,11 @@ internal sealed class SchemaWalker
 
         if (unwrapped.TypeKind == TypeKind.Enum && unwrapped is INamedTypeSymbol enumType)
         {
+            if (!ValidateSchemaNames(enumType, location))
+            {
+                return SchemaRef.Unsupported;
+            }
+
             var enumName = NameOf(enumType);
             EnsureEnum(enumType, enumName, location);
             return SchemaRef.Component(enumName).WithNullable(nullable);
@@ -119,6 +127,11 @@ internal sealed class SchemaWalker
                 return SchemaRef.Unsupported;
             }
 
+            if (!ValidateSchemaNames(named, location))
+            {
+                return SchemaRef.Unsupported;
+            }
+
             var name = NameOf(named);
             if (IsPolymorphic(named))
             {
@@ -150,6 +163,20 @@ internal sealed class SchemaWalker
 
     internal bool TryReserveExtra(string name, string clrDisplay, Location location)
     {
+        if (IsBuiltInSchema(name))
+        {
+            _diagnostics.Add(
+                OeDiagnostics.Error(
+                    OeDiagnostics.SchemaNameCollision,
+                    location,
+                    name,
+                    "built-in " + name,
+                    clrDisplay
+                )
+            );
+            return false;
+        }
+
         if (_schemas.TryGetValue(name, out var existing))
         {
             _diagnostics.Add(
@@ -167,31 +194,70 @@ internal sealed class SchemaWalker
         return true;
     }
 
-    internal string NameOf(ITypeSymbol type)
+    internal static string NameOf(ITypeSymbol type) => SchemaNames.Of(type);
+
+    private bool ValidateSchemaNames(ITypeSymbol type, Location location)
     {
+        if (
+            type
+                is INamedTypeSymbol
+                {
+                    OriginalDefinition.SpecialType: SpecialType.System_Nullable_T
+                } nullableValue
+            && nullableValue.TypeArguments.Length == 1
+        )
+        {
+            return ValidateSchemaNames(nullableValue.TypeArguments[0], location);
+        }
+
+        if (type.NullableAnnotation == NullableAnnotation.Annotated)
+        {
+            return ValidateSchemaNames(
+                type.WithNullableAnnotation(NullableAnnotation.None),
+                location
+            );
+        }
+
         if (type is IArrayTypeSymbol array)
         {
-            return NameOf(array.ElementType) + "Array";
+            return ValidateSchemaNames(array.ElementType, location);
         }
 
         if (type is not INamedTypeSymbol named)
         {
-            return type.Name;
+            return true;
         }
 
-        var exact = ReadSchemaName(named);
-        if (exact is not null)
+        var valid = true;
+        var target = named.IsGenericType ? named.OriginalDefinition : named;
+        if (
+            SchemaNames.TryReadSchemaName(target, out var explicitName)
+            && (explicitName is null || !SchemaNames.IsValidSchemaName(explicitName))
+        )
         {
-            return exact;
+            valid = false;
+            var key = target.ToDisplayString();
+            if (_invalidSchemaNameTypes.Add(key))
+            {
+                var targetLocation = target.Locations.Length > 0 ? target.Locations[0] : location;
+                _diagnostics.Add(
+                    OeDiagnostics.Error(OeDiagnostics.InvalidSchemaName, targetLocation)
+                );
+            }
         }
 
-        if (!named.IsGenericType)
+        if (named.IsGenericType)
         {
-            return named.Name;
+            foreach (var argument in named.TypeArguments)
+            {
+                if (!ValidateSchemaNames(argument, location))
+                {
+                    valid = false;
+                }
+            }
         }
 
-        var head = ReadSchemaName(named.OriginalDefinition) ?? SchemaNames.Head(named);
-        return SchemaNames.Compose(head, named.TypeArguments, _options.GenericNaming);
+        return valid;
     }
 
     private static string TemplateName(INamedTypeSymbol definition) =>
@@ -350,6 +416,11 @@ internal sealed class SchemaWalker
             }
 
             if (attribute.ConstructorArguments[0].Value is not INamedTypeSymbol derived)
+            {
+                continue;
+            }
+
+            if (!ValidateSchemaNames(derived, location))
             {
                 continue;
             }
@@ -699,8 +770,26 @@ internal sealed class SchemaWalker
         return schema;
     }
 
+    private static bool IsBuiltInSchema(string name) =>
+        string.Equals(name, "ProblemDetails", StringComparison.Ordinal)
+        || string.Equals(name, "ValidationProblemDetails", StringComparison.Ordinal);
+
     private bool? Reserve(string name, string clrDisplay, Location location)
     {
+        if (IsBuiltInSchema(name))
+        {
+            _diagnostics.Add(
+                OeDiagnostics.Error(
+                    OeDiagnostics.SchemaNameCollision,
+                    location,
+                    name,
+                    "built-in " + name,
+                    clrDisplay
+                )
+            );
+            return false;
+        }
+
         if (_schemas.TryGetValue(name, out var existing))
         {
             if (!string.Equals(existing.ClrDisplay, clrDisplay, StringComparison.Ordinal))
@@ -800,26 +889,8 @@ internal sealed class SchemaWalker
         return false;
     }
 
-    private static string? ReadSchemaName(INamedTypeSymbol type)
-    {
-        foreach (var attribute in type.GetAttributes())
-        {
-            var name = attribute.AttributeClass?.ToDisplayString();
-            if (
-                name
-                    is "OpenEndpoints.Abstractions.OpenApiSchemaNameAttribute"
-                        or "OpenEndpoints.OpenApiSchemaNameAttribute"
-                && attribute.ConstructorArguments.Length == 1
-                && attribute.ConstructorArguments[0].Value is string text
-                && text.Length > 0
-            )
-            {
-                return text;
-            }
-        }
-
-        return null;
-    }
+    private static string? ReadSchemaName(INamedTypeSymbol type) =>
+        SchemaNames.ReadSchemaName(type);
 
     private static bool HasAttribute(ISymbol symbol, string display)
     {

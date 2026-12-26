@@ -154,23 +154,6 @@ public sealed class SchemaEngineTests
     }
 
     [Test]
-    public async Task OfAnd_profile_names_closed_generics()
-    {
-        var (json, diagnostics, _) = CompilationHost.Compose(
-            new DocumentOptions(true, "API", "0.1.0", SchemaNames.OfAnd),
-            Snippets.GetEndpoint(
-                responseType: "Box<Item>",
-                extraTypes: """
-                public sealed record Box<T> { public required T Value { get; init; } }
-                public sealed record Item { public required string Name { get; init; } }
-                """
-            )
-        );
-        await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
-        await Assert.That(json!.Contains("BoxOfItem", StringComparison.Ordinal)).IsTrue();
-    }
-
-    [Test]
     public async Task OpenApiSchemaName_avoids_collision()
     {
         var (json, diagnostics, _) = CompilationHost.Compose(

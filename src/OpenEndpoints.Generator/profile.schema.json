@@ -24,13 +24,19 @@
         }
       }
     },
-    "genericNaming": { "enum": ["Underscore", "OfAnd"] },
+    "genericNaming": { "enum": ["Underscore"] },
     "propertyNaming": { "enum": ["camelCase", "PascalCase", "asDeclared"] },
     "dataContract": { "type": "boolean" },
     "legacyNullableExtension": { "type": "boolean" },
-    "securitySchemeName": { "type": "string" },
-    "securitySchemes": { "type": "object" },
+    "securitySchemeName": { "type": "string", "pattern": "^[a-zA-Z0-9.\\-_]+$" },
+    "securitySchemes": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-zA-Z0-9.\\-_]+$" }
+    },
     "typeMap": { "type": "object" },
-    "extraSchemas": { "type": "object" }
+    "extraSchemas": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-zA-Z0-9.\\-_]+$" }
+    }
   }
 }
