@@ -318,16 +318,24 @@ public sealed class AnonymousRestSecurityTests
             ) => System.Diagnostics.ActivitySamplingResult.AllDataAndRecorded,
             ActivityStopped = activity =>
             {
-                if (activity.DisplayName == nameof(AnonymousEndpoint))
+                if (activity.DisplayName == nameof(TelemetryAnonymousEndpoint))
                 {
                     stopped.TrySetResult(activity);
                 }
             },
         };
         System.Diagnostics.ActivitySource.AddActivityListener(listener);
-        await using var app = await StartAsync(authenticate: null, null, cancellationToken);
+        await using var app = await StartAsync(
+            authenticate: null,
+            static app => TelemetryAnonymousEndpoint.Register(app),
+            cancellationToken
+        );
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/anonymous");
+        // Exercise the sibling anonymous endpoint while the listener is active to prove its 200
+        // span cannot hijack the capture intended for TelemetryAnonymousEndpoint.
+        using var siblingResponse = await client.GetAsync("/anonymous", cancellationToken);
+        await Assert.That(siblingResponse.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/telemetry-anonymous");
         request.Headers.TryAddWithoutValidation("Authorization", "Basic Zm9v");
 
         using var response = await client.SendAsync(request, cancellationToken);
@@ -407,6 +415,7 @@ public sealed class AnonymousRestSecurityTests
         builder.Services.AddAuthorization();
         builder.Services.AddOpenEndpointsCore();
         builder.Services.AddScoped<AnonymousEndpoint>();
+        builder.Services.AddScoped<TelemetryAnonymousEndpoint>();
         builder.Services.AddScoped<GatedEndpoint>();
 
         var app = builder.Build();
@@ -447,6 +456,23 @@ file sealed class AnonymousEndpoint : ResponseEndpoint<AnonymousEndpoint, Pong>,
     public override ValueTask<EndpointResult<Pong>> HandleAsync(
         CancellationToken cancellationToken
     ) => ValueTask.FromResult<EndpointResult<Pong>>(new Pong { Name = "anonymous" });
+}
+
+file sealed class TelemetryAnonymousEndpoint
+    : ResponseEndpoint<TelemetryAnonymousEndpoint, Pong>,
+        IEndpoint
+{
+    public static string Pattern => "/telemetry-anonymous";
+    public static EndpointMethods Method => EndpointMethods.Get;
+    public static string Name => nameof(TelemetryAnonymousEndpoint);
+    public static string DisplayName => "Telemetry anonymous";
+    public static string Description => "Dedicated anonymous endpoint for telemetry span tests.";
+    public static IReadOnlyCollection<HttpStatusCode> Problems => [];
+    public static IReadOnlyCollection<Enum>? Roles => null;
+
+    public override ValueTask<EndpointResult<Pong>> HandleAsync(
+        CancellationToken cancellationToken
+    ) => ValueTask.FromResult<EndpointResult<Pong>>(new Pong { Name = "telemetry-anonymous" });
 }
 
 file sealed class GeneratedAnonymousEndpoint
