@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 using System.Text;
 using OpenEndpoints.Merge;
 using OpenEndpoints.Merge.Diagnostics;
@@ -86,6 +88,58 @@ public sealed class HostileInputTests
         }
 
         await Assert.That(thrown).IsTrue();
+    }
+
+    [Test]
+    public async Task TruncatedJson_IsInvalidJson_NotNestingTooDeep()
+    {
+        var truncated = """{"openapi":"3.2.0","info":{"title":"a","version":"1"},"paths":{""";
+        var ex = await Assert
+            .That(() => StrictJsonParser.Parse(truncated, MergeOptions.Default, "trunc"))
+            .Throws<MergeParseException>();
+        await Assert.That(ex!.Diagnostic.Code).IsEqualTo(OemCodes.InvalidJson);
+    }
+
+    [Test]
+    public async Task TrueDepthOverflow_IsNestingTooDeep()
+    {
+        var options = new MergeOptions
+        {
+            Title = "t",
+            Version = "1.0.0",
+            MaxNestingDepth = 4,
+        };
+        var objEx = await Assert
+            .That(() =>
+                StrictJsonParser.Parse("""{"a":{"b":{"c":{"d":{"e":1}}}}}"""u8, options, "deep-obj")
+            )
+            .Throws<MergeParseException>();
+        await Assert.That(objEx!.Diagnostic.Code).IsEqualTo(OemCodes.NestingTooDeep);
+
+        var arrEx = await Assert
+            .That(() => StrictJsonParser.Parse("[[[[[1]]]]]"u8, options, "deep-arr"))
+            .Throws<MergeParseException>();
+        await Assert.That(arrEx!.Diagnostic.Code).IsEqualTo(OemCodes.NestingTooDeep);
+    }
+
+    [Test]
+    public async Task TruncatedJsonAtMaxDepth_IsInvalidJson_NotNestingTooDeep()
+    {
+        var options = new MergeOptions
+        {
+            Title = "t",
+            Version = "1.0.0",
+            MaxNestingDepth = 1,
+        };
+        var ex = await Assert
+            .That(() => StrictJsonParser.Parse("{"u8, options, "trunc-d1"))
+            .Throws<MergeParseException>();
+        await Assert.That(ex!.Diagnostic.Code).IsEqualTo(OemCodes.InvalidJson);
+
+        var propEx = await Assert
+            .That(() => StrictJsonParser.Parse("""{"a":"""u8, options, "trunc-prop-d1"))
+            .Throws<MergeParseException>();
+        await Assert.That(propEx!.Diagnostic.Code).IsEqualTo(OemCodes.InvalidJson);
     }
 
     [Test]
@@ -443,22 +497,29 @@ public sealed class HostileInputTests
 
     [Test]
     [RunOn(OS.Linux | OS.MacOs)]
-    public async Task FileDocumentSource_and_MergeConfiguration_refuse_streaming_overflow()
+    public async Task FileDocumentSource_and_MergeConfiguration_refuse_non_regular_files()
     {
-        // /dev/zero has Length == 0 so MergeConfiguration.Load exercises the streaming chunk loop.
+        // /dev/zero is a character device (not a regular file); MergeConfiguration.Load must
+        // refuse it before opening (OEM0004), and PathScope.ResolveFile must refuse it as well.
         var configEx = await Assert
             .That(() => MergeConfiguration.Load("/dev/zero"))
             .Throws<MergeParseException>();
-        await Assert.That(configEx!.Diagnostic.Code).IsEqualTo(OemCodes.DocumentTooLarge);
+        await Assert.That(configEx!.Diagnostic.Code).IsEqualTo(OemCodes.UnreadableFile);
 
-        // FIFO under AppContext.BaseDirectory exercises FileDocumentSource.Read streaming overflow
-        // without hanging on File.ReadAllBytes (writer closes after 512 KiB).
+        var devDiagnostics = new List<MergeDiagnostic>();
+        var resolvedDev = PathScope.ResolveFile("/dev/zero", ["/dev"], devDiagnostics, "dev-zero");
+        await Assert.That(resolvedDev).IsNull();
+        await Assert
+            .That(devDiagnostics.Any(static d => d.Code == OemCodes.UnreadableFile))
+            .IsTrue();
+
+        // A FIFO with no writer would block open() forever if not rejected by stat/S_ISREG first.
         var dir = Path.Combine(
             AppContext.BaseDirectory,
-            "fifo-overflow-" + Guid.NewGuid().ToString("N")
+            "non-regular-fifo-" + Guid.NewGuid().ToString("N")
         );
         Directory.CreateDirectory(dir);
-        var fifo = Path.Combine(dir, "stream.json");
+        var fifo = Path.Combine(dir, "pipe.json");
         try
         {
             using (
@@ -474,30 +535,14 @@ public sealed class HostileInputTests
                 await Assert.That(proc.ExitCode).IsEqualTo(0);
             }
 
-            using var writerCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            var writerTask = Task.Run(() =>
-            {
-                try
-                {
-                    using var writeStream = new FileStream(
-                        fifo,
-                        FileMode.Open,
-                        FileAccess.Write,
-                        FileShare.ReadWrite
-                    );
-                    var payload = new byte[8192];
-                    for (var i = 0; i < 64 && !writerCts.IsCancellationRequested; i++)
-                    {
-                        writeStream.Write(payload, 0, payload.Length);
-                    }
-                }
-                catch (IOException)
-                {
-                    // Expected EPIPE once FileDocumentSource closes the reader on overflow.
-                }
-            });
+            var resolveDiags = new List<MergeDiagnostic>();
+            var resolvedFifo = PathScope.ResolveFile(fifo, [dir], resolveDiags, "fifo");
+            await Assert.That(resolvedFifo).IsNull();
+            await Assert
+                .That(resolveDiags.Any(static d => d.Code == OemCodes.UnreadableFile))
+                .IsTrue();
 
-            var diagnostics = new List<MergeDiagnostic>();
+            var sourceDiags = new List<MergeDiagnostic>();
             var source = new FileDocumentSource([
                 new FileDocumentItem
                 {
@@ -506,31 +551,27 @@ public sealed class HostileInputTests
                     Path = fifo,
                 },
             ]);
-            var options = new MergeOptions
-            {
-                Title = "t",
-                Version = "1.0.0",
-                MaxDocumentBytes = 64,
-                AllowedRoots = [dir],
-            };
-            var docs = source.Read(options, diagnostics);
-            writerCts.Cancel();
-            if (!writerTask.Wait(TimeSpan.FromSeconds(5)))
-            {
-                // Drain briefly if Read exited early before opening the FIFO.
-                using var drain = new FileStream(
-                    fifo,
-                    FileMode.Open,
-                    FileAccess.Read,
-                    FileShare.ReadWrite
-                );
-                await writerTask;
-            }
-
+            var docs = source.Read(
+                new MergeOptions
+                {
+                    Title = "t",
+                    Version = "1.0.0",
+                    AllowedRoots = [dir],
+                },
+                sourceDiags
+            );
             await Assert.That(docs.Count).IsEqualTo(0);
-            var diag = diagnostics.Single(static d => d.Code == OemCodes.DocumentTooLarge);
-            await Assert.That(diag.Message).Contains("stream.json", StringComparison.Ordinal);
-            await Assert.That(diag.Message.Contains(dir, StringComparison.Ordinal)).IsFalse();
+            await Assert
+                .That(sourceDiags.Single(static d => d.Code == OemCodes.UnreadableFile).Message)
+                .Contains("pipe.json", StringComparison.Ordinal);
+
+            var fifoConfigEx = await Assert
+                .That(() => MergeConfiguration.Load(fifo))
+                .Throws<MergeParseException>();
+            await Assert.That(fifoConfigEx!.Diagnostic.Code).IsEqualTo(OemCodes.UnreadableFile);
+            await Assert
+                .That(fifoConfigEx.Diagnostic.Message)
+                .Contains("is not a regular file", StringComparison.Ordinal);
         }
         finally
         {
@@ -539,6 +580,292 @@ public sealed class HostileInputTests
                 Directory.Delete(dir, recursive: true);
             }
         }
+    }
+
+    [Test]
+    public async Task PathScope_distinguishes_failed_check_from_non_regular_file()
+    {
+        var dir = Path.Combine(
+            AppContext.BaseDirectory,
+            "regular-check-" + Guid.NewGuid().ToString("N")
+        );
+        var subDir = Path.Combine(dir, "subdir");
+        var regularFile = Path.Combine(dir, "doc.json");
+        var missingFile = Path.Combine(dir, "missing.json");
+        Directory.CreateDirectory(subDir);
+        try
+        {
+            File.WriteAllText(regularFile, "{}");
+
+            await Assert
+                .That(PathScope.CheckRegularFile(regularFile))
+                .IsEqualTo(RegularFileCheckStatus.RegularFile);
+            await Assert
+                .That(PathScope.CheckRegularFile(subDir))
+                .IsEqualTo(RegularFileCheckStatus.NotRegularFile);
+            await Assert
+                .That(PathScope.CheckRegularFile(missingFile))
+                .IsEqualTo(RegularFileCheckStatus.CheckFailed);
+
+            var dirDiagnostics = new List<MergeDiagnostic>();
+            var resolvedDir = PathScope.ResolveFile(subDir, [dir], dirDiagnostics, "dir-source");
+            await Assert.That(resolvedDir).IsNull();
+            var dirDiag = dirDiagnostics.Single(static d => d.Code == OemCodes.UnreadableFile);
+            await Assert
+                .That(dirDiag.Message)
+                .Contains("is not a regular file", StringComparison.Ordinal);
+            await Assert.That(dirDiag.Message.Contains(dir, StringComparison.Ordinal)).IsFalse();
+
+            var loadDirEx = await Assert
+                .That(() => MergeConfiguration.Load(subDir))
+                .Throws<MergeParseException>();
+            await Assert.That(loadDirEx!.Diagnostic.Code).IsEqualTo(OemCodes.UnreadableFile);
+            await Assert
+                .That(loadDirEx.Diagnostic.Message)
+                .Contains("is not a regular file", StringComparison.Ordinal);
+
+            var missingReadEx = await Assert
+                .That(() =>
+                    MergeConfiguration.ReadBoundedBytes(missingFile, 1024, "missing.json", "s")
+                )
+                .Throws<MergeParseException>();
+            await Assert.That(missingReadEx!.Diagnostic.Code).IsEqualTo(OemCodes.UnreadableFile);
+            await Assert
+                .That(missingReadEx.Diagnostic.Message)
+                .Contains("could not be inspected", StringComparison.Ordinal);
+            await Assert
+                .That(
+                    missingReadEx.Diagnostic.Message.Contains(
+                        "is not a regular file",
+                        StringComparison.Ordinal
+                    )
+                )
+                .IsFalse();
+            await Assert
+                .That(missingReadEx.Diagnostic.Message.Contains(dir, StringComparison.Ordinal))
+                .IsFalse();
+
+            var notRegularDiag = PathScope.CreateRegularFileFailureDiagnostic(
+                RegularFileCheckStatus.NotRegularFile,
+                "a.json",
+                "svc"
+            );
+            var checkFailedDiag = PathScope.CreateRegularFileFailureDiagnostic(
+                RegularFileCheckStatus.CheckFailed,
+                "a.json",
+                "svc"
+            );
+            var unsupportedDiag = PathScope.CreateRegularFileFailureDiagnostic(
+                RegularFileCheckStatus.UnsupportedPlatform,
+                "a.json",
+                "svc"
+            );
+            await Assert.That(notRegularDiag.Code).IsEqualTo(OemCodes.UnreadableFile);
+            await Assert.That(checkFailedDiag.Code).IsEqualTo(OemCodes.UnreadableFile);
+            await Assert.That(unsupportedDiag.Code).IsEqualTo(OemCodes.UnreadableFile);
+            await Assert
+                .That(notRegularDiag.Message)
+                .Contains("is not a regular file", StringComparison.Ordinal);
+            await Assert
+                .That(checkFailedDiag.Message)
+                .Contains("could not be inspected", StringComparison.Ordinal);
+            await Assert
+                .That(unsupportedDiag.Message)
+                .Contains("could not be verified on this platform", StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (Directory.Exists(dir))
+            {
+                Directory.Delete(dir, recursive: true);
+            }
+        }
+    }
+
+    [Test]
+    public async Task PathScope_ToWindowsExtendedPath_normalizes_long_drive_and_unc_paths()
+    {
+        const string SHORT_DRIVE = @"C:\repo\doc.json";
+        await Assert.That(PathScope.ToWindowsExtendedPath(SHORT_DRIVE)).IsEqualTo(SHORT_DRIVE);
+
+        var longTail = new string('a', 260) + @"\doc.json";
+        var longDrive = @"C:\" + longTail;
+        await Assert
+            .That(PathScope.ToWindowsExtendedPath(longDrive))
+            .IsEqualTo(@"\\?\C:\" + longTail);
+
+        var longDriveForward = "C:/" + new string('a', 260) + "/doc.json";
+        await Assert
+            .That(PathScope.ToWindowsExtendedPath(longDriveForward))
+            .IsEqualTo(@"\\?\C:\" + longTail);
+
+        var alreadyExtendedDrive = @"\\?\C:\" + longTail;
+        await Assert
+            .That(PathScope.ToWindowsExtendedPath(alreadyExtendedDrive))
+            .IsEqualTo(alreadyExtendedDrive);
+
+        var longUnc = @"\\fileserver\share\" + longTail;
+        await Assert
+            .That(PathScope.ToWindowsExtendedPath(longUnc))
+            .IsEqualTo(@"\\?\UNC\fileserver\share\" + longTail);
+
+        var longUncForward = "//fileserver/share/" + new string('a', 260) + "/doc.json";
+        await Assert
+            .That(PathScope.ToWindowsExtendedPath(longUncForward))
+            .IsEqualTo(@"\\?\UNC\fileserver\share\" + longTail);
+
+        var alreadyExtendedUnc = @"\\?\UNC\fileserver\share\" + longTail;
+        await Assert
+            .That(PathScope.ToWindowsExtendedPath(alreadyExtendedUnc))
+            .IsEqualTo(alreadyExtendedUnc);
+
+        var longDevice = @"\\.\pipe\" + new string('p', 260);
+        await Assert.That(PathScope.ToWindowsExtendedPath(longDevice)).IsEqualTo(longDevice);
+
+        var longRelative = @"relative\" + longTail;
+        await Assert.That(PathScope.ToWindowsExtendedPath(longRelative)).IsEqualTo(longRelative);
+    }
+
+    [Test]
+    public async Task PathScope_ResolveRegularFileCheckDispatch_maps_supported_and_unsupported_platforms()
+    {
+        var linuxX64 = PathScope.ResolveRegularFileCheckDispatch(
+            isWindows: false,
+            isLinux: true,
+            isMacOs: false,
+            Architecture.X64
+        );
+        await Assert.That(linuxX64.Kind).IsEqualTo(NativeStatKind.LinuxStat);
+        await Assert.That(linuxX64.BufferSize).IsEqualTo(144);
+        await Assert.That(linuxX64.ModeOffset).IsEqualTo(24);
+        await Assert.That(linuxX64.ModeByteWidth).IsEqualTo(4);
+        await Assert.That(linuxX64.LinuxXStatVersion).IsEqualTo(1);
+
+        var linuxArm64 = PathScope.ResolveRegularFileCheckDispatch(
+            isWindows: false,
+            isLinux: true,
+            isMacOs: false,
+            Architecture.Arm64
+        );
+        await Assert.That(linuxArm64.Kind).IsEqualTo(NativeStatKind.LinuxStat);
+        await Assert.That(linuxArm64.BufferSize).IsEqualTo(128);
+        await Assert.That(linuxArm64.ModeOffset).IsEqualTo(16);
+        await Assert.That(linuxArm64.ModeByteWidth).IsEqualTo(4);
+        await Assert.That(linuxArm64.LinuxXStatVersion).IsEqualTo(0);
+
+        var macArm64 = PathScope.ResolveRegularFileCheckDispatch(
+            isWindows: false,
+            isLinux: false,
+            isMacOs: true,
+            Architecture.Arm64
+        );
+        await Assert.That(macArm64.Kind).IsEqualTo(NativeStatKind.MacOsStat);
+        await Assert.That(macArm64.BufferSize).IsEqualTo(144);
+        await Assert.That(macArm64.ModeOffset).IsEqualTo(4);
+        await Assert.That(macArm64.ModeByteWidth).IsEqualTo(2);
+
+        var macX64 = PathScope.ResolveRegularFileCheckDispatch(
+            isWindows: false,
+            isLinux: false,
+            isMacOs: true,
+            Architecture.X64
+        );
+        await Assert.That(macX64.Kind).IsEqualTo(NativeStatKind.MacOsStatInode64);
+        await Assert.That(macX64.BufferSize).IsEqualTo(144);
+        await Assert.That(macX64.ModeOffset).IsEqualTo(4);
+        await Assert.That(macX64.ModeByteWidth).IsEqualTo(2);
+
+        var winX64 = PathScope.ResolveRegularFileCheckDispatch(
+            isWindows: true,
+            isLinux: false,
+            isMacOs: false,
+            Architecture.X64
+        );
+        await Assert.That(winX64.Kind).IsEqualTo(NativeStatKind.WindowsHandle);
+        await Assert.That(winX64.BufferSize).IsEqualTo(52);
+
+        var winArm64 = PathScope.ResolveRegularFileCheckDispatch(
+            isWindows: true,
+            isLinux: false,
+            isMacOs: false,
+            Architecture.Arm64
+        );
+        await Assert.That(winArm64.Kind).IsEqualTo(NativeStatKind.WindowsHandle);
+
+        var unsupportedLinux = PathScope.ResolveRegularFileCheckDispatch(
+            isWindows: false,
+            isLinux: true,
+            isMacOs: false,
+            Architecture.S390x
+        );
+        await Assert.That(unsupportedLinux.Kind).IsEqualTo(NativeStatKind.None);
+
+        var unsupportedMac = PathScope.ResolveRegularFileCheckDispatch(
+            isWindows: false,
+            isLinux: false,
+            isMacOs: true,
+            Architecture.X86
+        );
+        await Assert.That(unsupportedMac.Kind).IsEqualTo(NativeStatKind.None);
+
+        var unsupportedOs = PathScope.ResolveRegularFileCheckDispatch(
+            isWindows: false,
+            isLinux: false,
+            isMacOs: false,
+            Architecture.X64
+        );
+        await Assert.That(unsupportedOs.Kind).IsEqualTo(NativeStatKind.None);
+
+        foreach (var dispatch in new[] { linuxX64, linuxArm64, macArm64, macX64 })
+        {
+            var regularBuf = new byte[dispatch.BufferSize];
+            WriteMode(regularBuf, dispatch, 0x81A4u);
+            await Assert
+                .That(PathScope.ClassifyUnixStatBuffer(regularBuf, dispatch))
+                .IsEqualTo(RegularFileCheckStatus.RegularFile);
+
+            foreach (var nonRegMode in new[] { 0x11A4u, 0x21B6u, 0x41EDu, 0xC1EDu })
+            {
+                var nonRegBuf = new byte[dispatch.BufferSize];
+                WriteMode(nonRegBuf, dispatch, nonRegMode);
+                await Assert
+                    .That(PathScope.ClassifyUnixStatBuffer(nonRegBuf, dispatch))
+                    .IsEqualTo(RegularFileCheckStatus.NotRegularFile);
+            }
+        }
+
+        await Assert
+            .That(PathScope.ClassifyUnixStatBuffer(new byte[144], unsupportedLinux))
+            .IsEqualTo(RegularFileCheckStatus.UnsupportedPlatform);
+        await Assert
+            .That(PathScope.ClassifyUnixStatBuffer(new byte[16], linuxX64))
+            .IsEqualTo(RegularFileCheckStatus.UnsupportedPlatform);
+
+        static void WriteMode(byte[] buffer, RegularFileCheckDispatch dispatch, uint mode)
+        {
+            if (dispatch.ModeByteWidth == 2)
+            {
+                BinaryPrimitives.WriteUInt16LittleEndian(
+                    buffer.AsSpan(dispatch.ModeOffset, 2),
+                    (ushort)mode
+                );
+            }
+            else
+            {
+                BinaryPrimitives.WriteUInt32LittleEndian(
+                    buffer.AsSpan(dispatch.ModeOffset, 4),
+                    mode
+                );
+            }
+        }
+    }
+
+    [Test]
+    public async Task PathScope_WindowsProbeFileFlags_enforces_anonymous_sqos_and_backup_semantics()
+    {
+        var flags = PathScope.WindowsProbeFileFlags;
+        // FILE_FLAG_BACKUP_SEMANTICS (0x02000000) | SECURITY_SQOS_PRESENT (0x00100000) | SECURITY_ANONYMOUS (0x00000000).
+        await Assert.That(flags).IsEqualTo(0x02100000u);
     }
 
     // R11 Should #3, Should #4, Should #5 & Nit #4: Trailing JSON tokens refused, undefined enum

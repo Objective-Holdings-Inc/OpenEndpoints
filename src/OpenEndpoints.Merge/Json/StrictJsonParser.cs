@@ -65,7 +65,9 @@ internal static class StrictJsonParser
             {
                 AllowTrailingCommas = false,
                 CommentHandling = JsonCommentHandling.Disallow,
-                MaxDepth = maxDepth,
+                // Allow one level past maxDepth so ReadObject/ReadArray report OEM1009 deterministically
+                // and every JsonException from Utf8JsonReader is always OEM1004 (never message/depth guessing).
+                MaxDepth = maxDepth + 1,
             }
         );
 
@@ -85,7 +87,7 @@ internal static class StrictJsonParser
             }
 
             var path = new List<(string? Key, int Index)>();
-            var parsed = ReadNode(ref reader, options, source, path);
+            var parsed = ReadNode(ref reader, options, source, path, maxDepth);
             if (reader.Read())
             {
                 throw new MergeParseException(
@@ -120,26 +122,12 @@ internal static class StrictJsonParser
         }
         catch (JsonException ex)
         {
-            var message = ex.Message;
-            if (message.Contains("depth", StringComparison.OrdinalIgnoreCase))
-            {
-                throw new MergeParseException(
-                    new MergeDiagnostic(
-                        OemCodes.NestingTooDeep,
-                        MergeSeverity.Error,
-                        "/",
-                        $"Nesting exceeds {maxDepth.ToString(CultureInfo.InvariantCulture)}.",
-                        DiagnosticText.BoundedSource(source)
-                    )
-                );
-            }
-
             throw new MergeParseException(
                 new MergeDiagnostic(
                     OemCodes.InvalidJson,
                     MergeSeverity.Error,
                     "/",
-                    message,
+                    ex.Message,
                     DiagnosticText.BoundedSource(source)
                 )
             );
@@ -203,13 +191,14 @@ internal static class StrictJsonParser
         ref Utf8JsonReader reader,
         MergeOptions options,
         string source,
-        List<(string? Key, int Index)> path
+        List<(string? Key, int Index)> path,
+        int maxDepth
     )
     {
         return reader.TokenType switch
         {
-            JsonTokenType.StartObject => ReadObject(ref reader, options, source, path),
-            JsonTokenType.StartArray => ReadArray(ref reader, options, source, path),
+            JsonTokenType.StartObject => ReadObject(ref reader, options, source, path, maxDepth),
+            JsonTokenType.StartArray => ReadArray(ref reader, options, source, path, maxDepth),
             JsonTokenType.String => JsonValue.Create(ReadStringToken(ref reader, path, source)),
             JsonTokenType.Number => ReadNumber(ref reader),
             JsonTokenType.True => JsonValue.Create(true),
@@ -231,9 +220,23 @@ internal static class StrictJsonParser
         ref Utf8JsonReader reader,
         MergeOptions options,
         string source,
-        List<(string? Key, int Index)> path
+        List<(string? Key, int Index)> path,
+        int maxDepth
     )
     {
+        if (path.Count >= maxDepth)
+        {
+            throw new MergeParseException(
+                new MergeDiagnostic(
+                    OemCodes.NestingTooDeep,
+                    MergeSeverity.Error,
+                    "/",
+                    $"Nesting exceeds {maxDepth.ToString(CultureInfo.InvariantCulture)}.",
+                    DiagnosticText.BoundedSource(source)
+                )
+            );
+        }
+
         var obj = new JsonObject();
         while (reader.Read())
         {
@@ -297,7 +300,7 @@ internal static class StrictJsonParser
             }
 
             path.Add((name, -1));
-            obj[name] = ReadNode(ref reader, options, source, path);
+            obj[name] = ReadNode(ref reader, options, source, path, maxDepth);
             path.RemoveAt(path.Count - 1);
         }
 
@@ -316,9 +319,23 @@ internal static class StrictJsonParser
         ref Utf8JsonReader reader,
         MergeOptions options,
         string source,
-        List<(string? Key, int Index)> path
+        List<(string? Key, int Index)> path,
+        int maxDepth
     )
     {
+        if (path.Count >= maxDepth)
+        {
+            throw new MergeParseException(
+                new MergeDiagnostic(
+                    OemCodes.NestingTooDeep,
+                    MergeSeverity.Error,
+                    "/",
+                    $"Nesting exceeds {maxDepth.ToString(CultureInfo.InvariantCulture)}.",
+                    DiagnosticText.BoundedSource(source)
+                )
+            );
+        }
+
         var array = new JsonArray();
         var index = 0;
         while (reader.Read())
@@ -329,7 +346,7 @@ internal static class StrictJsonParser
             }
 
             path.Add((null, index));
-            array.Add(ReadNode(ref reader, options, source, path));
+            array.Add(ReadNode(ref reader, options, source, path, maxDepth));
             path.RemoveAt(path.Count - 1);
             index++;
         }

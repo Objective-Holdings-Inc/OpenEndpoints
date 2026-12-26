@@ -55,6 +55,17 @@ public sealed class MergeConfiguration
         var displayName = DisplayFileName(full);
         if (!File.Exists(full))
         {
+            if (Directory.Exists(full))
+            {
+                throw new MergeParseException(
+                    PathScope.CreateRegularFileFailureDiagnostic(
+                        RegularFileCheckStatus.NotRegularFile,
+                        displayName,
+                        displayName
+                    )
+                );
+            }
+
             throw new MergeParseException(
                 new MergeDiagnostic(
                     OemCodes.MissingFile,
@@ -93,6 +104,14 @@ public sealed class MergeConfiguration
                     $"File '{displayPath}' exceeds the limit of {maxBytes.ToString(CultureInfo.InvariantCulture)} bytes.",
                     DiagnosticText.BoundedSource(source)
                 )
+            );
+        }
+
+        var regularStatus = PathScope.CheckRegularFile(fullPath);
+        if (regularStatus != RegularFileCheckStatus.RegularFile)
+        {
+            throw new MergeParseException(
+                PathScope.CreateRegularFileFailureDiagnostic(regularStatus, displayPath, source)
             );
         }
 
