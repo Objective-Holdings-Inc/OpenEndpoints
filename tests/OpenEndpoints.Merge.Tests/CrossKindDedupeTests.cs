@@ -188,7 +188,7 @@ public sealed class CrossKindDedupeTests
         var refusal = result.Report.Diagnostics.Single(static d =>
             d.Code == OemCodes.InvalidCatalog
         );
-        await Assert.That(refusal.Location).IsEqualTo("/types/0");
+        await Assert.That(refusal.Location).IsEqualTo("/types/0/members/0/type");
         await Assert.That(result.Report.EntityLinks.Count).IsEqualTo(0);
     }
 
@@ -211,7 +211,7 @@ public sealed class CrossKindDedupeTests
         var refusal = result.Report.Diagnostics.Single(static d =>
             d.Code == OemCodes.InvalidCatalog
         );
-        await Assert.That(refusal.Location).IsEqualTo("/types/0");
+        await Assert.That(refusal.Location).IsEqualTo("/types/0/members/0/type");
         await Assert.That(result.Report.EntityLinks.Count).IsEqualTo(0);
     }
 

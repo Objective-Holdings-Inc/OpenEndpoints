@@ -1889,6 +1889,19 @@ public sealed class CatalogRefusalTests
         await Assert.That(okMerged).IsNotNull();
         await Assert.That(okMergeDiags.Count).IsEqualTo(0);
 
+        var serialized = new MergeResult
+        {
+            Catalog = okMerged,
+            Report = new MergeReport
+            {
+                Diagnostics = [],
+                EntityLinks = [],
+                PathCounts = new Dictionary<string, int>(StringComparer.Ordinal),
+                AppliedPolicies = new Dictionary<string, string>(StringComparer.Ordinal),
+            },
+        }.WriteCatalogUtf8();
+        await Assert.That(serialized.Length).IsGreaterThan(0);
+
         var deepCatalog = BuildCatalogWithContainerDepth(1001, withScalarLeaf: false);
         var deepKind = new OpenTransportDocumentKind().Normalize(
             new SourceDocument
@@ -2101,13 +2114,24 @@ public sealed class CatalogRefusalTests
                 ["operations"] = ops,
             }
         );
-        var bigInput = Input("big", bigCatalog);
+        var bigDoc = new NormalizedDocument
+        {
+            ServiceId = "big",
+            Kind = DocumentKindNames.OpenTransport,
+            Catalog = bigCatalog,
+            Destination = "big",
+            MountPrefix = "/big",
+            Mounts = [],
+            Diagnostics = [],
+        };
+        var bigDiags = new List<MergeDiagnostic>();
 
         var beforeBytes = GC.GetAllocatedBytesForCurrentThread();
-        var bigResult = new MergeEngine(SampleDocuments.Options()).Merge([bigInput]);
+        var bigMerged = CatalogMerger.Merge([bigDoc], SampleDocuments.Options(), bigDiags);
         var allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - beforeBytes;
 
-        await Assert.That(bigResult.Succeeded).IsTrue();
+        await Assert.That(bigMerged).IsNotNull();
+        await Assert.That(bigDiags.Count).IsEqualTo(0);
         await Assert.That(allocatedBytes).IsLessThan(40_000_000L);
     }
 
@@ -3027,6 +3051,283 @@ public sealed class CatalogRefusalTests
             ["types"] = new JsonArray(),
             ["services"] = new JsonArray(entry),
         };
+    }
+
+    [Test]
+    public async Task A_mount_equal_to_an_operation_path_in_the_same_source_is_refused_by_the_validator_as_OEM1120()
+    {
+        var result = new MergeEngine(SampleDocuments.Options()).Merge([
+            Input("orders", WithOperation("orders/ping", "orders", "ping", null)),
+        ]);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        var refusal = result.Report.Diagnostics.Single(static d =>
+            d.Code == OemCodes.InvalidCatalog
+        );
+        await Assert.That(refusal.Location).IsEqualTo("/services/0/mount");
+        await Assert
+            .That(refusal.Message.StartsWith("duplicate-mount:", StringComparison.Ordinal))
+            .IsTrue();
+    }
+
+    [Test]
+    public async Task Validator_warning_finding_maps_to_merge_warning()
+    {
+        var diagnostics = new List<MergeDiagnostic>();
+        var warning = new OpenTransport.Validation.Finding("test-warning", "/info", "heads up")
+        {
+            Severity = OpenTransport.Validation.FindingSeverity.Warning,
+        };
+
+        OpenTransportDocumentKind.AppendFindings([warning], "orders", diagnostics);
+
+        var mapped = diagnostics.Single();
+        await Assert.That(mapped.Code).IsEqualTo(OemCodes.InvalidCatalog);
+        await Assert.That(mapped.Severity).IsEqualTo(MergeSeverity.Warning);
+        await Assert.That(mapped.Location).IsEqualTo("/info");
+        await Assert.That(mapped.Message).IsEqualTo("test-warning: heads up");
+    }
+
+    [Test]
+    public async Task Validator_finding_limit_appends_summary_diagnostic()
+    {
+        var ops = new JsonArray();
+        for (var i = 0; i < 120; i++)
+        {
+            var suffix = i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            ops.Add(
+                new JsonObject
+                {
+                    ["name"] = "Op" + suffix,
+                    ["pattern"] = "op" + suffix,
+                    ["shape"] = "unary",
+                    ["method"] = "GET",
+                    ["transports"] = new JsonArray("rest"),
+                    ["parameters"] = new JsonArray(),
+                    ["response"] = "MissingType",
+                    ["problems"] = new JsonArray(),
+                }
+            );
+        }
+
+        var catalog = new JsonObject
+        {
+            ["format"] = "1.0",
+            ["info"] = new JsonObject { ["title"] = "limit", ["version"] = "1.0" },
+            ["types"] = new JsonArray(),
+            ["services"] = new JsonArray(
+                new JsonObject
+                {
+                    ["id"] = "limit",
+                    ["pattern"] = "limit",
+                    ["hubs"] = new JsonArray(),
+                    ["operations"] = ops,
+                }
+            ),
+        };
+
+        var result = new MergeEngine(SampleDocuments.Options()).Merge([Input("limit", catalog)]);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        var invalid = result
+            .Report.Diagnostics.Where(static d => d.Code == OemCodes.InvalidCatalog)
+            .ToArray();
+        await Assert.That(invalid.Length).IsEqualTo(CatalogSchema.MAX_LISTED + 1);
+        await Assert
+            .That(
+                invalid.Any(static d =>
+                    d.Message.Contains("ValidationOptions.MaxFindings", StringComparison.Ordinal)
+                )
+            )
+            .IsTrue();
+    }
+
+    [Test]
+    public async Task Engine_conflict_limits_cap_type_service_path_and_mount_conflicts_at_100()
+    {
+        var typesA = new JsonArray();
+        var typesB = new JsonArray();
+        var servicesA = new JsonArray();
+        var servicesB = new JsonArray();
+        for (var i = 0; i < 105; i++)
+        {
+            var tag = i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            typesA.Add(
+                new JsonObject
+                {
+                    ["name"] = "T" + tag,
+                    ["entry"] = "object",
+                    ["members"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["name"] = "id",
+                            ["type"] = "int32",
+                            ["position"] = 0,
+                        }
+                    ),
+                }
+            );
+            typesB.Add(
+                new JsonObject
+                {
+                    ["name"] = "T" + tag,
+                    ["entry"] = "object",
+                    ["members"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["name"] = "id",
+                            ["type"] = "string",
+                            ["position"] = 0,
+                        }
+                    ),
+                }
+            );
+            servicesA.Add(
+                new JsonObject
+                {
+                    ["id"] = "svc-" + tag,
+                    ["pattern"] = "p" + tag,
+                    ["mount"] = "m/" + tag,
+                    ["hubs"] = new JsonArray(),
+                    ["operations"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["name"] = "Get",
+                            ["pattern"] = "get",
+                            ["shape"] = "unary",
+                            ["method"] = "GET",
+                            ["transports"] = new JsonArray("rest", "websocket", "webtransport"),
+                            ["parameters"] = new JsonArray(),
+                            ["response"] = "T" + tag,
+                            ["problems"] = new JsonArray(),
+                        }
+                    ),
+                }
+            );
+            servicesB.Add(
+                new JsonObject
+                {
+                    ["id"] = "svc-" + tag,
+                    ["pattern"] = "q" + tag,
+                    ["mount"] = "m/" + tag,
+                    ["hubs"] = new JsonArray(),
+                    ["operations"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["name"] = "Get",
+                            ["pattern"] = "get",
+                            ["shape"] = "unary",
+                            ["method"] = "GET",
+                            ["transports"] = new JsonArray("rest", "websocket", "webtransport"),
+                            ["parameters"] = new JsonArray(),
+                            ["response"] = "T" + tag,
+                            ["problems"] = new JsonArray(),
+                        }
+                    ),
+                }
+            );
+        }
+
+        var pathServicesA = new JsonArray();
+        var pathServicesB = new JsonArray();
+        for (var i = 0; i < 105; i++)
+        {
+            var tag = i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            pathServicesA.Add(
+                new JsonObject
+                {
+                    ["id"] = "pa-" + tag,
+                    ["pattern"] = "shared/" + tag,
+                    ["hubs"] = new JsonArray(),
+                    ["operations"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["name"] = "Ping",
+                            ["pattern"] = "ping",
+                            ["shape"] = "unary",
+                            ["method"] = "GET",
+                            ["transports"] = new JsonArray("rest"),
+                            ["parameters"] = new JsonArray(),
+                            ["response"] = "T0",
+                            ["problems"] = new JsonArray(),
+                        }
+                    ),
+                }
+            );
+            pathServicesB.Add(
+                new JsonObject
+                {
+                    ["id"] = "pb-" + tag,
+                    ["pattern"] = "shared/" + tag,
+                    ["hubs"] = new JsonArray(),
+                    ["operations"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["name"] = "Ping",
+                            ["pattern"] = "ping",
+                            ["shape"] = "unary",
+                            ["method"] = "GET",
+                            ["transports"] = new JsonArray("rest"),
+                            ["parameters"] = new JsonArray(),
+                            ["response"] = "T0",
+                            ["problems"] = new JsonArray(),
+                        }
+                    ),
+                }
+            );
+        }
+
+        foreach (var svc in pathServicesA)
+        {
+            servicesA.Add(svc!.DeepClone());
+        }
+
+        foreach (var svc in pathServicesB)
+        {
+            servicesB.Add(svc!.DeepClone());
+        }
+
+        var catalogA = new JsonObject
+        {
+            ["format"] = "1.0",
+            ["info"] = new JsonObject { ["title"] = "a", ["version"] = "1.0" },
+            ["types"] = typesA,
+            ["services"] = servicesA,
+        };
+        var catalogB = new JsonObject
+        {
+            ["format"] = "1.0",
+            ["info"] = new JsonObject { ["title"] = "b", ["version"] = "1.0" },
+            ["types"] = typesB,
+            ["services"] = servicesB,
+        };
+
+        var result = new MergeEngine(SampleDocuments.Options()).Merge([
+            Input("a", catalogA),
+            Input("b", catalogB),
+        ]);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert
+            .That(
+                result.Report.Diagnostics.Count(static d => d.Code == OemCodes.CatalogTypeConflict)
+            )
+            .IsEqualTo(101);
+        await Assert
+            .That(
+                result.Report.Diagnostics.Count(static d =>
+                    d.Code == OemCodes.CatalogServiceConflict
+                )
+            )
+            .IsEqualTo(101);
+        await Assert
+            .That(
+                result.Report.Diagnostics.Count(static d => d.Code == OemCodes.CatalogPathConflict)
+            )
+            .IsEqualTo(101);
+        await Assert
+            .That(result.Report.Diagnostics.Count(static d => d.Code == OemCodes.DuplicateMount))
+            .IsEqualTo(101);
     }
 }
 

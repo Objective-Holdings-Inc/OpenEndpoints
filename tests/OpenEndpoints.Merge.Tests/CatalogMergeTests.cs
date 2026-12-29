@@ -54,31 +54,19 @@ public sealed class CatalogMergeTests
         var agreeing = engine.Merge([anonymous, same]);
         await Assert.That(agreeing.Succeeded).IsTrue();
         await Assert
-            .That(
-                agreeing.Catalog!["services"]![0]!["hubs"]![0]!["operations"]![0]![
-                    "security"
-                ]!.ToJsonString()
-            )
+            .That(agreeing.Catalog!["services"]![0]!["operations"]![0]!["security"]!.ToJsonString())
             .IsEqualTo("""{"roles":null}""");
 
         var empty = engine.Merge([denyAll]);
         await Assert.That(empty.Succeeded).IsTrue();
         await Assert
-            .That(
-                empty.Catalog!["services"]![0]!["hubs"]![0]!["operations"]![0]![
-                    "security"
-                ]!.ToJsonString()
-            )
+            .That(empty.Catalog!["services"]![0]!["operations"]![0]!["security"]!.ToJsonString())
             .IsEqualTo("""{"roles":[]}""");
 
         var anyOf = engine.Merge([gated]);
         await Assert.That(anyOf.Succeeded).IsTrue();
         await Assert
-            .That(
-                anyOf.Catalog!["services"]![0]!["hubs"]![0]!["operations"]![0]![
-                    "security"
-                ]!.ToJsonString()
-            )
+            .That(anyOf.Catalog!["services"]![0]!["operations"]![0]!["security"]!.ToJsonString())
             .IsEqualTo("""{"roles":["User"]}""");
 
         var nullVsEmpty = engine.Merge([anonymous, denyAll]);
@@ -583,9 +571,10 @@ public sealed class CatalogMergeTests
             .IsTrue();
     }
 
-    // One catalog with the service "chat": the operation carries `securityMember` after its problems.
+    // One catalog with the service "chat": a service-level rest operation with no hub and no mount
+    // carries `securityMember` after its problems so two copies can agree without a mount collision.
     private static string Hub(string securityMember) =>
         """
-            {"format":"1.0","info":{"title":"x","version":"1.0"},"types":[{"name":"Ack","entry":"object","members":[]}],"services":[{"id":"chat","pattern":"chat","mount":"chat/session","hubs":[{"id":"room","pattern":"room","operations":[{"name":"Hello","pattern":"hello","shape":"unary","method":"GET","transports":["rest","websocket","webtransport"],"parameters":[],"response":"Ack","problems":[]SECURITY}]}],"operations":[]}]}
+            {"format":"1.0","info":{"title":"x","version":"1.0"},"types":[{"name":"Ack","entry":"object","members":[]}],"services":[{"id":"chat","pattern":"chat","hubs":[],"operations":[{"name":"Hello","pattern":"hello","shape":"unary","method":"GET","transports":["rest"],"parameters":[],"response":"Ack","problems":[]SECURITY}]}]}
             """.Replace("SECURITY", securityMember, StringComparison.Ordinal);
 }

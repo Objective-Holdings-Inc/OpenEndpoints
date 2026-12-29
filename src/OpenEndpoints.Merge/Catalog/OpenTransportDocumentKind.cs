@@ -368,8 +368,17 @@ public sealed class OpenTransportDocumentKind : IApiDocumentKind
             return;
         }
 
+        AppendFindings(result.Findings, source, diagnostics);
+    }
+
+    internal static void AppendFindings(
+        IReadOnlyList<Finding> findings,
+        string source,
+        List<MergeDiagnostic> diagnostics
+    )
+    {
         var boundedSource = DiagnosticText.BoundedSource(source);
-        foreach (var finding in result.Findings)
+        foreach (var finding in findings)
         {
             var rawLocation = string.IsNullOrEmpty(finding.Path) ? "/" : finding.Path;
             var location = CapPointer(rawLocation);

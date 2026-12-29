@@ -22,11 +22,14 @@ You may obtain a copy of the License at
 - Copyright: The OpenAPI Initiative
 - Licence: Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0>)
 
-## Corvus.Text.Json.Validator (generator and merge tests)
+## Corvus.Text.Json.Validator (merge runtime via OpenTransport.Validation, and generator/merge tests)
 
 - Packages: `Corvus.Text.Json.Validator` 5.8.14, with `Corvus.Text.Json` 5.8.14,
-  `Corvus.Regex.Ecma262` 1.0.15 and `NodaTime` 3.3.1, referenced by `tests/OpenEndpoints.Generator.Tests`
-  and `tests/OpenEndpoints.Merge.Tests` only; nothing of it is shipped.
+  `Corvus.Regex.Ecma262` 1.0.15 and `NodaTime` 3.3.1. Referenced directly by
+  `tests/OpenEndpoints.Generator.Tests` and `tests/OpenEndpoints.Merge.Tests`, and carried
+  transitively by `OpenEndpoints.Merge` (and therefore `OpenEndpoints.Merge.Tool` when packed)
+  through `OpenTransport.Validation` (DESIGN-LOCK D4, amended 2026-12-29 for OpenEndpoints#30).
+  The packed tool's exact contents have not yet been inspected during the Ubuntu build hold.
 - Sources: <https://github.com/corvus-dotnet/Corvus.JsonSchema>,
   <https://github.com/corvus-dotnet/Corvus.Regex.Ecma262> and <https://github.com/nodatime/nodatime>
 - Copyright of `Corvus.Text.Json.Validator`, `Corvus.Text.Json` and `Corvus.Regex.Ecma262`: Endjin
