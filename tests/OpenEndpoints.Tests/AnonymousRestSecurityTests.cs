@@ -309,6 +309,8 @@ public sealed class AnonymousRestSecurityTests
         CancellationToken cancellationToken = default
     )
     {
+        var traceId = System.Diagnostics.ActivityTraceId.CreateRandom();
+        var spanId = System.Diagnostics.ActivitySpanId.CreateRandom();
         var stopped = new TaskCompletionSource<System.Diagnostics.Activity>(
             TaskCreationOptions.RunContinuationsAsynchronously
         );
@@ -321,7 +323,10 @@ public sealed class AnonymousRestSecurityTests
             ) => System.Diagnostics.ActivitySamplingResult.AllDataAndRecorded,
             ActivityStopped = activity =>
             {
-                if (activity.DisplayName == nameof(AnonymousEndpoint))
+                if (
+                    activity.TraceId == traceId
+                    && activity.DisplayName == nameof(AnonymousEndpoint)
+                )
                 {
                     stopped.TrySetResult(activity);
                 }
@@ -331,6 +336,7 @@ public sealed class AnonymousRestSecurityTests
         await using var app = await StartAsync(authenticate: null, null, cancellationToken);
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
         using var request = new HttpRequestMessage(HttpMethod.Get, "/anonymous");
+        request.Headers.TryAddWithoutValidation("traceparent", $"00-{traceId}-{spanId}-01");
         request.Headers.TryAddWithoutValidation("Authorization", "Basic Zm9v");
 
         using var response = await client.SendAsync(request, cancellationToken);
