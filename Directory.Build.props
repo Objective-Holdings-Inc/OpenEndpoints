@@ -25,6 +25,13 @@
       >$(OpenTransportNetPinnedCommit.Substring(0, 12))</OpenTransportNetPinnedCommitShort>
     <OpenTransportSerializationVersion Condition="'$(OpenTransportSerializationVersion)' == ''"
       >0.0.0-local.$(OpenTransportNetPinnedCommitShort)</OpenTransportSerializationVersion>
+    <!-- Independent pin for OpenTransport.Validation (spec repo, >= 9e507fe for catalog 1.1). -->
+    <OpenTransportValidationSpecCommit>5598dfaa8112bbd005c717dd272d4f019b1549b4</OpenTransportValidationSpecCommit>
+    <OpenTransportValidationSpecCommitShort
+      Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(OpenTransportValidationSpecCommit)', '^[0-9a-f]{40}$'))"
+      >$(OpenTransportValidationSpecCommit.Substring(0, 12))</OpenTransportValidationSpecCommitShort>
+    <OpenTransportValidationVersion Condition="'$(OpenTransportValidationVersion)' == ''"
+      >0.0.0-local.$(OpenTransportValidationSpecCommitShort)</OpenTransportValidationVersion>
     <Authors>Objective Holdings Inc</Authors>
     <Copyright>Copyright (c) 2026 Objective Holdings Inc.</Copyright>
     <PackageLicenseFile>LICENSE.md</PackageLicenseFile>

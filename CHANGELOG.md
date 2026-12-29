@@ -5,6 +5,10 @@ release train of OpenTransport.NET.
 
 ## Unreleased
 
+### Added
+
+- `OpenEndpoints.Merge` runs `OpenTransport.Validation` on every catalog source (including custom document kinds), capping diagnostic pointers at 256 characters (`DESIGN-LOCK.md` D4 amended 2026-12-29 for OpenEndpoints#30). Also packs `OpenTransport.Validation` in `.github/workflows/ci.yml`.
+
 ### Changed (license)
 
 - The repository is licensed under the Objective Holdings Source-Available License 1.0 (`LICENSE.md`); it replaces the

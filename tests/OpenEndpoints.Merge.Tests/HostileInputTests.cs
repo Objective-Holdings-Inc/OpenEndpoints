@@ -2936,7 +2936,7 @@ public sealed class HostileInputTests
                     ["info"] = new System.Text.Json.Nodes.JsonObject
                     {
                         ["title"] = "c",
-                        ["version"] = "1.0.0",
+                        ["version"] = "1.0",
                     },
                     ["types"] = new System.Text.Json.Nodes.JsonArray(),
                     ["services"] = new System.Text.Json.Nodes.JsonArray(),

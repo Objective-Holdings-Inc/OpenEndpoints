@@ -82,8 +82,7 @@ an MSBuild target that fails the build; this repository does not wire it.
   (`OTS0036`) or a hub path parameter (`OE0039`). No analyzer suppression is needed for the member (CA1056 asks for a `Uri`). A `uri` is checked for syntax only: an
   application allow-lists the scheme and host before it follows, fetches or redirects to one, compares the
   parsed scheme, host and port rather than the text, and checks every redirect hop.
-- **The merge reader checks the format, not the shape.** `OpenEndpoints.Merge` refuses a document
-  with no `format` or a minor above 1.0 and checks service ids, but it does not run the shared
-  validator; a document under a `format` field is not shape-checked, and a service `mount` or route
-  hint of a source reaches the route table unchecked. Gate each producer's output with `SpecAssert`
-  before it reaches a merge (OpenEndpoints#30).
+- **The merge runs the shared validator.** `OpenEndpoints.Merge` validates every catalog source
+  (including catalogs returned by custom document kinds) with `OpenTransport.Validation` (DESIGN-LOCK
+  D4, amended 2026-12-29 for OpenEndpoints#30). Gate producer output with `SpecAssert` during build
+  as well.

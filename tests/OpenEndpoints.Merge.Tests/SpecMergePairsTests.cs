@@ -104,8 +104,13 @@ public sealed class SpecMergePairsTests
             )
             {
                 await Assert
-                    .That(diagnostics.Any(static d => d.Code == OemCodes.InvalidCatalog))
-                    .IsFalse()
+                    .That(
+                        diagnostics.Any(static d =>
+                            d.Code == OemCodes.InvalidCatalog
+                            && d.Message.StartsWith("invalid-pattern:", StringComparison.Ordinal)
+                        )
+                    )
+                    .IsTrue()
                     .Because(id);
             }
 

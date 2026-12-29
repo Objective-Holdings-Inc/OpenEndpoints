@@ -8,6 +8,7 @@ using OpenEndpoints.Merge.Diagnostics;
 using OpenEndpoints.Merge.Documents;
 using OpenEndpoints.Merge.Json;
 using OpenEndpoints.Merge.Routing;
+using OpenTransport.Validation;
 
 namespace OpenEndpoints.Merge.Catalog;
 
@@ -227,12 +228,17 @@ public sealed class OpenTransportDocumentKind : IApiDocumentKind
 
         var mounts = new List<MountContribution>();
         ValidateServiceIdsAndMounts(document, source.ServiceId, diagnostics, mounts);
+        var cloned = (JsonObject)JsonTree.Clone(document)!;
+        if (diagnostics.Count == 0)
+        {
+            ValidateWithSharedValidator(cloned, source.ServiceId, clampedMaxDepth, diagnostics);
+        }
 
         return new NormalizedDocument
         {
             ServiceId = source.ServiceId,
             Kind = Kind,
-            Catalog = (JsonObject)JsonTree.Clone(document)!,
+            Catalog = cloned,
             MountPrefix = source.MountPrefix ?? "/" + source.ServiceId,
             Destination = string.IsNullOrWhiteSpace(source.Destination)
                 ? source.ServiceId
@@ -338,6 +344,62 @@ public sealed class OpenTransportDocumentKind : IApiDocumentKind
 
         idCap.Close();
         mountCap.Close();
+    }
+
+    internal static void ValidateWithSharedValidator(
+        JsonObject document,
+        string source,
+        int maxDepth,
+        List<MergeDiagnostic> diagnostics
+    )
+    {
+        var validator = new SpecValidator(
+            new ValidationOptions
+            {
+                Kind = DocumentKind.Catalog,
+                IncludeLineColumn = false,
+                MaxJsonDepth = maxDepth,
+                MaxFindings = CatalogSchema.MAX_LISTED,
+            }
+        );
+        var result = validator.Validate(document.ToJsonString());
+        if (result.Findings.Count == 0)
+        {
+            return;
+        }
+
+        var boundedSource = DiagnosticText.BoundedSource(source);
+        foreach (var finding in result.Findings)
+        {
+            var rawLocation = string.IsNullOrEmpty(finding.Path) ? "/" : finding.Path;
+            var location = CapPointer(rawLocation);
+            var severity =
+                finding.Severity == FindingSeverity.Warning
+                    ? MergeSeverity.Warning
+                    : MergeSeverity.Error;
+            diagnostics.Add(
+                new MergeDiagnostic(
+                    OemCodes.InvalidCatalog,
+                    severity,
+                    location,
+                    $"{finding.Code}: {finding.Message}",
+                    boundedSource
+                )
+            );
+        }
+    }
+
+    private static string CapPointer(string pointer)
+    {
+        if (pointer.Length <= CatalogSchema.MAX_POINTER_LENGTH)
+        {
+            return pointer;
+        }
+
+        var cut = char.IsHighSurrogate(pointer[CatalogSchema.MAX_POINTER_LENGTH - 1])
+            ? CatalogSchema.MAX_POINTER_LENGTH - 1
+            : CatalogSchema.MAX_POINTER_LENGTH;
+        return pointer[..cut];
     }
 
     private static NormalizedDocument Fail(

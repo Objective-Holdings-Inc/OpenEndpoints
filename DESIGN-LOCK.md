@@ -43,8 +43,8 @@ exactly that name.
 
 ### D4. The merge tool lives here and takes more than one document kind
 
-- Decision: the tool that merges the documents of many services behind one reverse proxy is hosted here. Its input is a list of sources with a kind (`OpenApi` or `OpenTransportApi`), a path, an optional service prefix and an optional mount. The dependency runs one way: `OpenEndpoints.Merge.OpenTransport` references `OpenTransport.Api`, never the reverse; `OpenEndpoints.Merge` itself references neither.
-- Owner words: "The tooling that MERGES the OpenAPI documents of many services behind one reverse proxy into a single document is hosted in OpenEndpoints" (relayed, 2026-11-30); "the dependency runs ONE way: OpenEndpoints.Merge -> OpenTransport.Api (never the reverse)" (relayed, 2026-12-01)
+- Decision: the tool that merges the documents of many services behind one reverse proxy is hosted here. Its input is a list of sources with a kind (`OpenApi` or `OpenTransportApi`), a path, an optional service prefix and an optional mount. The dependency runs one way: `OpenEndpoints.Merge.OpenTransport` references `OpenTransport.Api`, never the reverse; `OpenEndpoints.Merge` may reference `OpenTransport.Validation` only (to validate catalog sources with the shared validator, OE #30), and no other `OpenTransport` assembly.
+- Owner words: "The tooling that MERGES the OpenAPI documents of many services behind one reverse proxy into a single document is hosted in OpenEndpoints" (relayed, 2026-11-30); "the dependency runs ONE way: OpenEndpoints.Merge -> OpenTransport.Api (never the reverse)" (relayed, 2026-12-01); "Allow it" — `OpenEndpoints.Merge` may reference `OpenTransport.Validation` for OE #30 (James, 2026-12-29).
 - Date: 2026-12-01
 - Ports: none
 - Guard: `tests/OpenEndpoints.Merge.Tests/ArchitectureTests.cs::CoreMergeReferencesNoTransport`

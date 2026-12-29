@@ -543,9 +543,9 @@ public sealed class CrossKindDedupeTests
                   "format": "1.0",
                   "info": { "title": "orders", "version": "1.0" },
                   "types": [
-                    { "name": "Item", "entry": "object", "members": [{ "name": "id", "type": "string" }] },
-                    { "name": "Status", "entry": "enum", "values": ["Open"] },
-                    { "name": "Choice", "entry": "union", "cases": [] }
+                    { "name": "Item", "entry": "object", "parent": "Choice", "members": [{ "name": "id", "type": "string", "position": 0 }] },
+                    { "name": "Status", "entry": "enum", "underlying": "int32", "members": [{ "name": "open", "value": 0 }] },
+                    { "name": "Choice", "entry": "union", "cases": [{ "id": "item", "type": "Item", "tag": 0 }] }
                   ],
                   "services": []
                 }

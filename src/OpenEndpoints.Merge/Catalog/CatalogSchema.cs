@@ -19,9 +19,10 @@ namespace OpenEndpoints.Merge.Catalog;
 /// the merge never reads, such as a hub <c>id</c>, is not judged). The merge stops before
 /// <c>CatalogMerger</c> when this refuses a catalog, so the merger reads these members without a
 /// type test.
-/// <c>OpenEndpoints.Merge</c> references no OpenTransport assembly (design lock), so this is a
-/// second copy of those rules, not the shared validator; whatever it does not read, it does not
-/// judge, and the merged catalog is for a tool that runs the validator.
+/// <c>OpenEndpoints.Merge</c> also runs the shared <c>OpenTransport.Validation</c> validator in
+/// <see cref="OpenTransportDocumentKind.Normalize"/> and for catalogs from custom document kinds
+/// (DESIGN-LOCK D4, amended 2026-12-29 for OE #30); this pre-check keeps pointer caps and fast
+/// structural checks before handing the parsed document to the validator.
 /// </summary>
 internal static class CatalogSchema
 {

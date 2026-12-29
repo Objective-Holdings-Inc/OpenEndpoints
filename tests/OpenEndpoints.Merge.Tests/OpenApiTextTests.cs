@@ -7808,7 +7808,7 @@ public sealed class OpenApiTextTests
                     """
                     {
                       "format": "1.0",
-                      "info": { "title": "c", "version": "1.0.0" },
+                      "info": { "title": "c", "version": "1.0" },
                       "types": [],
                       "services": [
                         {
@@ -8299,7 +8299,7 @@ public sealed class OpenApiTextTests
                     """
                     {
                       "format": "1.0",
-                      "info": { "title": "c", "version": "1.0.0" },
+                      "info": { "title": "c", "version": "1.0" },
                       "types": [],
                       "services": [
                         { "id": "svc-a", "mount": "m1", "hubs": [], "operations": [] }
@@ -8526,7 +8526,7 @@ public sealed class OpenApiTextTests
                     """
                     {
                       "format": "1.0",
-                      "info": { "title": "c", "version": "1.0.0" },
+                      "info": { "title": "c", "version": "1.0" },
                       "types": [],
                       "services": [
                         { "id": "svc-a", "mount": "m1", "hubs": [], "operations": [] }
@@ -8830,7 +8830,7 @@ public sealed class OpenApiTextTests
                     """
                     {
                       "format": "1.0",
-                      "info": { "title": "c", "version": "1.0.0" },
+                      "info": { "title": "c", "version": "1.0" },
                       "types": [],
                       "services": [
                         { "id": "svc-a", "mount": "m1", "hubs": [], "operations": [] }

@@ -19,6 +19,13 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Shared catalog validator (DESIGN-LOCK D4, amended 2026-12-29 for OE #30). -->
+    <PackageReference
+      Include="OpenTransport.Validation"
+      Version="[$(OpenTransportValidationVersion)]"
+    />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="OpenEndpoints.Merge.Build" />
     <InternalsVisibleTo Include="OpenEndpoints.Merge.Tests" />
     <InternalsVisibleTo Include="OpenEndpoints.Packaging.Tests" />

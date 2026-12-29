@@ -388,6 +388,17 @@ public sealed class MergeEngine
                             serviceId,
                             diagnostics
                         );
+                        if (diagnostics.Count == beforeCatalogCheck)
+                        {
+                            var beforeSharedValidator = diagnostics.Count;
+                            OpenTransportDocumentKind.ValidateWithSharedValidator(
+                                (JsonObject)JsonTree.Clone(result.Catalog)!,
+                                serviceId,
+                                clampedMaxDepth,
+                                diagnostics
+                            );
+                            NormalizeDiagnosticsRange(diagnostics, beforeSharedValidator);
+                        }
                     }
                 }
             }

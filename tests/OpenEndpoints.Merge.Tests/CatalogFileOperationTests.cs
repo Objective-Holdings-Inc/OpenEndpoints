@@ -440,6 +440,8 @@ public sealed class CatalogFileOperationTests
                             ["shape"] = "file-download",
                             ["method"] = "GET",
                             ["transports"] = new JsonArray("rest"),
+                            ["parameters"] = new JsonArray(),
+                            ["problems"] = new JsonArray(),
                             ["file"] = new JsonObject
                             {
                                 ["mediaTypes"] = new JsonArray("application/x-my!#$&^_type"),
@@ -481,6 +483,8 @@ public sealed class CatalogFileOperationTests
                         "shape": "file-download",
                         "method": "GET",
                         "transports": ["rest"],
+                        "parameters": [],
+                        "problems": [],
                         "file": { "mediaTypes": ["application/pdf"], "maxBytes": {{maxBytes}} }
                       }
                     ]

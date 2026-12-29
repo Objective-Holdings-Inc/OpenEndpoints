@@ -119,7 +119,7 @@ public sealed class CatalogMergeTests
             "chat",
             DocumentKindNames.OpenTransport,
             """
-            {"format":"1.0","info":{"title":"x","version":"1.0"},"types":[],"services":[{"id":"chat","pattern":"chat","security":{"roles":["User"]},"hubs":[{"id":"room","pattern":"room","security":{"roles":[]},"operations":[{"name":"Hello","pattern":"hello","shape":"unary","method":"GET","transports":["rest","websocket","webtransport"],"parameters":[],"response":"Ack","problems":[],"security":{"roles":null}}]}],"operations":[]}]}
+            {"format":"1.0","info":{"title":"x","version":"1.0"},"types":[{"name":"Ack","entry":"object","members":[]}],"services":[{"id":"chat","pattern":"chat","mount":"chat/session","security":{"roles":["User"]},"hubs":[{"id":"room","pattern":"room","security":{"roles":[]},"operations":[{"name":"Hello","pattern":"hello","shape":"unary","method":"GET","transports":["rest","websocket","webtransport"],"parameters":[],"response":"Ack","problems":[],"security":{"roles":null}}]}],"operations":[]}]}
             """
         );
         var result = new MergeEngine(SampleDocuments.Options()).Merge([input]);
@@ -576,7 +576,8 @@ public sealed class CatalogMergeTests
         await Assert
             .That(
                 result.Report.Diagnostics.Any(static d =>
-                    d.Code == OemCodes.InvalidCatalog && d.Location == "/types/0"
+                    d.Code == OemCodes.InvalidCatalog
+                    && d.Location.StartsWith("/types/0", StringComparison.Ordinal)
                 )
             )
             .IsTrue();
@@ -585,6 +586,6 @@ public sealed class CatalogMergeTests
     // One catalog with the service "chat": the operation carries `securityMember` after its problems.
     private static string Hub(string securityMember) =>
         """
-            {"format":"1.0","info":{"title":"x","version":"1.0"},"types":[{"name":"Ack","entry":"object","members":[]}],"services":[{"id":"chat","pattern":"chat","hubs":[{"id":"room","pattern":"room","operations":[{"name":"Hello","pattern":"hello","shape":"unary","method":"GET","transports":["rest","websocket","webtransport"],"parameters":[],"response":"Ack","problems":[]SECURITY}]}],"operations":[]}]}
+            {"format":"1.0","info":{"title":"x","version":"1.0"},"types":[{"name":"Ack","entry":"object","members":[]}],"services":[{"id":"chat","pattern":"chat","mount":"chat/session","hubs":[{"id":"room","pattern":"room","operations":[{"name":"Hello","pattern":"hello","shape":"unary","method":"GET","transports":["rest","websocket","webtransport"],"parameters":[],"response":"Ack","problems":[]SECURITY}]}],"operations":[]}]}
             """.Replace("SECURITY", securityMember, StringComparison.Ordinal);
 }
