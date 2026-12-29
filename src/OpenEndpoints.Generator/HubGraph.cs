@@ -148,7 +148,11 @@ internal static class HubGraph
 
         var strippedPattern = StripSlash(pattern);
         var strippedMount = StripSlash(mount);
-        if (!CatalogIds.IsPathPattern(strippedPattern) || strippedPattern.Length == 0)
+        if (
+            !CatalogIds.IsPathPattern(strippedPattern)
+            || strippedPattern.Length == 0
+            || !CatalogIds.WithinPatternLimit(strippedPattern)
+        )
         {
             diagnostics.Add(
                 OeDiagnostics.Error(
@@ -365,6 +369,17 @@ internal static class HubGraph
 
 internal static class CatalogIds
 {
+    internal const int MAX_PATTERN_CODE_POINTS = 8192;
+
+    internal static bool WithinPatternLimit(string pattern) =>
+        CountCodePoints(pattern) <= MAX_PATTERN_CODE_POINTS;
+
+    internal static bool IsReservedOperationName(string name) =>
+        string.Equals(name, "Session", StringComparison.Ordinal);
+
+    internal static bool IsReservedParameterName(string name) =>
+        name is "request" or "cancellationToken" or "call" or "session";
+
     internal static bool IsKebab(string id)
     {
         if (id.Length == 0 || id[0] < 'a' || id[0] > 'z')
@@ -566,4 +581,24 @@ internal static class CatalogIds
     }
 
     private static bool IsAlnum(char c) => c is >= 'a' and <= 'z' or >= '0' and <= '9';
+
+    private static int CountCodePoints(string text)
+    {
+        var count = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (
+                char.IsHighSurrogate(text[i])
+                && i + 1 < text.Length
+                && char.IsLowSurrogate(text[i + 1])
+            )
+            {
+                i++;
+            }
+
+            count++;
+        }
+
+        return count;
+    }
 }

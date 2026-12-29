@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Objective Holdings Inc.
 // SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
 // Source-available, not open source. Use is subject to LICENSE.md in the repository root.
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
@@ -26,6 +27,7 @@ internal static class CatalogComposer
     )
     {
         var services = new List<CatalogServiceModel>();
+        var seenHubRoots = new Dictionary<string, HubModel>(StringComparer.Ordinal);
         var failed = false;
         foreach (var symbol in Distinct(serviceSymbols))
         {
@@ -63,6 +65,26 @@ internal static class CatalogComposer
                     continue;
                 }
 
+                // OT-CAT-070: no two hubs of a catalog share a composed root path
+                // (compared as a route template without regard to case).
+                var rootKey = RoutePatterns.CollisionKey(
+                    RoutePatterns.Combine(service.Pattern, hub.Pattern)
+                );
+                if (seenHubRoots.ContainsKey(rootKey))
+                {
+                    diagnostics.Add(
+                        OeDiagnostics.Error(
+                            OeDiagnostics.HubMetadataNotConstant,
+                            hub.Location,
+                            hub.Type.Name,
+                            "Pattern"
+                        )
+                    );
+                    failed = true;
+                    continue;
+                }
+
+                seenHubRoots.Add(rootKey, hub);
                 hubs.Add(hub);
             }
 

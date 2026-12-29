@@ -160,6 +160,44 @@ internal static class HubReader
             }
         }
 
+        // OT-CAT-095: a non-push operation named OpenClientChannel clashes with the client
+        // method generated for a hub that has a push operation.
+        var hasPush = false;
+        for (var i = 0; i < operations.Count; i++)
+        {
+            if (operations[i].Shape == "push")
+            {
+                hasPush = true;
+                break;
+            }
+        }
+
+        if (hasPush)
+        {
+            for (var i = 0; i < operations.Count; i++)
+            {
+                if (
+                    operations[i].Shape != "push"
+                    && string.Equals(
+                        operations[i].Name,
+                        "OpenClientChannel",
+                        StringComparison.Ordinal
+                    )
+                )
+                {
+                    diagnostics.Add(
+                        OeDiagnostics.Error(
+                            OeDiagnostics.HubOperationMetadataNotConstant,
+                            operations[i].Location,
+                            operations[i].Type.Name,
+                            "Name"
+                        )
+                    );
+                    failed = true;
+                }
+            }
+        }
+
         if (failed)
         {
             return null;
@@ -174,7 +212,11 @@ internal static class HubReader
             return null;
         }
 
-        if (!CatalogIds.IsPathPattern(strippedPattern) || strippedPattern.Length == 0)
+        if (
+            !CatalogIds.IsPathPattern(strippedPattern)
+            || strippedPattern.Length == 0
+            || !CatalogIds.WithinPatternLimit(strippedPattern)
+        )
         {
             diagnostics.Add(
                 OeDiagnostics.Error(
@@ -419,7 +461,7 @@ internal static class HubReader
             return null;
         }
 
-        if (!CatalogIds.IsOperationName(name))
+        if (!CatalogIds.IsOperationName(name) || CatalogIds.IsReservedOperationName(name))
         {
             diagnostics.Add(
                 OeDiagnostics.Error(
@@ -461,7 +503,10 @@ internal static class HubReader
 
         filtered.Sort();
         var strippedPattern = HubGraph.StripSlash(pattern);
-        if (!CatalogIds.IsPathPattern(strippedPattern))
+        if (
+            !CatalogIds.IsPathPattern(strippedPattern)
+            || !CatalogIds.WithinPatternLimit(strippedPattern)
+        )
         {
             diagnostics.Add(
                 OeDiagnostics.Error(
@@ -505,9 +550,15 @@ internal static class HubReader
             return null;
         }
 
+        var omitRequest = shape == "push" || (shape == "unary" && (method is "GET" or "DELETE"));
         var requestExpr = TypeExpressions.From(request!);
         var responseExpr = TypeExpressions.From(response!);
-        if (requestExpr is InvalidExpr || responseExpr is InvalidExpr)
+        if (
+            requestExpr is InvalidExpr
+            || responseExpr is InvalidExpr
+            || (!omitRequest && requestExpr is NullableExpr)
+            || responseExpr is NullableExpr
+        )
         {
             diagnostics.Add(
                 OeDiagnostics.Error(
@@ -534,7 +585,6 @@ internal static class HubReader
             return null;
         }
 
-        var omitRequest = shape == "push" || (shape == "unary" && (method is "GET" or "DELETE"));
         return new HubOperationModel(
             type,
             name,
@@ -587,6 +637,20 @@ internal static class HubReader
 
         foreach (var brace in braces)
         {
+            if (CatalogIds.IsReservedParameterName(brace))
+            {
+                diagnostics.Add(
+                    OeDiagnostics.Error(
+                        OeDiagnostics.HubOperationMetadataNotConstant,
+                        location,
+                        typeName,
+                        "parameters"
+                    )
+                );
+                pathParameters = Array.Empty<HubPathParameter>();
+                return false;
+            }
+
             var match = ParameterProperty(named, brace);
             if (match is null)
             {
