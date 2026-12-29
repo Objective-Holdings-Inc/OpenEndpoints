@@ -11,8 +11,10 @@
 //    case-insensitive): a PackageReference, PackageVersion, GlobalPackageReference or PackageDownload whose
 //    Include or Update names, alone or in a ';' list, an id equal to or starting with a banned id (after the
 //    "%XX" unescaping MSBuild applies) fails. A DTD is refused, never expanded. Not found: an id that an
-//    MSBuild property builds ("Fluent$(X)"), a file that a project imports by a `$(...)` property or an
-//    unescaped `*` or `?` wildcard (literal `$`, `%24`, `%2A` and `%3F` are checked), a
+//    MSBuild property builds ("Fluent$(X)"), a file that a project imports by a `$(...)` property expression
+//    or an unescaped `*` or `?` wildcard when it does not match a literal tracked path (an unclosed `$(` is
+//    treated as literal text by MSBuild and is checked as a literal tracked path; literal `$`, `%24`, `%2A`
+//    and `%3F` are checked), a
 //    package that only a dependency pulls in (see --restored), and the case of the "#:package" keyword (C#
 //    directives are case-sensitive). A file of another extension that a project imports by a literal
 //    relative path (each entry of a ";" list, "%XX" unescaped, a backslash read as a slash, every letter case
@@ -37,9 +39,11 @@
 //     2 OE_BANNED_TERMS is not set (the package result is still printed, and a package hit still exits 1)
 //       or git ls-files failed, or an unknown argument.
 //     --packages-only runs the package gate alone (CI runs it unconditionally): exit 0 clean, 1 hit, 2 git failed.
-//     --restored reads the libraries of every project.assets.json under the current folder, without following
-//     links: a symlinked directory (outside .git) or symlinked project.assets.json fails closed, and an
-//     unreadable folder fails (run it after a restore: a package that an allowed one depends on is only there):
+//     --restored reads the libraries of every project.assets.json under the current folder (including
+//     .git), without following links: a symlinked project.assets.json, or a symlinked directory whose final
+//     target is outside the current folder, cannot be resolved, or is unreadable, fails closed (in-repo
+//     directory links are skipped because the walk scans their target directly), and an unreadable folder
+//     fails (run it after a restore: a package that an allowed one depends on is only there):
 //     exit 0 clean, 1 a hit or no such file (a restore that did not run is not "ok").
 using System;
 using System.Collections.Generic;
@@ -368,14 +372,10 @@ void ScanProject(string name)
 
 void FollowImport(string importer, int line, string rawTarget)
 {
-    if (
+    var hasExpressionOrWildcard =
         rawTarget.Contains("$(", StringComparison.Ordinal)
         || rawTarget.Contains('*', StringComparison.Ordinal)
-        || rawTarget.Contains('?', StringComparison.Ordinal)
-    )
-    {
-        return;
-    }
+        || rawTarget.Contains('?', StringComparison.Ordinal);
 
     var target = MsBuildUnescape(rawTarget).Replace('\\', '/');
 
@@ -390,6 +390,11 @@ void FollowImport(string importer, int line, string rawTarget)
     catch (Exception exception)
         when (exception is ArgumentException or NotSupportedException or PathTooLongException)
     {
+        if (hasExpressionOrWildcard)
+        {
+            return;
+        }
+
         // A path the file system cannot take names no file in this repository, but MSBuild may
         // read it differently: it cannot be checked, so it fails.
         Console.WriteLine(
@@ -421,7 +426,7 @@ void FollowImport(string importer, int line, string rawTarget)
         }
     }
 
-    if (tracked.Length == 0 && File.Exists(full))
+    if (!hasExpressionOrWildcard && tracked.Length == 0 && File.Exists(full))
     {
         Console.WriteLine(
             $"{importer}:{line}: imports {relative}, which is not a tracked regular file: its packages cannot be checked"
@@ -490,7 +495,11 @@ string? IdOf(string? library) => library?.Split('/', 2)[0];
 int ScanRestored()
 {
     var assets = new List<string>();
-    var root = Directory.GetCurrentDirectory();
+    var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Directory.GetCurrentDirectory()));
+    var rootPrefix = root + Path.DirectorySeparatorChar;
+    var pathComparison = OperatingSystem.IsWindows()
+        ? StringComparison.OrdinalIgnoreCase
+        : StringComparison.Ordinal;
     var stack = new Stack<DirectoryInfo>();
     stack.Push(new DirectoryInfo(root));
 
@@ -514,13 +523,62 @@ int ScanRestored()
             var isLink = (entry.Attributes & FileAttributes.ReparsePoint) != 0;
             if (isLink)
             {
+                var rel = Path.GetRelativePath(root, entry.FullName).Replace('\\', '/');
+                if (entry.Name.Equals("project.assets.json", StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine($"{rel}: a symlink, packages behind it cannot be checked");
+                    packageHits++;
+                    continue;
+                }
+
+                FileSystemInfo? resolved;
+                try
+                {
+                    resolved = entry.ResolveLinkTarget(returnFinalTarget: true);
+                }
+                catch (Exception exception)
+                    when (exception is IOException or UnauthorizedAccessException)
+                {
+                    Console.WriteLine($"{rel}: a symlink, packages behind it cannot be checked");
+                    packageHits++;
+                    continue;
+                }
+
+                if (resolved is null)
+                {
+                    Console.WriteLine($"{rel}: a symlink, packages behind it cannot be checked");
+                    packageHits++;
+                    continue;
+                }
+
+                var targetFull = Path.TrimEndingDirectorySeparator(
+                    Path.GetFullPath(resolved.FullName)
+                );
+                FileAttributes targetAttributes;
+                try
+                {
+                    targetAttributes = File.GetAttributes(targetFull);
+                }
+                catch (Exception exception)
+                    when (exception is FileNotFoundException or DirectoryNotFoundException)
+                {
+                    // Confirmed missing (dangling) target: nothing to scan behind it.
+                    continue;
+                }
+                catch (Exception exception)
+                    when (exception is IOException or UnauthorizedAccessException)
+                {
+                    Console.WriteLine($"{rel}: a symlink, packages behind it cannot be checked");
+                    packageHits++;
+                    continue;
+                }
+
                 if (
-                    entry.Name.Equals("project.assets.json", StringComparison.OrdinalIgnoreCase)
-                    || entry is DirectoryInfo
-                    || Directory.Exists(entry.FullName)
+                    (targetAttributes & FileAttributes.Directory) != 0
+                    && !targetFull.Equals(root, pathComparison)
+                    && !targetFull.StartsWith(rootPrefix, pathComparison)
                 )
                 {
-                    var rel = Path.GetRelativePath(root, entry.FullName).Replace('\\', '/');
                     Console.WriteLine($"{rel}: a symlink, packages behind it cannot be checked");
                     packageHits++;
                 }
@@ -530,11 +588,6 @@ int ScanRestored()
 
             if (entry is DirectoryInfo dir)
             {
-                if (dir.Name.Equals(".git", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
                 stack.Push(dir);
             }
             else if (entry.Name.Equals("project.assets.json", StringComparison.OrdinalIgnoreCase))

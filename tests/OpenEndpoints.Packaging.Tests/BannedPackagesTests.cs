@@ -447,8 +447,9 @@ public sealed class BannedPackagesTests
     [Arguments("src/a.csproj", "..\\build\\deps.xml", "build/deps.xml")]
     [Arguments("a.csproj", "x.props;deps.xml", "deps.xml")]
     [Arguments("a.csproj", "d%65ps.xml", "deps.xml")]
-    // Issue 69: raw "$(" / "*" / "?" are skipped, while literal "$" and escaped "%24"/"%2A"/"%3F" are checked.
+    // Issue 69: literal "$", unclosed "$(", and escaped "%24"/"%2A"/"%3F" are checked.
     [Arguments("a.csproj", "a$b.xml", "a$b.xml")]
+    [Arguments("a.csproj", "a$(b.xml", "a$(b.xml")]
     [Arguments("a.csproj", "a%24(X).xml", "a$(X).xml")]
     // A name that starts with two dots is a file name, not the parent folder.
     [Arguments("a.csproj", "..deps.xml", "..deps.xml")]
@@ -511,7 +512,7 @@ public sealed class BannedPackagesTests
     {
         var repo = Repository(
             ("a.csproj", Project($"<Import Project=\"{import}\" />")),
-            ("deps.xml", Project("""<PackageReference Include="TUnit" Version="1" />"""))
+            ("deps.xml", Project("""<PackageReference Include="FluentAssertions" Version="1" />"""))
         );
         try
         {
@@ -818,11 +819,11 @@ public sealed class BannedPackagesTests
         }
     }
 
-    // A link is not followed and fails closed: two links to the parent folder neither loop nor pass
-    // silently, because a link could hide a banned restored graph outside the repository.
+    // In-repo directory links (including .claude/skills -> ../.agents/skills) are skipped without
+    // following because the walk scans their target folder directly, so they neither loop nor fail.
     [Test]
     [RunOn(OS.Linux | OS.MacOs)]
-    public async Task A_restored_scan_does_not_follow_links_and_fails_closed()
+    public async Task A_restored_scan_does_not_follow_in_repo_links()
     {
         var repo = Repository(
             ("a.csproj", Project("""<PackageReference Include="TUnit" Version="1" />"""))
@@ -830,8 +831,48 @@ public sealed class BannedPackagesTests
         try
         {
             Directory.CreateDirectory(Path.Combine(repo, "a"));
+            Directory.CreateDirectory(Path.Combine(repo, ".agents", "skills"));
+            Directory.CreateDirectory(Path.Combine(repo, ".claude"));
             File.CreateSymbolicLink(Path.Combine(repo, "a", "l1"), "..");
             File.CreateSymbolicLink(Path.Combine(repo, "a", "l2"), "..");
+            File.CreateSymbolicLink(
+                Path.Combine(repo, ".claude", "skills"),
+                "../.agents/skills"
+            );
+            File.WriteAllText(
+                Path.Combine(repo, "project.assets.json"),
+                "{\n  \"libraries\": {\n    \"TUnit/1.0.0\": { \"type\": \"package\" }\n  }\n}\n"
+            );
+
+            var (exit, output, _) = Gate(
+                repo,
+                pattern: null,
+                restored: true,
+                limit: TimeSpan.FromSeconds(60)
+            );
+
+            await Assert.That(exit).IsEqualTo(0);
+            await Assert.That(output).Contains("banned-packages: ok");
+        }
+        finally
+        {
+            RepoRoot.DeleteTempFolder(repo);
+        }
+    }
+
+    // A symlink loop cannot be resolved to an in-repo target and fails closed.
+    [Test]
+    [RunOn(OS.Linux | OS.MacOs)]
+    public async Task A_restored_scan_fails_closed_on_a_symlink_loop()
+    {
+        var repo = Repository(
+            ("a.csproj", Project("""<PackageReference Include="TUnit" Version="1" />"""))
+        );
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(repo, "a"));
+            File.CreateSymbolicLink(Path.Combine(repo, "a", "loop1"), "loop2");
+            File.CreateSymbolicLink(Path.Combine(repo, "a", "loop2"), "loop1");
             File.WriteAllText(
                 Path.Combine(repo, "project.assets.json"),
                 "{\n  \"libraries\": {\n    \"TUnit/1.0.0\": { \"type\": \"package\" }\n  }\n}\n"
@@ -847,11 +888,8 @@ public sealed class BannedPackagesTests
             await Assert.That(exit).IsEqualTo(1);
             await Assert
                 .That(output)
-                .Contains("a/l1: a symlink, packages behind it cannot be checked");
-            await Assert
-                .That(output)
-                .Contains("a/l2: a symlink, packages behind it cannot be checked");
-            await Assert.That(output).Contains("banned-packages: 2 hit(s)");
+                .Contains("a/loop1: a symlink, packages behind it cannot be checked");
+            await Assert.That(output).DoesNotContain("banned-packages: ok");
         }
         finally
         {
