@@ -27,7 +27,7 @@ internal static class CatalogComposer
     )
     {
         var services = new List<CatalogServiceModel>();
-        var seenHubRoots = new Dictionary<string, HubModel>(StringComparer.Ordinal);
+        var seenHubRoots = new HashSet<string>(StringComparer.Ordinal);
         var failed = false;
         foreach (var symbol in Distinct(serviceSymbols))
         {
@@ -58,7 +58,13 @@ internal static class CatalogComposer
                     continue;
                 }
 
-                var hub = HubReader.Read(hubType, compilation, service.Roles, diagnostics);
+                var hub = HubReader.Read(
+                    hubType,
+                    service.Pattern,
+                    compilation,
+                    service.Roles,
+                    diagnostics
+                );
                 if (hub is null)
                 {
                     failed = true;
@@ -70,7 +76,7 @@ internal static class CatalogComposer
                 var rootKey = RoutePatterns.CollisionKey(
                     RoutePatterns.Combine(service.Pattern, hub.Pattern)
                 );
-                if (seenHubRoots.ContainsKey(rootKey))
+                if (!seenHubRoots.Add(rootKey))
                 {
                     diagnostics.Add(
                         OeDiagnostics.Error(
@@ -84,7 +90,6 @@ internal static class CatalogComposer
                     continue;
                 }
 
-                seenHubRoots.Add(rootKey, hub);
                 hubs.Add(hub);
             }
 

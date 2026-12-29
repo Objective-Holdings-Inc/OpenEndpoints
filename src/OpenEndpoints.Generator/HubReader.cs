@@ -25,6 +25,7 @@ internal static class HubReader
 
     internal static HubModel? Read(
         INamedTypeSymbol type,
+        string servicePattern,
         Compilation compilation,
         IReadOnlyList<string>? serviceRoles,
         IList<Diagnostic> diagnostics
@@ -131,10 +132,17 @@ internal static class HubReader
             }
         }
 
+        var strippedPattern = HubGraph.StripSlash(pattern);
         var operations = new List<HubOperationModel>();
         foreach (var nested in HubGraph.NestedOperations(type))
         {
-            var operation = ReadOperation(nested, compilation, diagnostics);
+            var operation = ReadOperation(
+                nested,
+                servicePattern,
+                strippedPattern,
+                compilation,
+                diagnostics
+            );
             if (operation is null)
             {
                 failed = true;
@@ -203,7 +211,6 @@ internal static class HubReader
             return null;
         }
 
-        var strippedPattern = HubGraph.StripSlash(pattern);
         if (!CatalogIds.IsKebab(id))
         {
             diagnostics.Add(
@@ -266,6 +273,8 @@ internal static class HubReader
 
     internal static HubOperationModel? ReadOperation(
         INamedTypeSymbol type,
+        string servicePattern,
+        string hubPattern,
         Compilation compilation,
         IList<Diagnostic> diagnostics
     )
@@ -575,6 +584,8 @@ internal static class HubReader
             !TryPathParameters(
                 type.Name,
                 parameters,
+                servicePattern,
+                hubPattern,
                 strippedPattern,
                 location,
                 diagnostics,
@@ -607,13 +618,38 @@ internal static class HubReader
     private static bool TryPathParameters(
         string typeName,
         ITypeSymbol? parameters,
-        string pattern,
+        string servicePattern,
+        string hubPattern,
+        string operationPattern,
         Location location,
         IList<Diagnostic> diagnostics,
         out IReadOnlyList<HubPathParameter> pathParameters
     )
     {
-        var braces = CatalogIds.BraceNames(pattern);
+        var braces = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var segmentPattern in new[] { servicePattern, hubPattern, operationPattern })
+        {
+            foreach (var brace in CatalogIds.BraceNames(segmentPattern))
+            {
+                if (!seen.Add(brace) || CatalogIds.IsReservedParameterName(brace))
+                {
+                    diagnostics.Add(
+                        OeDiagnostics.Error(
+                            OeDiagnostics.HubOperationMetadataNotConstant,
+                            location,
+                            typeName,
+                            "parameters"
+                        )
+                    );
+                    pathParameters = Array.Empty<HubPathParameter>();
+                    return false;
+                }
+
+                braces.Add(brace);
+            }
+        }
+
         var list = new List<HubPathParameter>(braces.Count);
         if (braces.Count == 0)
         {
@@ -637,20 +673,6 @@ internal static class HubReader
 
         foreach (var brace in braces)
         {
-            if (CatalogIds.IsReservedParameterName(brace))
-            {
-                diagnostics.Add(
-                    OeDiagnostics.Error(
-                        OeDiagnostics.HubOperationMetadataNotConstant,
-                        location,
-                        typeName,
-                        "parameters"
-                    )
-                );
-                pathParameters = Array.Empty<HubPathParameter>();
-                return false;
-            }
-
             var match = ParameterProperty(named, brace);
             if (match is null)
             {

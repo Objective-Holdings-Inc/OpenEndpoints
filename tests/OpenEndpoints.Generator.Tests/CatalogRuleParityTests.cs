@@ -183,6 +183,237 @@ public sealed class CatalogRuleParityTests
     }
 
     [Test]
+    [Arguments("{session}", "items", "get", "Session")]
+    [Arguments("v1", "items/{session}", "get", "Session")]
+    public async Task Reserved_parameter_name_in_service_or_hub_pattern_is_refused_with_OE0031(
+        string servicePattern,
+        string hubPattern,
+        string opPattern,
+        string propName
+    )
+    {
+        var source =
+            "#nullable enable\n"
+            + Snippets.Usings
+            + $$"""
+
+            using System.Runtime.Serialization;
+
+            namespace Probe;
+
+            [DataContract]
+            public sealed record Message
+            {
+                [property: DataMember(Order = 0)]
+                public required string Text { get; init; }
+            }
+
+            public sealed class BadParams
+            {
+                public string {{propName}} { get; init; } = string.Empty;
+            }
+
+            public sealed class ProbeService : ICatalogService
+            {
+                public static string Id => "probe";
+                public static string Pattern => "{{servicePattern}}";
+                public static string Mount => "probe";
+                public static IReadOnlyCollection<Enum>? Roles => null;
+                public static void RegisterHubs()
+                {
+                    ProbeHub.Register();
+                }
+            }
+
+            public sealed class ProbeHub : Hub<ProbeHub>, IHub
+            {
+                public static string Id => "items";
+                public static string Pattern => "{{hubPattern}}";
+                public static IReadOnlyCollection<Enum>? Roles => null;
+
+                public sealed class GetItem : IHubOperation<BadParams, Message, Message>
+                {
+                    public static string Name => "GetItem";
+                    public static string Pattern => "{{opPattern}}";
+                    public static OperationShapes Shape => OperationShapes.Unary;
+                    public static EndpointMethods Method => EndpointMethods.Get;
+                    public static IReadOnlyCollection<string> Transports => ["websocket", "webtransport"];
+                    public static IReadOnlyCollection<HttpStatusCode> Problems => [];
+                }
+            }
+            """;
+
+        var (json, diagnostics, _) = CompilationHost.ComposeCatalog(source);
+
+        await Assert.That(json).IsNull();
+        await Assert.That(diagnostics.Any(static d => d.Id == "OE0031")).IsTrue();
+    }
+
+    [Test]
+    public async Task Duplicate_parameter_name_across_hub_and_operation_patterns_is_refused_with_OE0031()
+    {
+        var source =
+            "#nullable enable\n"
+            + Snippets.Usings
+            + """
+
+            using System.Runtime.Serialization;
+
+            namespace Probe;
+
+            [DataContract]
+            public sealed record Message
+            {
+                [property: DataMember(Order = 0)]
+                public required string Text { get; init; }
+            }
+
+            public sealed class DupParams
+            {
+                public string Id { get; init; } = string.Empty;
+            }
+
+            public sealed class ProbeService : ICatalogService
+            {
+                public static string Id => "probe";
+                public static string Pattern => "v1";
+                public static string Mount => "probe";
+                public static IReadOnlyCollection<Enum>? Roles => null;
+                public static void RegisterHubs()
+                {
+                    ProbeHub.Register();
+                }
+            }
+
+            public sealed class ProbeHub : Hub<ProbeHub>, IHub
+            {
+                public static string Id => "items";
+                public static string Pattern => "items/{id}";
+                public static IReadOnlyCollection<Enum>? Roles => null;
+
+                public sealed class GetItem : IHubOperation<DupParams, Message, Message>
+                {
+                    public static string Name => "GetItem";
+                    public static string Pattern => "detail/{id}";
+                    public static OperationShapes Shape => OperationShapes.Unary;
+                    public static EndpointMethods Method => EndpointMethods.Get;
+                    public static IReadOnlyCollection<string> Transports => ["websocket", "webtransport"];
+                    public static IReadOnlyCollection<HttpStatusCode> Problems => [];
+                }
+            }
+            """;
+
+        var (json, diagnostics, _) = CompilationHost.ComposeCatalog(source);
+
+        await Assert.That(json).IsNull();
+        await Assert.That(diagnostics.Any(static d => d.Id == "OE0031")).IsTrue();
+    }
+
+    [Test]
+    public async Task Cross_service_duplicate_hub_root_paths_with_different_parameter_names_are_refused_with_OE0030()
+    {
+        // Lowercase brace name "noteid" matches CatalogIds.IsPathPattern ([a-z0-9] only).
+        var source =
+            "#nullable enable\n"
+            + Snippets.Usings
+            + """
+
+            using System.Runtime.Serialization;
+
+            namespace Probe;
+
+            [DataContract]
+            public sealed record Message
+            {
+                [property: DataMember(Order = 0)]
+                public required string Text { get; init; }
+            }
+
+            public sealed class FirstParams
+            {
+                public string Id { get; init; } = string.Empty;
+            }
+
+            public sealed class SecondParams
+            {
+                public string Noteid { get; init; } = string.Empty;
+            }
+
+            public sealed class FirstService : ICatalogService
+            {
+                public static string Id => "first-service";
+                public static string Pattern => "v1";
+                public static string Mount => "first";
+                public static IReadOnlyCollection<Enum>? Roles => null;
+                public static void RegisterHubs()
+                {
+                    FirstHub.Register();
+                }
+            }
+
+            public sealed class FirstHub : Hub<FirstHub>, IHub
+            {
+                public static string Id => "first";
+                public static string Pattern => "items/{id}";
+                public static IReadOnlyCollection<Enum>? Roles => null;
+
+                public sealed class Ping : IHubOperation<FirstParams, Message, Message>
+                {
+                    public static string Name => "Ping";
+                    public static string Pattern => "ping";
+                    public static OperationShapes Shape => OperationShapes.Unary;
+                    public static EndpointMethods Method => EndpointMethods.Post;
+                    public static IReadOnlyCollection<string> Transports => ["websocket", "webtransport"];
+                    public static IReadOnlyCollection<HttpStatusCode> Problems => [];
+                }
+            }
+
+            public sealed class SecondService : ICatalogService
+            {
+                public static string Id => "second-service";
+                public static string Pattern => "v1/items";
+                public static string Mount => "second";
+                public static IReadOnlyCollection<Enum>? Roles => null;
+                public static void RegisterHubs()
+                {
+                    SecondHub.Register();
+                }
+            }
+
+            public sealed class SecondHub : Hub<SecondHub>, IHub
+            {
+                public static string Id => "second";
+                public static string Pattern => "{noteid}";
+                public static IReadOnlyCollection<Enum>? Roles => null;
+
+                public sealed class Pong : IHubOperation<SecondParams, Message, Message>
+                {
+                    public static string Name => "Pong";
+                    public static string Pattern => "pong";
+                    public static OperationShapes Shape => OperationShapes.Unary;
+                    public static EndpointMethods Method => EndpointMethods.Post;
+                    public static IReadOnlyCollection<string> Transports => ["websocket", "webtransport"];
+                    public static IReadOnlyCollection<HttpStatusCode> Problems => [];
+                }
+            }
+            """;
+
+        var (json, diagnostics, _) = CompilationHost.ComposeCatalog(source);
+
+        await Assert.That(json).IsNull();
+        await Assert.That(diagnostics.Length).IsEqualTo(1);
+        await Assert.That(diagnostics[0].Id).IsEqualTo("OE0030");
+        var message = diagnostics[0].GetMessage();
+        await Assert.That(message).Contains("Pattern");
+        await Assert
+            .That(
+                message.Contains("FirstHub", StringComparison.Ordinal)
+                    || message.Contains("SecondHub", StringComparison.Ordinal)
+            )
+            .IsTrue();
+    }
+
+    [Test]
     public async Task Pattern_at_8192_code_points_is_allowed_and_8193_is_refused()
     {
         var atLimit = new string('a', CatalogIds.MAX_PATTERN_CODE_POINTS);
