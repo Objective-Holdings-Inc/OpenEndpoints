@@ -12,7 +12,8 @@ internal static class OperationBuilder
     internal static OperationModel Build(
         EndpointModel endpoint,
         string composedPattern,
-        SchemaWalker schemas
+        SchemaWalker schemas,
+        List<Diagnostic>? diagnostics = null
     )
     {
         var routeParameters = new List<RouteParameter>();
@@ -28,6 +29,23 @@ internal static class OperationBuilder
                 endpoint.Request is not null && endpoint.UsesParameters
                     ? FindProperty(endpoint.Request, route.Name)
                     : null;
+            if (
+                diagnostics is not null
+                && member is not null
+                && !RuntimeComposer.IsBindableParameterType(member.Type)
+            )
+            {
+                diagnostics.Add(
+                    OeDiagnostics.Error(
+                        OeDiagnostics.ParameterNotBindable,
+                        member.Locations.Length == 0 ? endpoint.Location : member.Locations[0],
+                        endpoint.Type.Name,
+                        member.Name,
+                        member.Type.ToDisplayString()
+                    )
+                );
+            }
+
             var schema = member is null
                 ? SchemaForConstraint(route.Constraint)
                 : schemas
@@ -62,6 +80,24 @@ internal static class OperationBuilder
                     }
 
                     var location = FromLocation(member, out var name);
+                    if (
+                        diagnostics is not null
+                        && !RuntimeComposer.IsBindableParameterType(member.Type)
+                    )
+                    {
+                        diagnostics.Add(
+                            OeDiagnostics.Error(
+                                OeDiagnostics.ParameterNotBindable,
+                                member.Locations.Length == 0
+                                    ? endpoint.Location
+                                    : member.Locations[0],
+                                endpoint.Type.Name,
+                                member.Name,
+                                member.Type.ToDisplayString()
+                            )
+                        );
+                    }
+
                     var schema = schemas.Reference(
                         member.Type,
                         member.Locations.Length == 0 ? endpoint.Location : member.Locations[0]

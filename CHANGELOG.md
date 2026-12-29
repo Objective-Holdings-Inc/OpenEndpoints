@@ -5,6 +5,10 @@ release train of OpenTransport.NET.
 
 ## Unreleased
 
+### Changed (breaking)
+
+- `OE0301` (`parameter-not-bindable`) is now reported for unbindable route, query, and header members (`Uri`, `DateTime`, `TimeSpan`, `char`, collections, etc.) even when `OpenEndpointsRuntime` is off (reported once per endpoint member; OpenEndpoints#40).
+
 ### Changed (license)
 
 - The repository is licensed under the Objective Holdings Source-Available License 1.0 (`LICENSE.md`); it replaces the

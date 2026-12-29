@@ -41,9 +41,16 @@ internal static class DocumentComposer
         var diagnostics = new List<Diagnostic>();
         var schemas = new SchemaWalker(diagnostics, options);
         var operations = new List<OperationModel>();
+        var checkedEndpoints = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
         foreach (var route in graph.Routes)
         {
-            operations.Add(OperationBuilder.Build(route.Endpoint, route.Pattern, schemas));
+            var routeDiagnostics =
+                !options.RuntimeEnabled && checkedEndpoints.Add(route.Endpoint.Type)
+                    ? diagnostics
+                    : null;
+            operations.Add(
+                OperationBuilder.Build(route.Endpoint, route.Pattern, schemas, routeDiagnostics)
+            );
         }
 
         var keys = new HashSet<string>(StringComparer.Ordinal);

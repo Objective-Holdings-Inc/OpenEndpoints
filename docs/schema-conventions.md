@@ -70,8 +70,8 @@ Every scalar is its OpenTransport kind, and its schema is that kind's `openapi.s
 
 A `Uri` is a member of a body, a response or a hub frame, alone, nullable or as a list item. It is never a hub
 operation path parameter (`OE0039`, OT-CAT-062: a `uri` holds `/`, `?`, `#` and `:`), a map key (`OTS0026`) or a client
-default (`OTS0036`). With `OpenEndpointsRuntime` on it is also never a route, query, header or form parameter
-(`OE0301`).
+default (`OTS0036`). It is also never a route, query or header parameter (`OE0301`, whenever `OpenEndpointsDocument` or
+`OpenEndpointsRuntime` is on), and with `OpenEndpointsRuntime` on never a form parameter either.
 
 `decimal128` has one REST form: a JSON number. The schema is `type: number` (nullable: `["number","null"]`) with no
 string alternative, a quoted text such as `"1.50"` is not a form of the kind, and the reader refuses it (spec vector `decimal128.refuse.text.quoted`). A route, query,

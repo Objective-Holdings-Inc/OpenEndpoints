@@ -560,6 +560,26 @@ internal static class RuntimeComposer
         return true;
     }
 
+    /// <summary>
+    /// Whether <paramref name="type"/> (or the inner type of <see cref="Nullable{T}"/>) has a
+    /// wire-text parameter binding (route, query, header; and form when
+    /// <c>OpenEndpointsRuntime</c> is on). Shared with <see cref="OperationBuilder"/> so
+    /// <c>OE0301</c> is reported even when <c>OpenEndpointsRuntime</c> is off.
+    /// </summary>
+    internal static bool IsBindableParameterType(ITypeSymbol type)
+    {
+        var core = type
+            is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nv
+            ? nv.TypeArguments[0]
+            : type;
+        return core.SpecialType == SpecialType.System_String
+            || core is INamedTypeSymbol { TypeKind: TypeKind.Enum }
+            || WireTextReader(core) is not null
+            || core.SpecialType == SpecialType.System_Decimal
+            || core.SpecialType == SpecialType.System_Boolean
+            || core.ToDisplayString() == "System.Guid";
+    }
+
     private static bool WriteValue(
         Code file,
         IPropertySymbol property,
@@ -570,6 +590,11 @@ internal static class RuntimeComposer
     )
     {
         var type = property.Type;
+        if (!IsBindableParameterType(type))
+        {
+            return false;
+        }
+
         var nullableValue = type
             is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nv
             ? nv.TypeArguments[0]
