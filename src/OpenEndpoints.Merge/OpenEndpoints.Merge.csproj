@@ -26,6 +26,14 @@
     />
   </ItemGroup>
   <ItemGroup>
+    <None
+      Include="$(MSBuildThisFileDirectory)../../THIRD-PARTY-NOTICES.md"
+      Pack="true"
+      PackagePath="\"
+      Visible="false"
+    />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="OpenEndpoints.Merge.Build" />
     <InternalsVisibleTo Include="OpenEndpoints.Merge.Tests" />
     <InternalsVisibleTo Include="OpenEndpoints.Packaging.Tests" />

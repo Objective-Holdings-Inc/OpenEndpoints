@@ -166,8 +166,8 @@ public sealed class CrossKindDedupeTests
             .IsTrue();
     }
 
-    // OT-CAT-022 / #75: EntityLinker's MapCatalogType refuses a catalog member type expression
-    // that nests more than 130 syntactic levels with OEM1120 instead of recursing unboundedly.
+    // OT-CAT-022 / #75: through MergeEngine the shared validator refuses a catalog member type
+    // expression that nests more than 130 syntactic levels with OEM1120 at /types/0/members/0/type.
     [Test]
     public async Task A_catalog_member_type_over_130_syntactic_levels_is_refused_with_OEM1120()
     {
@@ -190,6 +190,36 @@ public sealed class CrossKindDedupeTests
         );
         await Assert.That(refusal.Location).IsEqualTo("/types/0/members/0/type");
         await Assert.That(result.Report.EntityLinks.Count).IsEqualTo(0);
+    }
+
+    // Direct guard test for EntityLinker.Link's own OEM1120 branch (when called directly without
+    // the shared validator running first).
+    [Test]
+    public async Task EntityLinker_Link_refuses_invalid_catalog_member_type_with_OEM1120()
+    {
+        var openApi = System
+            .Text.Json.Nodes.JsonNode.Parse(
+                """
+                {"openapi":"3.2.0","info":{"title":"Orders","version":"1.0.0"},"paths":{},"components":{"schemas":{"Item":{"type":"object","properties":{"id":{"type":"integer"}}}}}}
+                """
+            )!
+            .AsObject();
+        var overLimit =
+            string.Concat(Enumerable.Repeat("nullable<list<", 65)) + "int32" + new string('>', 130);
+        var catalog = System
+            .Text.Json.Nodes.JsonNode.Parse(
+                $$"""
+                {"format":"1.0","info":{"title":"Orders","version":"1.0"},"types":[{"name":"Item","entry":"object","members":[{"name":"id","type":"{{overLimit}}","position":0}]}],"services":[]}
+                """
+            )!
+            .AsObject();
+        var diagnostics = new List<MergeDiagnostic>();
+
+        var links = OpenEndpoints.Merge.CrossKind.EntityLinker.Link(openApi, catalog, diagnostics);
+
+        await Assert.That(links.Count).IsEqualTo(0);
+        var refusal = diagnostics.Single(static d => d.Code == OemCodes.InvalidCatalog);
+        await Assert.That(refusal.Location).IsEqualTo("/types/0");
     }
 
     // Boundary of OT-CAT-022 on unclosed prefixes: 130 unclosed list< is refused by the guard.

@@ -26,7 +26,7 @@
     <OpenTransportSerializationVersion Condition="'$(OpenTransportSerializationVersion)' == ''"
       >0.0.0-local.$(OpenTransportNetPinnedCommitShort)</OpenTransportSerializationVersion>
     <!-- Independent pin for OpenTransport.Validation (spec repo, >= 9e507fe for catalog 1.1). -->
-    <OpenTransportValidationSpecCommit>2ae0d9ff2bcf1da04d477e2ed831253d636cac7a</OpenTransportValidationSpecCommit>
+    <OpenTransportValidationSpecCommit>6e02294752766475c5490d1d0fd0b4c97d57b2de</OpenTransportValidationSpecCommit>
     <OpenTransportValidationSpecCommitShort
       Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(OpenTransportValidationSpecCommit)', '^[0-9a-f]{40}$'))"
       >$(OpenTransportValidationSpecCommit.Substring(0, 12))</OpenTransportValidationSpecCommitShort>

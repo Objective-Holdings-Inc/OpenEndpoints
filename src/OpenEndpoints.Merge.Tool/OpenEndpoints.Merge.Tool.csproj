@@ -23,6 +23,14 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
+    <None
+      Include="$(MSBuildThisFileDirectory)../../THIRD-PARTY-NOTICES.md"
+      Pack="true"
+      PackagePath="\"
+      Visible="false"
+    />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../OpenEndpoints.Merge/OpenEndpoints.Merge.csproj" />
   </ItemGroup>
 </Project>

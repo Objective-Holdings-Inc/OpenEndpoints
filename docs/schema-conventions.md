@@ -106,7 +106,9 @@ follows `System.Text.Json`.
 
 The 2020-12 `$ref` plus `$defs` binding form is not the primary emitted form. A test proves the
 expanded schema and the template-plus-binding form accept and reject the same instances. The tests
-validate with Corvus.Text.Json.Validator (Apache-2.0, pinned to one version, test-only): JSON Schema
+validate with Corvus.Text.Json.Validator (Apache-2.0, pinned to one version; also a transitive
+runtime dependency of `OpenEndpoints.Merge` and `OpenEndpoints.Merge.Tool` via
+`OpenTransport.Validation`, DESIGN-LOCK D4 amended 2026-12-29 for OpenEndpoints#30): JSON Schema
 2020-12 with `format` as an annotation and ECMA-262 patterns, where `$` is the end of the text. It
 keeps every compiled schema in a process-wide cache keyed by the canonical URI, so
 `tests/Shared/CompiledSchema.cs` compiles each schema under a URI of its own and hands a schema that
