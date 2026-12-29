@@ -22,22 +22,26 @@ You may obtain a copy of the License at
 - Copyright: The OpenAPI Initiative
 - Licence: Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0>)
 
-## Corvus.Text.Json.Validator (merge runtime via OpenTransport.Validation, and generator/merge tests)
+## Corvus.Text.Json, Corvus.Regex.Ecma262, NodaTime (runtime via OpenTransport.Validation) and Corvus.Text.Json.Validator (tests)
 
-- Packages: `Corvus.Text.Json.Validator` 5.8.14, with `Corvus.Text.Json` 5.8.14,
-  `Corvus.Regex.Ecma262` 1.0.15 and `NodaTime` 3.3.1. Referenced directly by
-  `tests/OpenEndpoints.Generator.Tests` and `tests/OpenEndpoints.Merge.Tests`, and carried
-  transitively by `OpenEndpoints.Merge` (and therefore `OpenEndpoints.Merge.Tool` when packed)
-  through `OpenTransport.Validation` (DESIGN-LOCK D4, amended 2026-12-29 for OpenEndpoints#30).
-  The packed tool's exact contents have not yet been inspected during the Ubuntu build hold.
+- Runtime packages carried transitively by `OpenEndpoints.Merge` (and therefore
+  `OpenEndpoints.Merge.Tool` when packed) through `OpenTransport.Validation` (DESIGN-LOCK D4,
+  amended 2026-12-29 for OpenEndpoints#30): `Corvus.Text.Json` 5.8.14,
+  `Corvus.Regex.Ecma262` 1.0.15 and `NodaTime` 3.3.1.
+- Test-only package referenced by `tests/OpenEndpoints.Generator.Tests` and
+  `tests/OpenEndpoints.Merge.Tests`: `Corvus.Text.Json.Validator` 5.8.14 (depends on
+  `Corvus.Text.Json`).
+- The packed tool's exact contents have not yet been inspected during the Ubuntu build hold.
 - Sources: <https://github.com/corvus-dotnet/Corvus.JsonSchema>,
   <https://github.com/corvus-dotnet/Corvus.Regex.Ecma262> and <https://github.com/nodatime/nodatime>
 - Copyright of `Corvus.Text.Json.Validator`, `Corvus.Text.Json` and `Corvus.Regex.Ecma262`: Endjin
   Limited (package metadata: "Copyright (c) Endjin Limited 2023")
 - Copyright of `NodaTime`: its authors (package metadata: Jon Skeet); <https://nodatime.org/>
-- Licence of all four packages: Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0>).
-  The `Corvus.Text.Json` package (not the validator package) carries a `THIRD-PARTY-NOTICES.txt` that
-  lists tables under the Unicode License V3 and tables derived from regress (MIT or Apache-2.0).
+- Licence of all four packages: Apache License 2.0 (`src/licenses/Apache-2.0.txt`, packed under
+  `licenses/`). `Corvus.Text.Json` 5.8.14 carries a `THIRD-PARTY-NOTICES.txt` listing tables under
+  the Unicode License V3 and tables derived from regress (MIT or Apache-2.0); those texts are
+  copied verbatim into `src/licenses/Corvus.Text.Json-THIRD-PARTY-NOTICES.txt`,
+  `src/licenses/Unicode-3.0.txt` and `src/licenses/MIT-regress.txt` and packed under `licenses/`.
 
 ## Karpathy guidelines (agent skill)
 

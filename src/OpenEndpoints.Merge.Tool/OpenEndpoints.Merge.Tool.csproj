@@ -29,6 +29,7 @@
       PackagePath="\"
       Visible="false"
     />
+    <None Include="..\licenses\*.txt" Pack="true" PackagePath="licenses" Visible="false" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../OpenEndpoints.Merge/OpenEndpoints.Merge.csproj" />

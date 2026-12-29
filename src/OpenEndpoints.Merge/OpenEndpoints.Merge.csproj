@@ -32,6 +32,7 @@
       PackagePath="\"
       Visible="false"
     />
+    <None Include="..\licenses\*.txt" Pack="true" PackagePath="licenses" Visible="false" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="OpenEndpoints.Merge.Build" />
