@@ -11,10 +11,10 @@
 //    case-insensitive): a PackageReference, PackageVersion, GlobalPackageReference or PackageDownload whose
 //    Include or Update names, alone or in a ';' list, an id equal to or starting with a banned id (after the
 //    "%XX" unescaping MSBuild applies) fails. A DTD is refused, never expanded. Not found: an id that an
-//    MSBuild property builds ("Fluent$(X)"), a file that a project imports by a `$(...)` property expression
-//    or an unescaped `*` or `?` wildcard when it does not match a literal tracked path (an unclosed `$(` is
-//    treated as literal text by MSBuild and is checked as a literal tracked path; literal `$`, `%24`, `%2A`
-//    and `%3F` are checked), a
+//    MSBuild property builds ("Fluent$(X)"), a file that a project imports by a closed `$(...)` property
+//    expression or an unescaped `*` or `?` wildcard when it does not match a literal tracked path (an unclosed
+//    `$(` is treated as literal text by MSBuild, checked as a tracked path, and fails closed when it names an
+//    existing untracked file; literal `$`, `%24`, `%2A` and `%3F` are checked), a
 //    package that only a dependency pulls in (see --restored), and the case of the "#:package" keyword (C#
 //    directives are case-sensitive). A file of another extension that a project imports by a literal
 //    relative path (each entry of a ";" list, "%XX" unescaped, a backslash read as a slash, every letter case
@@ -372,8 +372,9 @@ void ScanProject(string name)
 
 void FollowImport(string importer, int line, string rawTarget)
 {
+    var openProperty = rawTarget.IndexOf("$(", StringComparison.Ordinal);
     var hasExpressionOrWildcard =
-        rawTarget.Contains("$(", StringComparison.Ordinal)
+        (openProperty >= 0 && rawTarget.IndexOf(')', openProperty + 2) >= 0)
         || rawTarget.Contains('*', StringComparison.Ordinal)
         || rawTarget.Contains('?', StringComparison.Ordinal);
 

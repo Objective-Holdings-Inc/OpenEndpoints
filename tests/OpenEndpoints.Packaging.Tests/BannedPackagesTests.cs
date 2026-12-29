@@ -625,6 +625,30 @@ public sealed class BannedPackagesTests
         }
     }
 
+    // MSBuild treats an unclosed "$(" as literal text, so an existing untracked file with that name fails closed.
+    [Test]
+    public async Task An_import_with_an_unclosed_property_of_an_untracked_file_fails()
+    {
+        var repo = Repository(("a.csproj", Project("""<Import Project="a$(b.xml" />""")));
+        File.WriteAllText(
+            Path.Combine(repo, "a$(b.xml"),
+            Project("""<PackageReference Include="FluentAssertions" Version="1" />""")
+        );
+        try
+        {
+            var (exit, output, _) = Gate(repo, NO_TERM);
+
+            await Assert.That(exit).IsEqualTo(1);
+            await Assert
+                .That(output)
+                .Contains("a.csproj:3: imports a$(b.xml, which is not a tracked regular file");
+        }
+        finally
+        {
+            RepoRoot.DeleteTempFolder(repo);
+        }
+    }
+
     // MSBuild turns "%FF" into the one character U+00FF; a UTF-8 reading would leave it as it is.
     [Test]
     [RunOn(OS.Linux)]
