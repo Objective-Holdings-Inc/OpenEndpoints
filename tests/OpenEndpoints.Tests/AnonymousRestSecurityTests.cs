@@ -87,7 +87,41 @@ public sealed class AnonymousRestSecurityTests
         using var gated = await client.GetAsync("/gated", cancellationToken);
 
         await Assert.That(anonymous.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(anonymous.Headers.CacheControl?.NoStore).IsTrue();
         await Assert.That(gated.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(gated.Headers.CacheControl?.NoStore).IsTrue();
+    }
+
+    [Test]
+    public async Task An_authenticated_problem_response_carries_CacheControl_no_store(
+        CancellationToken cancellationToken = default
+    )
+    {
+        await using var app = await StartAsync(
+            static authentication =>
+            {
+                authentication.Services.Configure<AuthenticationOptions>(static options =>
+                    options.DefaultScheme = SCHEME
+                );
+                authentication.AddScheme<AuthenticationSchemeOptions, GoodTokenHandler>(
+                    SCHEME,
+                    null
+                );
+            },
+            static app => ProblemEndpoint.Register(app),
+            cancellationToken
+        );
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/problem");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "good");
+
+        using var problem = await client.SendAsync(request, cancellationToken);
+        using var unauthenticated = await client.GetAsync("/anonymous", cancellationToken);
+
+        await Assert.That((int)problem.StatusCode).IsEqualTo(StatusCodes.Status422UnprocessableEntity);
+        await Assert.That(problem.Headers.CacheControl?.NoStore).IsTrue();
+        await Assert.That(unauthenticated.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(unauthenticated.Headers.CacheControl?.NoStore ?? false).IsFalse();
     }
 
     // OT-SES-830: a header that is present is judged on an anonymous operation too. These cases run
@@ -418,6 +452,7 @@ public sealed class AnonymousRestSecurityTests
         builder.Services.AddOpenEndpointsCore();
         builder.Services.AddScoped<AnonymousEndpoint>();
         builder.Services.AddScoped<GatedEndpoint>();
+        builder.Services.AddScoped<ProblemEndpoint>();
 
         var app = builder.Build();
         if (authenticate is not null)
@@ -474,6 +509,21 @@ file sealed class GeneratedAnonymousEndpoint
     public override ValueTask<EndpointResult<Pong>> HandleAsync(
         CancellationToken cancellationToken
     ) => ValueTask.FromResult<EndpointResult<Pong>>(new Pong { Name = "generated" });
+}
+
+file sealed class ProblemEndpoint : ResponseEndpoint<ProblemEndpoint, Pong>, IEndpoint
+{
+    public static string Pattern => "/problem";
+    public static EndpointMethods Method => EndpointMethods.Get;
+    public static string Name => nameof(ProblemEndpoint);
+    public static string DisplayName => "Problem";
+    public static string Description => "Always returns 422.";
+    public static IReadOnlyCollection<HttpStatusCode> Problems => [HttpStatusCode.UnprocessableEntity];
+    public static IReadOnlyCollection<Enum>? Roles => null;
+
+    public override ValueTask<EndpointResult<Pong>> HandleAsync(
+        CancellationToken cancellationToken
+    ) => ValueTask.FromResult<EndpointResult<Pong>>(new OpenEndpoints.Abstractions.UnprocessableEntity("bad"));
 }
 
 file sealed class GatedEndpoint : ResponseEndpoint<GatedEndpoint, Pong>, IEndpoint

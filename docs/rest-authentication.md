@@ -73,4 +73,7 @@ here are the host's authorization middleware (a request to an endpoint with role
 the spec refuses and too few roles is answered 403, not 401) and anything the host puts in front of the
 endpoint (a rate limiter's 429, a cache that serves a stored answer for a request with an `Authorization`
 header). A host that wants the spec's order places its own credential check ahead of `UseAuthorization`.
-The 401 the gate writes carries `Cache-Control: no-store` (OT-SES-833).
+Every response from the endpoint to a request carrying an `Authorization` header (200 responses,
+problem responses, and the gate's 401) carries `Cache-Control: no-store` (OT-SES-833). Responses
+written before the endpoint runs (the host's own challenge 401, forbid 403, or rate-limit 429) never
+reach the gate, so the host must set `Cache-Control: no-store` on them.
