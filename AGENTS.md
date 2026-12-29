@@ -80,8 +80,8 @@ clean-ups nobody requested, never the fixing of a finding.
     warnings as errors.
 13. **No product, tenant or personal names** in files, tests or commit messages
     (`dotnet Scripts/BannedTerms.cs`; the pattern comes from `OE_BANNED_TERMS`).
-14. **Commit identity.** Author and committer email is `noreply@objective.holdings` (name
-    unchanged), set repo-locally with `git config user.email noreply@objective.holdings` before
+14. **Commit identity.** Author and committer email is `noreply@git.objective.holdings` (name
+    unchanged), set repo-locally with `git config user.email noreply@git.objective.holdings` before
     the first commit. No personal address appears in a commit or a file.
 15. **No commercial or community-licensed test dependencies** (for example `FluentAssertions`) in
     any Objective-Holdings repository; `dotnet Scripts/BannedTerms.cs --packages-only` fails on a

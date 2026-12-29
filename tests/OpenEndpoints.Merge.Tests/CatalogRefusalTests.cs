@@ -30,10 +30,10 @@ public sealed class CatalogRefusalTests
     [Arguments("1.\u0660")] // schema.format-with-a-non-ascii-digit
     [Arguments("1.")]
     [Arguments("1")]
-    [Arguments("1.1")]
     [Arguments("1.01")]
+    [Arguments("1.2")]
     [Arguments("2.0")]
-    public async Task A_format_other_than_exactly_1_0_is_refused(string format)
+    public async Task A_format_other_than_1_0_or_1_1_is_refused(string format)
     {
         var catalog = Catalog("orders", mount: null);
         catalog["format"] = format;
@@ -45,6 +45,119 @@ public sealed class CatalogRefusalTests
             d.Code == OemCodes.CatalogFormat
         );
         await Assert.That(refusal.Location).IsEqualTo("/format");
+    }
+
+    [Test]
+    [Arguments("contracts")]
+    [Arguments("Contracts.items")]
+    [Arguments("Contracts.")]
+    [Arguments(".Contracts")]
+    [Arguments("Contracts..Items")]
+    [Arguments("Contracts.Items\n")]
+    [Arguments("")]
+    public async Task A_format_1_1_namespace_outside_the_grammar_is_refused(string ns)
+    {
+        var catalog = Catalog("orders", mount: null);
+        catalog["format"] = "1.1";
+        catalog["types"] = new JsonArray(
+            new JsonObject
+            {
+                ["namespace"] = ns,
+                ["name"] = "Item",
+                ["entry"] = "object",
+                ["members"] = new JsonArray(),
+            }
+        );
+
+        var result = Merge(catalog);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert
+            .That(
+                result.Report.Diagnostics.Any(static d =>
+                    d.Code == OemCodes.InvalidCatalog && d.Location == "/types/0/namespace"
+                )
+            )
+            .IsTrue();
+    }
+
+    [Test]
+    public async Task A_format_1_0_type_with_namespace_is_refused()
+    {
+        var catalog = Catalog("orders", mount: null);
+        catalog["types"] = new JsonArray(
+            new JsonObject
+            {
+                ["namespace"] = "Contracts.Orders",
+                ["name"] = "Item",
+                ["entry"] = "object",
+                ["members"] = new JsonArray(),
+            }
+        );
+
+        var result = Merge(catalog);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert
+            .That(
+                result.Report.Diagnostics.Any(static d =>
+                    d.Code == OemCodes.InvalidCatalog && d.Location == "/types/0/namespace"
+                )
+            )
+            .IsTrue();
+    }
+
+    [Test]
+    public async Task A_format_1_1_type_without_namespace_is_refused()
+    {
+        var catalog = Catalog("orders", mount: null);
+        catalog["format"] = "1.1";
+        catalog["types"] = new JsonArray(
+            new JsonObject
+            {
+                ["name"] = "Item",
+                ["entry"] = "object",
+                ["members"] = new JsonArray(),
+            }
+        );
+
+        var result = Merge(catalog);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert
+            .That(
+                result.Report.Diagnostics.Any(static d =>
+                    d.Code == OemCodes.InvalidCatalog && d.Location == "/types/0/namespace"
+                )
+            )
+            .IsTrue();
+    }
+
+    [Test]
+    public async Task A_format_1_1_type_with_dotted_name_is_refused()
+    {
+        var catalog = Catalog("orders", mount: null);
+        catalog["format"] = "1.1";
+        catalog["types"] = new JsonArray(
+            new JsonObject
+            {
+                ["namespace"] = "Contracts.Orders",
+                ["name"] = "Sub.Item",
+                ["entry"] = "object",
+                ["members"] = new JsonArray(),
+            }
+        );
+
+        var result = Merge(catalog);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert
+            .That(
+                result.Report.Diagnostics.Any(static d =>
+                    d.Code == OemCodes.InvalidCatalog && d.Location == "/types/0/name"
+                )
+            )
+            .IsTrue();
     }
 
     [Test]

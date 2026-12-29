@@ -24,16 +24,45 @@ internal static class CatalogMerger
             return null;
         }
 
-        var types = new Dictionary<string, MergedEntry>(StringComparer.Ordinal);
-        var typesByUpper = new Dictionary<string, (string Name, string Service)>(
+        var mergedFormat = JsonTree.GetString(catalogs[0].Catalog!, "format")
+            ?? OpenTransportDocumentKind.FormatMajorMinor;
+        var isFormat11 = string.Equals(
+            mergedFormat,
+            OpenTransportDocumentKind.FORMAT_11,
+            StringComparison.Ordinal
+        );
+        var types = new Dictionary<(string Namespace, string Name), MergedEntry>(
+            TypeKeyComparer.Instance
+        );
+        var typesByUpper = new Dictionary<
+            (string Namespace, string Name),
+            (string Name, string Service)
+        >(TypeKeyComparer.Instance);
+        var namespacesByUpper = new Dictionary<
+            string,
+            (string Spelling, string Service, int Fragment)
+        >(StringComparer.Ordinal);
+        var reportedNamespaceSpellings = new HashSet<string>(StringComparer.Ordinal);
+        var typeQualifiedUpper = new Dictionary<
+            string,
+            (string Qualified, string Service, int Fragment, int Index)
+        >(StringComparer.Ordinal);
+        var simpleNamesByFragment = new Dictionary<string, (int Fragment, string Service)>(
             StringComparer.Ordinal
         );
+        var typeParametersByType =
+            new List<(int Fragment, int Index, string Service, IReadOnlyList<string> Parameters)>();
         var services = new Dictionary<string, MergedEntry>(StringComparer.Ordinal);
         var mountRoutes = new Dictionary<string, (string Service, string Source, int Index)>(
             StringComparer.Ordinal
         );
         var restPaths = new RestPathTrieNode();
         var closedUses = new SortedSet<string>(StringComparer.Ordinal);
+        var formatConflicts = new DiagnosticCap(
+            diagnostics,
+            OemCodes.CatalogFormat,
+            "catalog format mismatch"
+        );
         var typeConflicts = new DiagnosticCap(
             diagnostics,
             OemCodes.CatalogTypeConflict,
@@ -64,12 +93,43 @@ internal static class CatalogMerger
         {
             var document = catalogs[fragment];
             var catalog = document.Catalog!;
+            var format = JsonTree.GetString(catalog, "format")
+                ?? OpenTransportDocumentKind.FormatMajorMinor;
+            if (!string.Equals(format, mergedFormat, StringComparison.Ordinal))
+            {
+                if (formatConflicts.IsFull)
+                {
+                    formatConflicts.CountOnly();
+                }
+                else
+                {
+                    formatConflicts.Record(
+                        new MergeDiagnostic(
+                            OemCodes.CatalogFormat,
+                            MergeSeverity.Error,
+                            Fragment(fragment) + "/format",
+                            $"Catalog format {CatalogSchema.Shown(format)} differs from fragment 0 format {CatalogSchema.Shown(mergedFormat)} (OT-CAT-090).",
+                            catalogs[0].ServiceId,
+                            document.ServiceId
+                        )
+                    );
+                }
+
+                continue;
+            }
+
             MergeTypes(
                 catalog,
                 document.ServiceId,
                 fragment,
+                isFormat11,
                 types,
                 typesByUpper,
+                namespacesByUpper,
+                reportedNamespaceSpellings,
+                typeQualifiedUpper,
+                simpleNamesByFragment,
+                typeParametersByType,
                 typeConflicts,
                 caseConflicts
             );
@@ -93,8 +153,20 @@ internal static class CatalogMerger
             }
         }
 
+        if (isFormat11)
+        {
+            CheckTypeNameVsNamespaceCollisions(
+                typeQualifiedUpper,
+                namespacesByUpper,
+                caseConflicts
+            );
+        }
+
+        CheckParameterShadowsType(simpleNamesByFragment, typeParametersByType, caseConflicts);
+
         CheckMountsAgainstRestPaths(mountRoutes, restPaths, mountConflicts);
 
+        formatConflicts.Close();
         typeConflicts.Close();
         serviceConflicts.Close();
         caseConflicts.Close();
@@ -102,9 +174,13 @@ internal static class CatalogMerger
         mountConflicts.Close();
 
         var typesArray = new JsonArray();
-        foreach (var name in types.Keys.OrderBy(static n => n, StringComparer.Ordinal))
+        foreach (
+            var key in types
+                .Keys.OrderBy(static k => k.Namespace, StringComparer.Ordinal)
+                .ThenBy(static k => k.Name, StringComparer.Ordinal)
+        )
         {
-            JsonTree.Add(typesArray, types[name].Node);
+            JsonTree.Add(typesArray, types[key].Node);
         }
 
         var servicesArray = new JsonArray();
@@ -115,7 +191,7 @@ internal static class CatalogMerger
 
         var merged = new JsonObject
         {
-            ["format"] = OpenTransportDocumentKind.FormatMajorMinor,
+            ["format"] = mergedFormat,
             ["info"] = new JsonObject
             {
                 ["title"] = options.Title,
@@ -151,12 +227,41 @@ internal static class CatalogMerger
         public string? DiffPrefix { get; set; }
     }
 
+    private sealed class TypeKeyComparer : IEqualityComparer<(string Namespace, string Name)>
+    {
+        public static readonly TypeKeyComparer Instance = new();
+
+        public bool Equals((string Namespace, string Name) x, (string Namespace, string Name) y) =>
+            string.Equals(x.Namespace, y.Namespace, StringComparison.Ordinal)
+            && string.Equals(x.Name, y.Name, StringComparison.Ordinal);
+
+        public int GetHashCode((string Namespace, string Name) obj) =>
+            HashCode.Combine(
+                StringComparer.Ordinal.GetHashCode(obj.Namespace),
+                StringComparer.Ordinal.GetHashCode(obj.Name)
+            );
+    }
+
     private static void MergeTypes(
         JsonObject catalog,
         string serviceId,
         int fragment,
-        Dictionary<string, MergedEntry> types,
-        Dictionary<string, (string Name, string Service)> typesByUpper,
+        bool isFormat11,
+        Dictionary<(string Namespace, string Name), MergedEntry> types,
+        Dictionary<(string Namespace, string Name), (string Name, string Service)> typesByUpper,
+        Dictionary<string, (string Spelling, string Service, int Fragment)> namespacesByUpper,
+        HashSet<string> reportedNamespaceSpellings,
+        Dictionary<
+            string,
+            (string Qualified, string Service, int Fragment, int Index)
+        > typeQualifiedUpper,
+        Dictionary<string, (int Fragment, string Service)> simpleNamesByFragment,
+        List<(
+            int Fragment,
+            int Index,
+            string Service,
+            IReadOnlyList<string> Parameters
+        )> typeParametersByType,
         DiagnosticCap typeConflicts,
         DiagnosticCap caseConflicts
     )
@@ -166,44 +271,89 @@ internal static class CatalogMerger
         for (var i = 0; i < array.Count; i++)
         {
             var type = array[i]!.AsObject();
+            var ns = isFormat11 ? type["namespace"]!.GetValue<string>() : string.Empty;
             var name = type["name"]!.GetValue<string>();
+            var displayName = isFormat11 ? ns + "." + name : name;
 
-            var folded = AsciiUpper(name);
-            if (typesByUpper.TryGetValue(folded, out var first))
+            simpleNamesByFragment.TryAdd(name, (fragment, serviceId));
+            var key = (ns, name);
+            var isFirstDeclaration = !types.ContainsKey(key);
+            if (isFirstDeclaration)
             {
-                if (!string.Equals(first.Name, name, StringComparison.Ordinal))
+                if (JsonTree.GetArray(type, "parameters") is { Count: > 0 } parametersArray)
                 {
-                    if (caseConflicts.IsFull)
+                    var parameters = new List<string>(parametersArray.Count);
+                    foreach (var param in parametersArray)
                     {
-                        caseConflicts.CountOnly();
+                        if (param is JsonValue pv && pv.TryGetValue<string>(out var paramName))
+                        {
+                            parameters.Add(paramName);
+                        }
                     }
-                    else
+
+                    if (parameters.Count > 0)
                     {
-                        caseConflicts.Record(
-                            new MergeDiagnostic(
-                                OemCodes.IdGrammar,
-                                MergeSeverity.Error,
-                                Fragment(fragment)
-                                    + "/types/"
-                                    + i.ToString(CultureInfo.InvariantCulture)
-                                    + "/name",
-                                $"Type name '{DiagnosticText.Bounded(name)}' collides in ASCII case with '{DiagnosticText.Bounded(first.Name)}'.",
-                                first.Service,
-                                serviceId
-                            )
-                        );
+                        typeParametersByType.Add((fragment, i, serviceId, parameters));
                     }
                 }
             }
-            else
+
+            if (isFormat11)
             {
-                typesByUpper[folded] = (name, serviceId);
+                CheckNamespacePrefixes(
+                    ns,
+                    serviceId,
+                    fragment,
+                    i,
+                    namespacesByUpper,
+                    reportedNamespaceSpellings,
+                    caseConflicts
+                );
+                var qualifiedUpper = AsciiUpper(displayName);
+                typeQualifiedUpper.TryAdd(qualifiedUpper, (displayName, serviceId, fragment, i));
+            }
+
+            // OT-CAT-090: compare simple names within the same exact namespace so a namespace
+            // case collision is reported once at /namespace and not duplicated at /name.
+            if (isFirstDeclaration)
+            {
+                var folded = (ns, AsciiUpper(name));
+                if (typesByUpper.TryGetValue(folded, out var first))
+                {
+                    if (!string.Equals(first.Name, displayName, StringComparison.Ordinal))
+                    {
+                        if (caseConflicts.IsFull)
+                        {
+                            caseConflicts.CountOnly();
+                        }
+                        else
+                        {
+                            caseConflicts.Record(
+                                new MergeDiagnostic(
+                                    OemCodes.IdGrammar,
+                                    MergeSeverity.Error,
+                                    Fragment(fragment)
+                                        + "/types/"
+                                        + i.ToString(CultureInfo.InvariantCulture)
+                                        + "/name",
+                                    $"Type name '{DiagnosticText.Bounded(displayName)}' collides in ASCII case with '{DiagnosticText.Bounded(first.Name)}'.",
+                                    first.Service,
+                                    serviceId
+                                )
+                            );
+                        }
+                    }
+                }
+                else
+                {
+                    typesByUpper[folded] = (displayName, serviceId);
+                }
             }
 
             var (length, sha256) = DeterministicJson.Signature(type);
-            if (!types.TryGetValue(name, out var existing))
+            if (!types.TryGetValue(key, out var existing))
             {
-                types[name] = new MergedEntry(
+                types[key] = new MergedEntry(
                     (JsonObject)JsonTree.Clone(type)!,
                     serviceId,
                     length,
@@ -233,10 +383,160 @@ internal static class CatalogMerger
                         OemCodes.CatalogTypeConflict,
                         MergeSeverity.Error,
                         Fragment(fragment) + "/types/" + i.ToString(CultureInfo.InvariantCulture),
-                        $"Catalog type '{DiagnosticText.Bounded(name)}' differs between sources.",
+                        $"Catalog type '{DiagnosticText.Bounded(displayName)}' differs between sources.",
                         existing.Source,
                         serviceId,
                         DeterministicJson.Diff(existing.DiffPrefix, type)
+                    )
+                );
+            }
+        }
+    }
+
+    private static void CheckNamespacePrefixes(
+        string ns,
+        string serviceId,
+        int fragment,
+        int index,
+        Dictionary<string, (string Spelling, string Service, int Fragment)> namespacesByUpper,
+        HashSet<string> reportedNamespaceSpellings,
+        DiagnosticCap caseConflicts
+    )
+    {
+        var reported = false;
+        for (var pos = 0; pos <= ns.Length; pos++)
+        {
+            if (pos != ns.Length && ns[pos] != '.')
+            {
+                continue;
+            }
+
+            var prefix = ns[..pos];
+            var folded = AsciiUpper(prefix);
+            if (namespacesByUpper.TryGetValue(folded, out var first))
+            {
+                if (!string.Equals(first.Spelling, prefix, StringComparison.Ordinal))
+                {
+                    var isNewSpelling = reportedNamespaceSpellings.Add(prefix);
+                    if (!reported && isNewSpelling)
+                    {
+                        reported = true;
+                        if (caseConflicts.IsFull)
+                        {
+                            caseConflicts.CountOnly();
+                        }
+                        else
+                        {
+                            caseConflicts.Record(
+                                new MergeDiagnostic(
+                                    OemCodes.IdGrammar,
+                                    MergeSeverity.Error,
+                                    Fragment(fragment)
+                                        + "/types/"
+                                        + index.ToString(CultureInfo.InvariantCulture)
+                                        + "/namespace",
+                                    $"Namespace '{DiagnosticText.Bounded(prefix)}' collides in ASCII case with '{DiagnosticText.Bounded(first.Spelling)}' (OT-CAT-097).",
+                                    first.Service,
+                                    serviceId
+                                )
+                            );
+                        }
+                    }
+                }
+            }
+            else
+            {
+                namespacesByUpper[folded] = (prefix, serviceId, fragment);
+            }
+        }
+    }
+
+    private static void CheckParameterShadowsType(
+        Dictionary<string, (int Fragment, string Service)> simpleNamesByFragment,
+        List<(
+            int Fragment,
+            int Index,
+            string Service,
+            IReadOnlyList<string> Parameters
+        )> typeParametersByType,
+        DiagnosticCap caseConflicts
+    )
+    {
+        foreach (var entry in typeParametersByType)
+        {
+            foreach (var parameter in entry.Parameters)
+            {
+                if (
+                    !simpleNamesByFragment.TryGetValue(parameter, out var declared)
+                    || declared.Fragment == entry.Fragment
+                )
+                {
+                    continue;
+                }
+
+                if (caseConflicts.IsFull)
+                {
+                    caseConflicts.CountOnly();
+                }
+                else
+                {
+                    caseConflicts.Record(
+                        new MergeDiagnostic(
+                            OemCodes.IdGrammar,
+                            MergeSeverity.Error,
+                            Fragment(entry.Fragment)
+                                + "/types/"
+                                + entry.Index.ToString(CultureInfo.InvariantCulture)
+                                + "/parameters",
+                            $"Type parameter '{DiagnosticText.Bounded(parameter)}' shadows a type declared in another fragment (OT-CAT-090).",
+                            declared.Service,
+                            entry.Service
+                        )
+                    );
+                }
+
+                break;
+            }
+        }
+    }
+
+    private static void CheckTypeNameVsNamespaceCollisions(
+        Dictionary<
+            string,
+            (string Qualified, string Service, int Fragment, int Index)
+        > typeQualifiedUpper,
+        Dictionary<string, (string Spelling, string Service, int Fragment)> namespacesByUpper,
+        DiagnosticCap caseConflicts
+    )
+    {
+        foreach (
+            var (folded, entry) in typeQualifiedUpper
+                .OrderBy(static kv => kv.Value.Fragment)
+                .ThenBy(static kv => kv.Value.Index)
+        )
+        {
+            if (!namespacesByUpper.TryGetValue(folded, out var nsEntry))
+            {
+                continue;
+            }
+
+            if (caseConflicts.IsFull)
+            {
+                caseConflicts.CountOnly();
+            }
+            else
+            {
+                caseConflicts.Record(
+                    new MergeDiagnostic(
+                        OemCodes.IdGrammar,
+                        MergeSeverity.Error,
+                        Fragment(entry.Fragment)
+                            + "/types/"
+                            + entry.Index.ToString(CultureInfo.InvariantCulture)
+                            + "/name",
+                        $"Type '{DiagnosticText.Bounded(entry.Qualified)}' collides with namespace '{DiagnosticText.Bounded(nsEntry.Spelling)}' (OT-CAT-097).",
+                        nsEntry.Service,
+                        entry.Service
                     )
                 );
             }

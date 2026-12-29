@@ -83,6 +83,11 @@ internal static class CatalogSchema
             refusals.Add("/info", "'info' must be an object (OT-CAT-001).");
         }
 
+        var isFormat11 = string.Equals(
+            JsonTree.GetString(document, "format"),
+            OpenTransportDocumentKind.FORMAT_11,
+            StringComparison.Ordinal
+        );
         if (document["types"] is not JsonArray types)
         {
             refusals.Add("/types", "'types' must be an array (OT-CAT-001).");
@@ -105,6 +110,74 @@ internal static class CatalogSchema
                 }
                 else
                 {
+                    if (isFormat11)
+                    {
+                        RequireString(type, "namespace", path, refusals);
+                        if (JsonTree.GetString(type, "namespace") is { } ns)
+                        {
+                            if (ns.Length > OpenTransportDocumentKind.MAX_NAMESPACE_LENGTH)
+                            {
+                                if (refusals.IsFull)
+                                {
+                                    refusals.CountOnly();
+                                }
+                                else
+                                {
+                                    refusals.Add(
+                                        path + "/namespace",
+                                        "'namespace' exceeds 256 characters (OT-CAT-097)."
+                                    );
+                                }
+                            }
+                            else if (!OpenTransportDocumentKind.IsNamespace(ns))
+                            {
+                                if (refusals.IsFull)
+                                {
+                                    refusals.CountOnly();
+                                }
+                                else
+                                {
+                                    refusals.Add(
+                                        path + "/namespace",
+                                        $"'namespace' {Shown(ns)} does not match the namespace grammar (OT-CAT-097)."
+                                    );
+                                }
+                            }
+                        }
+
+                        if (
+                            JsonTree.GetString(type, "name") is { } typeName
+                            && typeName.Contains('.', StringComparison.Ordinal)
+                        )
+                        {
+                            if (refusals.IsFull)
+                            {
+                                refusals.CountOnly();
+                            }
+                            else
+                            {
+                                refusals.Add(
+                                    path + "/name",
+                                    $"'name' {Shown(typeName)} must be a simple name with no dot in format 1.1 (OT-CAT-097)."
+                                );
+                            }
+                        }
+                    }
+                    else if (type.ContainsKey("namespace"))
+                    {
+                        if (refusals.IsFull)
+                        {
+                            refusals.CountOnly();
+                        }
+                        else
+                        {
+                            refusals.Add(
+                                path + "/namespace",
+                                "'namespace' is not allowed in catalog format 1.0 (OT-CAT-097)."
+                            );
+                        }
+                    }
+
                     RequireString(type, "name", path, refusals);
                     RequireString(type, "entry", path, refusals);
                     CheckEntries(type, "members", "name", path, refusals);

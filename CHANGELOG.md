@@ -15,6 +15,7 @@ release train of OpenTransport.NET.
 
 ### Added
 
+- `OpenEndpoints.Merge` accepts catalog format `1.1` explicit type namespaces (OT-CAT-097): requires valid `namespace` (<= 256 chars) and dot-free `name` in format `1.1`, refuses `namespace` in format `1.0`, rejects mixed formats across fragments (`OEM1106`), merges identical `(namespace, name)` types ordered ascending by namespace then name, checks namespace prefix / same-namespace name / type-vs-namespace / cross-fragment `parameter-shadows-type` collisions (`OEM1109`), and links OpenAPI component schemas by qualified name in `EntityLinker` (OpenEndpoints#86).
 - `samples/Sample.Connectors`, a sample catalog producer (format 1.0: one service, one hub, one `duplex`
   operation `v1/connectors/stream`, a union of six cases) that equals the spec's duplex fixture and passes
   `SpecAssert`; `docs/catalog-producer.md`; `docs/migrating-a-catalog-producer.md` lists what a consuming

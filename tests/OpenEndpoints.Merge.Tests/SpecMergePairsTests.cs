@@ -14,8 +14,8 @@ namespace OpenEndpoints.Merge.Tests;
 /// named <c>f0</c>, <c>f1</c>, and so on. A conflict of the merge is at the pointer of the vector,
 /// the fragment index first; a refusal of one fragment (<c>schema</c>) is <c>OEM1120</c> at the
 /// vector's pointer without the fragment index, with the source named in <c>SourceA</c>. A fragment
-/// that this reader refuses before the merge (a format other than 1.0, <c>refusedByDesign</c>) is
-/// refused all the same.
+/// that this reader refuses before the merge (a format other than 1.0 or 1.1, <c>refusedByDesign</c>)
+/// is refused all the same.
 /// </summary>
 public sealed class SpecMergePairsTests
 {
@@ -24,6 +24,9 @@ public sealed class SpecMergePairsTests
         ["merge-type-conflict"] = OemCodes.CatalogTypeConflict,
         ["merge-service-conflict"] = OemCodes.CatalogServiceConflict,
         ["merge-path-conflict"] = OemCodes.CatalogPathConflict,
+        ["name-case-collision"] = OemCodes.IdGrammar,
+        ["generated-name-collision"] = OemCodes.IdGrammar,
+        ["parameter-shadows-type"] = OemCodes.IdGrammar,
     };
 
     public static IEnumerable<Func<(string Id, string Case)>> Cases()
@@ -139,8 +142,8 @@ public sealed class SpecMergePairsTests
             }
             else
             {
-                // merge-format: this reader accepts the one format 1.0 and refuses every other one
-                // at the fragment, before the merge (refusedByDesign).
+                // merge-format: this reader accepts formats 1.0 and 1.1 and refuses mismatched or
+                // unsupported formats (refusedByDesign).
                 await Assert.That(refusedByDesign).IsTrue().Because(id);
                 await Assert.That(result.Succeeded).IsFalse().Because(id);
             }

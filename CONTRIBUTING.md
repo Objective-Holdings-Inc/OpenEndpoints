@@ -19,7 +19,7 @@ before you open a pull request.
 2. Build and test: `dotnet tool restore`, `dotnet csharpier check .`, `dotnet build`, `dotnet test`.
 3. Public API changes update `PublicAPI.Unshipped.txt` in the same change; a new generator
    diagnostic updates `AnalyzerReleases.Unshipped.md`.
-4. Set `git config user.email noreply@objective.holdings` in your clone before the first commit;
+4. Set `git config user.email noreply@git.objective.holdings` in your clone before the first commit;
    no personal address appears in a commit or a file.
 5. No commercial or community-licensed dependency (for example `FluentAssertions`, `JsonSchema.Net`,
    `JsonPointer.Net`, `Json.More.Net` and every package whose id starts with one of them) belongs in any Objective-Holdings repository. Check it with

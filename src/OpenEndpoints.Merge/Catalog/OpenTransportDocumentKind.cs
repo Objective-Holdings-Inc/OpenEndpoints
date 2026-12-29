@@ -15,6 +15,48 @@ public sealed class OpenTransportDocumentKind : IApiDocumentKind
 {
     public const string FormatMajorMinor = "1.0";
 
+    internal const string FORMAT_11 = "1.1";
+
+    internal const int MAX_NAMESPACE_LENGTH = 256;
+
+    internal static bool IsSupportedFormat(string? format) =>
+        string.Equals(format, FormatMajorMinor, StringComparison.Ordinal)
+        || string.Equals(format, FORMAT_11, StringComparison.Ordinal);
+
+    /// <summary>^[A-Z][A-Za-z0-9]*(\.[A-Z][A-Za-z0-9]*)*$ of OT-CAT-097, at most 256 characters.</summary>
+    internal static bool IsNamespace(string text)
+    {
+        if (text.Length is 0 or > MAX_NAMESPACE_LENGTH)
+        {
+            return false;
+        }
+
+        var segmentStart = true;
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (segmentStart)
+            {
+                if (!char.IsAsciiLetterUpper(c))
+                {
+                    return false;
+                }
+
+                segmentStart = false;
+            }
+            else if (c == '.')
+            {
+                segmentStart = true;
+            }
+            else if (!char.IsAsciiLetterOrDigit(c))
+            {
+                return false;
+            }
+        }
+
+        return !segmentStart;
+    }
+
     // The grammars are scans, not Regex objects: a shared Regex hands a second concurrent caller a
     // new runner, which makes the allocation of a merge depend on what else is running.
 
@@ -133,9 +175,9 @@ public sealed class OpenTransportDocumentKind : IApiDocumentKind
             MergeConfiguration.MAX_NESTING_DEPTH
         );
 
-        // OT-CAT-002 and the schema pattern of `format`: this reader implements exactly 1.0, so
-        // every other text (another major, a higher minor, a leading zero, a trailing line feed, a
-        // non-ASCII digit, a value that is not a string) is one refusal.
+        // OT-CAT-002 and the schema pattern of `format`: this reader implements exactly 1.0 and
+        // 1.1, so every other text (another major, a higher minor, a leading zero, a trailing line
+        // feed, a non-ASCII digit, a value that is not a string) is one refusal.
         if (CheckFormat(document, source.ServiceId) is { } formatError)
         {
             diagnostics.Add(formatError);
@@ -215,7 +257,7 @@ public sealed class OpenTransportDocumentKind : IApiDocumentKind
                 )
             )
             || !formatValue.TryGetValue<string>(out var format)
-            || !string.Equals(format, FormatMajorMinor, StringComparison.Ordinal)
+            || !IsSupportedFormat(format)
         )
         {
             var found = !hasFormat ? "<missing>" : CatalogSchema.Shown(formatNode);
@@ -223,7 +265,7 @@ public sealed class OpenTransportDocumentKind : IApiDocumentKind
                 OemCodes.CatalogFormat,
                 MergeSeverity.Error,
                 "/format",
-                $"OpenTransport catalog format {FormatMajorMinor} is required; found {found}.",
+                $"OpenTransport catalog format {FormatMajorMinor} or {FORMAT_11} is required; found {found}.",
                 DiagnosticText.BoundedSource(source)
             );
         }

@@ -7,8 +7,8 @@
   <PropertyGroup>
     <RootNamespace>OpenEndpoints.Merge</RootNamespace>
     <Description>
-      Merges OpenAPI 3.2 documents and OpenTransport catalogs 1.0 into one document,
-      one catalog, a cross-kind entity report and a proxy-neutral route table. Native
+      Merges OpenAPI 3.2 documents and OpenTransport catalogs (format 1.0 and 1.1) into one
+      document, one catalog, a cross-kind entity report and a proxy-neutral route table. Native
       AOT compatible: System.Text.Json.Nodes only, no Microsoft.OpenApi.
     </Description>
     <IsAotCompatible>true</IsAotCompatible>

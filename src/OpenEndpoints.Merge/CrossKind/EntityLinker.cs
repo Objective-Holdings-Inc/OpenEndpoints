@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using OpenEndpoints.Merge.Catalog;
 using OpenEndpoints.Merge.Diagnostics;
 using OpenEndpoints.Merge.Json;
 
@@ -58,6 +59,11 @@ internal static class EntityLinker
             OemCodes.EntityShapeConflict,
             "entity shape conflict"
         );
+        var isFormat11 = string.Equals(
+            JsonTree.GetString(catalog, "format"),
+            OpenTransportDocumentKind.FORMAT_11,
+            StringComparison.Ordinal
+        );
         for (var i = 0; i < types.Count; i++)
         {
             if (types[i] is not JsonObject type)
@@ -65,7 +71,12 @@ internal static class EntityLinker
                 continue;
             }
 
-            var name = JsonTree.GetString(type, "name");
+            var simpleName = JsonTree.GetString(type, "name");
+            var ns = isFormat11 ? JsonTree.GetString(type, "namespace") : null;
+            var name =
+                simpleName is null ? null
+                : ns is null ? simpleName
+                : ns + "." + simpleName;
             if (
                 name is null
                 || !schemas.TryGetPropertyValue(name, out var schema)
@@ -105,7 +116,7 @@ internal static class EntityLinker
                 continue;
             }
 
-            var catalogShape = CatalogShape.Of(type, out var invalidType);
+            var catalogShape = CatalogShape.Of(type, out var invalidType, isFormat11);
             var pointer = "/types/" + i.ToString(CultureInfo.InvariantCulture);
             if (invalidType)
             {
@@ -216,7 +227,7 @@ internal static class CatalogShape
     /// <summary>Maximum length of a catalog type expression (OT-CAT-052).</summary>
     internal const int MAX_TYPE_EXPRESSION_LENGTH = 4096;
 
-    public static string Of(JsonObject type, out bool tooDeep)
+    public static string Of(JsonObject type, out bool tooDeep, bool allowQualifiedNames = false)
     {
         tooDeep = false;
         var entry = JsonTree.GetString(type, "entry") ?? "object";
@@ -271,7 +282,7 @@ internal static class CatalogShape
                     && scalarType.TryGetValue<string>(out var typeText)
                 )
                 {
-                    mapped = MapCatalogType(typeText, out var memberTooDeep);
+                    mapped = MapCatalogType(typeText, out var memberTooDeep, allowQualifiedNames);
                     if (memberTooDeep)
                     {
                         tooDeep = true;
@@ -287,7 +298,11 @@ internal static class CatalogShape
         return "object|" + string.Join(',', parts);
     }
 
-    internal static string MapCatalogType(string? type, out bool invalid)
+    internal static string MapCatalogType(
+        string? type,
+        out bool invalid,
+        bool allowQualifiedNames = false
+    )
     {
         invalid = false;
         if (type is null)
@@ -296,7 +311,7 @@ internal static class CatalogShape
         }
 
         var span = type.AsSpan();
-        if (!IsValidTypeExpression(span))
+        if (!IsValidTypeExpression(span, allowQualifiedNames))
         {
             invalid = true;
             return "too-deep";
@@ -357,7 +372,7 @@ internal static class CatalogShape
         return builder.ToString();
     }
 
-    private static bool IsValidTypeExpression(ReadOnlySpan<char> text)
+    private static bool IsValidTypeExpression(ReadOnlySpan<char> text, bool allowQualifiedNames)
     {
         if (text.Length is 0 or > MAX_TYPE_EXPRESSION_LENGTH)
         {
@@ -368,6 +383,8 @@ internal static class CatalogShape
         var depth = 1;
         var expectAtom = true;
         var justClosed = false;
+        var afterDot = false;
+        var atomHasDot = false;
         var atomStart = -1;
         var atomEnd = -1;
         for (var i = 0; i < text.Length; i++)
@@ -376,7 +393,13 @@ internal static class CatalogShape
             switch (c)
             {
                 case '<':
-                    if (expectAtom || justClosed || ++depth > MAX_PARSE_DEPTH)
+                    if (
+                        expectAtom
+                        || justClosed
+                        || afterDot
+                        || (atomHasDot && !char.IsAsciiLetterUpper(text[atomStart]))
+                        || ++depth > MAX_PARSE_DEPTH
+                    )
                     {
                         return false;
                     }
@@ -386,30 +409,63 @@ internal static class CatalogShape
                         ctor.SequenceEqual("list") || ctor.SequenceEqual("nullable");
                     expectAtom = true;
                     justClosed = false;
+                    afterDot = false;
+                    atomHasDot = false;
                     atomStart = -1;
                     atomEnd = -1;
                     break;
                 case ',':
-                    if (depth == 1 || expectAtom || unaryFrames[depth - 1])
+                    if (
+                        depth == 1
+                        || expectAtom
+                        || afterDot
+                        || (atomHasDot && !char.IsAsciiLetterUpper(text[atomStart]))
+                        || unaryFrames[depth - 1]
+                    )
                     {
                         return false;
                     }
 
                     expectAtom = true;
                     justClosed = false;
+                    afterDot = false;
+                    atomHasDot = false;
                     atomStart = -1;
                     atomEnd = -1;
                     break;
                 case '>':
-                    if (depth == 1 || expectAtom)
+                    if (
+                        depth == 1
+                        || expectAtom
+                        || afterDot
+                        || (atomHasDot && !char.IsAsciiLetterUpper(text[atomStart]))
+                    )
                     {
                         return false;
                     }
 
                     depth--;
                     justClosed = true;
+                    afterDot = false;
+                    atomHasDot = false;
                     atomStart = -1;
                     atomEnd = -1;
+                    break;
+                case '.':
+                    if (
+                        !allowQualifiedNames
+                        || expectAtom
+                        || justClosed
+                        || afterDot
+                        || !char.IsAsciiLetterUpper(text[atomStart])
+                    )
+                    {
+                        return false;
+                    }
+
+                    afterDot = true;
+                    atomHasDot = true;
+                    atomEnd = i + 1;
                     break;
                 default:
                     if (justClosed || !char.IsAsciiLetterOrDigit(c))
@@ -417,10 +473,20 @@ internal static class CatalogShape
                         return false;
                     }
 
-                    if (expectAtom)
+                    if (afterDot)
+                    {
+                        if (!char.IsAsciiLetterUpper(c))
+                        {
+                            return false;
+                        }
+
+                        afterDot = false;
+                    }
+                    else if (expectAtom)
                     {
                         atomStart = i;
                         expectAtom = false;
+                        atomHasDot = false;
                     }
 
                     atomEnd = i + 1;
@@ -428,7 +494,10 @@ internal static class CatalogShape
             }
         }
 
-        return depth == 1 && !expectAtom;
+        return depth == 1
+            && !expectAtom
+            && !afterDot
+            && (!atomHasDot || char.IsAsciiLetterUpper(text[atomStart]));
     }
 }
 
