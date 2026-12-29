@@ -80,6 +80,28 @@ public sealed class NotAllowedRouteTests
         using var response = await client.GetAsync("/v1/local/latest", cancellationToken);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.MethodNotAllowed);
+        await Assert.That(response.Headers.CacheControl?.NoStore).IsTrue();
+    }
+
+    [Test]
+    [Arguments("/v1/chat/client")]
+    [Arguments("/v1/chat/client/x")]
+    [Arguments("/v1/chat/client/x/y")]
+    [Arguments("/v1/chat/client/detail")]
+    public async Task Client_channel_root_and_subtree_answer_405_and_hide_placeholder_routes(
+        string path,
+        CancellationToken cancellationToken = default
+    )
+    {
+        await using var app = await StartAsync(cancellationToken);
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+
+        using var response = await client.GetAsync(path, cancellationToken);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.MethodNotAllowed);
+        await Assert
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/problem+json");
     }
 
     [Test]
@@ -163,6 +185,9 @@ public sealed class NotAllowedRouteTests
         app.UseAuthorization();
         GeneratedHandlers.MapNotAllowed(app, "/v1/local/latest");
         GeneratedHandlers.MapNotAllowed(app, "/v1/local/items/{id}");
+        GeneratedHandlers.MapNotAllowed(app, "/v1/chat/client");
+        GeneratedHandlers.MapNotAllowed(app, "/v1/chat/client/{**_rest}");
+        app.MapGet("/v1/chat/{name}/detail", static () => "detail");
         app.MapGet("/v1/local/other", static () => "other");
         await app.StartAsync(cancellationToken);
         return app;

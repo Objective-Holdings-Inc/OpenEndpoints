@@ -134,7 +134,9 @@ internal static class RuntimeComposer
 
     /// <summary>
     /// The composed path of the catalog (OT-CAT-070) of every hub operation that lists no
-    /// <c>rest</c>: the route that answers 405 <c>not-allowed</c> (OT-SES-800).
+    /// <c>rest</c>, and each hub's reserved client channel routes (<c>&lt;hub&gt;/client</c> and
+    /// <c>&lt;hub&gt;/client/{**_rest}</c>, OT-CAT-061): the routes that answer 405
+    /// <c>not-allowed</c> (OT-SES-800).
     /// </summary>
     private static List<NotAllowedRoute> NotAllowedRoutes(
         IReadOnlyList<CatalogServiceModel> services
@@ -145,6 +147,33 @@ internal static class RuntimeComposer
         {
             foreach (var hub in service.ResolvedHubs)
             {
+                var hubPath = string.Join(
+                    "/",
+                    new[] { service.Pattern, hub.Pattern }.Where(static segment =>
+                        segment.Length > 0
+                    )
+                );
+                var clientPath = hubPath.Length == 0 ? "/client" : "/" + hubPath + "/client";
+                routes.Add(
+                    new NotAllowedRoute(
+                        clientPath,
+                        hub.Type.Name,
+                        hub.Location,
+                        "the client channel route of hub '" + hub.Type.Name + "'",
+                        isClientChannelRoot: true,
+                        hub: hub.Type
+                    )
+                );
+                routes.Add(
+                    new NotAllowedRoute(
+                        clientPath + "/{**_rest}",
+                        hub.Type.Name,
+                        hub.Location,
+                        "the client channel subtree of hub '" + hub.Type.Name + "'",
+                        hub: hub.Type
+                    )
+                );
+
                 foreach (var operation in hub.Operations)
                 {
                     if (operation.Transports.Contains("rest"))
@@ -158,7 +187,14 @@ internal static class RuntimeComposer
                             static segment => segment.Length > 0
                         )
                     );
-                    routes.Add(new NotAllowedRoute("/" + path, operation));
+                    routes.Add(
+                        new NotAllowedRoute(
+                            "/" + path,
+                            operation.Type.Name,
+                            operation.Location,
+                            "the 405 route of hub operation '" + operation.Type.Name + "'"
+                        )
+                    );
                 }
             }
         }
@@ -209,6 +245,16 @@ internal static class RuntimeComposer
             );
         }
 
+        var clientPrefixes = new List<(string Key, INamedTypeSymbol Hub, NotAllowedRoute Root)>();
+        foreach (var route in notAllowed)
+        {
+            if (route.IsClientChannelRoot && route.Hub is not null)
+            {
+                clientPrefixes.Add((RoutePatterns.CollisionKey(route.Path), route.Hub, route));
+            }
+        }
+
+        var reportedKeys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var route in notAllowed)
         {
             var key = RoutePatterns.CollisionKey(route.Path);
@@ -217,21 +263,155 @@ internal static class RuntimeComposer
                 diagnostics.Add(
                     OeDiagnostics.Error(
                         OeDiagnostics.RouteCollision,
-                        route.Operation.Location,
-                        route.Operation.Type.Name,
+                        route.Location,
+                        route.OwnerName,
                         route.Path,
                         owner
                     )
                 );
+                reportedKeys.Add(key);
+            }
+            else if (
+                !route.IsClientChannelRoot
+                && FindClientPrefix(clientPrefixes, key, route.Hub) is { } prefixOwner
+            )
+            {
+                diagnostics.Add(
+                    OeDiagnostics.Error(
+                        OeDiagnostics.RouteCollision,
+                        route.Location,
+                        route.OwnerName,
+                        route.Path,
+                        prefixOwner.Description
+                    )
+                );
+                reportedKeys.Add(key);
             }
             else
             {
-                taken.Add(
-                    key,
-                    "the 405 route of hub operation '" + route.Operation.Type.Name + "'"
-                );
+                taken.Add(key, route.Description);
             }
         }
+
+        if (clientPrefixes.Count > 0)
+        {
+            var takenByHub = new Dictionary<string, INamedTypeSymbol>(StringComparer.Ordinal);
+            foreach (var route in notAllowed)
+            {
+                if (route.Hub is not null)
+                {
+                    var key = RoutePatterns.CollisionKey(route.Path);
+                    if (!takenByHub.ContainsKey(key))
+                    {
+                        takenByHub.Add(key, route.Hub);
+                    }
+                }
+            }
+
+            foreach (var takenEntry in taken)
+            {
+                if (reportedKeys.Contains(takenEntry.Key))
+                {
+                    continue;
+                }
+
+                takenByHub.TryGetValue(takenEntry.Key, out var entryHub);
+                if (FindClientPrefix(clientPrefixes, takenEntry.Key, entryHub) is { } prefixOwner)
+                {
+                    diagnostics.Add(
+                        OeDiagnostics.Error(
+                            OeDiagnostics.RouteCollision,
+                            prefixOwner.Location,
+                            prefixOwner.OwnerName,
+                            takenEntry.Key,
+                            takenEntry.Value
+                        )
+                    );
+                    reportedKeys.Add(takenEntry.Key);
+                }
+            }
+
+            // OT-CAT-061: reserve <hub>/client and everything below it from REST hub operations too.
+            foreach (var service in services)
+            {
+                foreach (var hub in service.ResolvedHubs)
+                {
+                    foreach (var operation in hub.Operations)
+                    {
+                        if (!operation.Transports.Contains("rest"))
+                        {
+                            continue;
+                        }
+
+                        var path =
+                            "/"
+                            + string.Join(
+                                "/",
+                                new[] { service.Pattern, hub.Pattern, operation.Pattern }.Where(
+                                    static segment => segment.Length > 0
+                                )
+                            );
+                        var opKey = RoutePatterns.CollisionKey(path);
+                        if (
+                            FindClientPrefix(clientPrefixes, opKey, excludeHub: null) is
+                            { } prefixOwner
+                        )
+                        {
+                            diagnostics.Add(
+                                OeDiagnostics.Error(
+                                    OeDiagnostics.RouteCollision,
+                                    operation.Location,
+                                    operation.Type.Name,
+                                    path,
+                                    prefixOwner.Description
+                                )
+                            );
+                        }
+                        else
+                        {
+                            foreach (var (prefix, _, root) in clientPrefixes)
+                            {
+                                if (string.Equals(opKey, prefix, StringComparison.Ordinal))
+                                {
+                                    diagnostics.Add(
+                                        OeDiagnostics.Error(
+                                            OeDiagnostics.RouteCollision,
+                                            operation.Location,
+                                            operation.Type.Name,
+                                            path,
+                                            root.Description
+                                        )
+                                    );
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static NotAllowedRoute? FindClientPrefix(
+        List<(string Key, INamedTypeSymbol Hub, NotAllowedRoute Root)> clientPrefixes,
+        string key,
+        INamedTypeSymbol? excludeHub
+    )
+    {
+        foreach (var (prefix, hub, root) in clientPrefixes)
+        {
+            if (excludeHub is not null && SymbolEqualityComparer.Default.Equals(hub, excludeHub))
+            {
+                continue;
+            }
+
+            if (key.StartsWith(prefix + "/", StringComparison.Ordinal))
+            {
+                return root;
+            }
+        }
+
+        return null;
     }
 
     private static void WriteAdd(Code file, IReadOnlyList<RoutedEndpoint> endpoints)
@@ -267,7 +447,7 @@ internal static class RuntimeComposer
     {
         file.Line();
         file.Line(
-            "/// <summary>Installs every generated handler, maps the root groups and the endpoints no group registers, and answers 405 not-allowed at the path of every hub operation that lists no rest.</summary>"
+            "/// <summary>Installs every generated handler, maps the root groups and the endpoints no group registers, and answers 405 not-allowed at the path of every hub operation that lists no rest and every hub's client channel subtree.</summary>"
         );
         file.Open(
             "internal static global::Microsoft.AspNetCore.Routing.IEndpointRouteBuilder MapOpenEndpoints(this global::Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints)"
@@ -885,16 +1065,35 @@ internal static class RuntimeComposer
     }
 }
 
-/// <summary>A hub operation that lists no rest and the path at which REST answers 405 for it.</summary>
+/// <summary>A non-REST catalog route (session-only hub operation or reserved client channel) at which REST answers 405.</summary>
 internal sealed class NotAllowedRoute
 {
-    internal NotAllowedRoute(string path, HubOperationModel operation)
+    internal NotAllowedRoute(
+        string path,
+        string ownerName,
+        Location location,
+        string description,
+        bool isClientChannelRoot = false,
+        INamedTypeSymbol? hub = null
+    )
     {
         Path = path;
-        Operation = operation;
+        OwnerName = ownerName;
+        Location = location;
+        Description = description;
+        IsClientChannelRoot = isClientChannelRoot;
+        Hub = hub;
     }
 
     internal string Path { get; }
 
-    internal HubOperationModel Operation { get; }
+    internal string OwnerName { get; }
+
+    internal Location Location { get; }
+
+    internal string Description { get; }
+
+    internal bool IsClientChannelRoot { get; }
+
+    internal INamedTypeSymbol? Hub { get; }
 }

@@ -51,6 +51,8 @@ public sealed class SessionOnlyHubRuntimeTests
             .IsEquivalentTo(
                 new[]
                 {
+                    "global::OpenEndpoints.Runtime.GeneratedHandlers.MapNotAllowed(endpoints, \"/v1/messages/client\");",
+                    "global::OpenEndpoints.Runtime.GeneratedHandlers.MapNotAllowed(endpoints, \"/v1/messages/client/{**_rest}\");",
                     "global::OpenEndpoints.Runtime.GeneratedHandlers.MapNotAllowed(endpoints, \"/v1/messages/chat/{id}\");",
                     "global::OpenEndpoints.Runtime.GeneratedHandlers.MapNotAllowed(endpoints, \"/v1/messages/collect\");",
                     "global::OpenEndpoints.Runtime.GeneratedHandlers.MapNotAllowed(endpoints, \"/v1/messages/follow\");",
@@ -181,6 +183,68 @@ public sealed class SessionOnlyHubRuntimeTests
         var (run, _) = CompilationHost.RunAndCompile(source, Properties(catalog: true));
 
         await Assert.That(run.Diagnostics.Length).IsEqualTo(0);
+    }
+
+    [Test]
+    [Arguments("/v1/messages/client")]
+    [Arguments("/v1/messages/client/status")]
+    [Arguments("/v1/messages/client/a/b")]
+    public async Task An_endpoint_inside_the_client_channel_subtree_is_OE0038(
+        string endpointPattern
+    )
+    {
+        var source = Snippets.ChatHub(
+            shape: "OperationShapes.Unary",
+            transports: """["websocket", "webtransport"]""",
+            extraTypes: RestEndpoint.Replace("PATTERN", endpointPattern, StringComparison.Ordinal)
+        );
+
+        var (run, _) = CompilationHost.RunAndCompile(source, Properties(catalog: true));
+
+        await Assert.That(run.Diagnostics.Select(static d => d.Id)).Contains("OE0038");
+    }
+
+    [Test]
+    public async Task A_hub_with_rest_route_parameter_uses_non_colliding_client_catch_all()
+    {
+        var source = Snippets
+            .ChatHub(
+                shape: "OperationShapes.Unary",
+                transports: """["websocket", "webtransport"]""",
+                extraOps: Snippets.SessionOnlyAndRestOperations
+            )
+            .Replace(
+                "Pattern => \"messages\"",
+                "Pattern => \"rooms/{rest}\"",
+                StringComparison.Ordinal
+            );
+
+        var (run, _) = CompilationHost.RunAndCompile(source, Properties(catalog: true));
+
+        await Assert.That(run.Diagnostics.Length).IsEqualTo(0);
+        var registration = run.Results[0]
+            .GeneratedSources.Single(static s => s.HintName == "OpenEndpointsRegistration.g.cs")
+            .SourceText.ToString();
+        await Assert.That(registration).Contains("/v1/rooms/{rest}/client/{**_rest}");
+    }
+
+    [Test]
+    public async Task A_rest_hub_operation_inside_the_client_channel_subtree_is_OE0038()
+    {
+        var extraOps = Snippets.SessionOnlyAndRestOperations.Replace(
+            "Pattern => \"total\"",
+            "Pattern => \"client/total\"",
+            StringComparison.Ordinal
+        );
+        var source = Snippets.ChatHub(
+            shape: "OperationShapes.Unary",
+            transports: """["websocket", "webtransport"]""",
+            extraOps: extraOps
+        );
+
+        var (run, _) = CompilationHost.RunAndCompile(source, Properties(catalog: true));
+
+        await Assert.That(run.Diagnostics.Select(static d => d.Id)).Contains("OE0038");
     }
 
     [Test]

@@ -134,8 +134,8 @@ internal static class OeDiagnostics
 
     internal static readonly DiagnosticDescriptor RouteCollision = Create(
         "OE0038",
-        "The route of a session-only hub operation is taken",
-        "route-collision: '{0}' is a hub operation that lists no rest and answers 405 at '{1}', which is also {2}; OT-CAT-061: its composed path is still a route that no other operation may take"
+        "A non-REST hub route or client channel route is taken",
+        "route-collision: '{0}' is a session-only hub operation or hub client channel that answers 405 at '{1}', which is also {2}; OT-CAT-061: its composed path and client channel subtree are reserved"
     );
 
     internal static readonly DiagnosticDescriptor InvalidParameterType = Create(

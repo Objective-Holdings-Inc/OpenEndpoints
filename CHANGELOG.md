@@ -5,6 +5,10 @@ release train of OpenTransport.NET.
 
 ## Unreleased
 
+### Fixed
+
+- Reserve every hub's client channel route `<hub>/client` and subtree `<hub>/client/{**_rest}` as 405 `not-allowed` (OT-CAT-061, OT-SES-800), refuse endpoints/operations/mounts inside that subtree with `OE0038`, and emit `Cache-Control: no-store` on 405 responses when `Authorization` is present (OT-SES-833) (OpenEndpoints#37).
+
 ### Changed (license)
 
 - The repository is licensed under the Objective Holdings Source-Available License 1.0 (`LICENSE.md`); it replaces the
