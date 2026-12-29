@@ -355,6 +355,7 @@ public sealed class AnonymousRestSecurityTests
         await Assert
             .That(response.Headers.WwwAuthenticate.Select(static h => h.ToString()))
             .IsEquivalentTo(new[] { "Bearer" });
+        await Assert.That(response.Headers.CacheControl?.NoStore).IsTrue();
         await Assert
             .That(response.Content.Headers.ContentType?.MediaType)
             .IsEqualTo("application/problem+json");

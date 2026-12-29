@@ -13,7 +13,8 @@ namespace OpenEndpoints.Runtime;
 /// <summary>
 /// OT-SES-830 on every REST endpoint: only a request with no <c>Authorization</c> header is
 /// anonymous, a header that is present is judged. The gate answers 401 <c>unauthenticated</c>
-/// with <c>WWW-Authenticate: Bearer</c> for a header that is not the one accepted form (a single
+/// with <c>WWW-Authenticate: Bearer</c> and <c>Cache-Control: no-store</c> (OT-SES-833) for a
+/// header that is not the one accepted form (a single
 /// field, <c>Bearer</c>, one space, a non-empty b64token). On an endpoint that allows anonymous
 /// callers it also answers 401 when the host's default authentication scheme did not succeed for
 /// a header of that form: a failure, and "no result", because a server does not ignore a
@@ -53,6 +54,7 @@ internal static class CredentialGate
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             context.Response.Headers.WWWAuthenticate = "Bearer";
+            context.Response.Headers.CacheControl = "no-store";
             context.Response.ContentType = "application/problem+json";
             context.Response.ContentLength = Problem.Length;
             await context.Response.BodyWriter.WriteAsync(Problem, context.RequestAborted);
