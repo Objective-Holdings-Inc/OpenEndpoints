@@ -208,7 +208,12 @@ internal static class CatalogSchema
 
         for (var i = 0; i < services.Count; i++)
         {
-            CheckService(services[i], refusals.IsFull ? "" : "/services/" + Index(i), refusals);
+            CheckService(
+                services[i],
+                refusals.IsFull ? "" : "/services/" + Index(i),
+                isFormat11,
+                refusals
+            );
         }
     }
 
@@ -618,7 +623,12 @@ internal static class CatalogSchema
 
     public static string Index(int index) => index.ToString(CultureInfo.InvariantCulture);
 
-    private static void CheckService(JsonNode? node, string path, Refusals refusals)
+    private static void CheckService(
+        JsonNode? node,
+        string path,
+        bool isFormat11,
+        Refusals refusals
+    )
     {
         if (node is not JsonObject service)
         {
@@ -641,7 +651,7 @@ internal static class CatalogSchema
         OptionalString(service, "pattern", path, refusals);
         LimitPattern(service, path, refusals);
         CheckSecurity(service, path, refusals, allowNullRoles: false);
-        CheckOperations(service, path, refusals);
+        CheckOperations(service, path, isFormat11, refusals);
         if (service["hubs"] is not JsonArray hubs)
         {
             if (refusals.IsFull)
@@ -676,11 +686,16 @@ internal static class CatalogSchema
             RequireString(hub, "pattern", hubPath, refusals);
             LimitPattern(hub, hubPath, refusals);
             CheckSecurity(hub, hubPath, refusals, allowNullRoles: false);
-            CheckOperations(hub, hubPath, refusals);
+            CheckOperations(hub, hubPath, isFormat11, refusals);
         }
     }
 
-    private static void CheckOperations(JsonObject owner, string path, Refusals refusals)
+    private static void CheckOperations(
+        JsonObject owner,
+        string path,
+        bool isFormat11,
+        Refusals refusals
+    )
     {
         if (owner["operations"] is not JsonArray operations)
         {
@@ -717,6 +732,7 @@ internal static class CatalogSchema
             RequireString(operation, "pattern", operationPath, refusals);
             LimitPattern(operation, operationPath, refusals);
             CheckSecurity(operation, operationPath, refusals, allowNullRoles: true);
+            CatalogFileRules.Check(operation, operationPath, isFormat11, refusals);
         }
     }
 

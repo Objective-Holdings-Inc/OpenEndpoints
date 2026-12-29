@@ -78,7 +78,10 @@ public sealed class SpecMergePairsTests
             // catalog check of the result refuses it).
             if (!refusedByDesign)
             {
-                if (string.Equals(id, "merge.same-service-identical", StringComparison.Ordinal))
+                if (
+                    string.Equals(id, "merge.same-service-identical", StringComparison.Ordinal)
+                    || string.Equals(id, "merge.file-operation-identical", StringComparison.Ordinal)
+                )
                 {
                     // OpenEndpoints.Merge intentionally claims each mount once per source document
                     // (OEM1119), even for identical services across two fragments (docs/merge-rules.md).
