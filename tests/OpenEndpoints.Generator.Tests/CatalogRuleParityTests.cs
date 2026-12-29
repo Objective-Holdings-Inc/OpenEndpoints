@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Objective Holdings Inc.
 // SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
 // Source-available, not open source. Use is subject to LICENSE.md in the repository root.
+using OpenEndpoints.Generator;
 using TUnit.Assertions;
 using TUnit.Core;
 
@@ -438,6 +439,18 @@ public sealed class CatalogRuleParityTests
         var opOver = CompilationHost.ComposeCatalog(OperationSource(opPattern: overLimit));
         await Assert.That(opOver.Json).IsNull();
         await Assert.That(opOver.Diagnostics.Any(static d => d.Id == "OE0031")).IsTrue();
+    }
+
+    [Test]
+    public async Task WithinPatternLimit_counts_surrogate_pairs_as_single_code_points()
+    {
+        var atLimit = string.Concat(
+            Enumerable.Repeat("\U0001F600", CatalogIds.MAX_PATTERN_CODE_POINTS)
+        );
+        var overLimit = atLimit + "\U0001F600";
+
+        await Assert.That(CatalogIds.WithinPatternLimit(atLimit)).IsTrue();
+        await Assert.That(CatalogIds.WithinPatternLimit(overLimit)).IsFalse();
     }
 
     [Test]
