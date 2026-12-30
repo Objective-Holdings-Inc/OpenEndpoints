@@ -200,7 +200,7 @@ internal static class AotSmokeTests
         }
 
         // decimal is the decimal128 slot: written exactly, the scale kept, refused on read outside
-        // System.Decimal's range or precision (OpenTransport.NET-archive#180, spec P81).
+        // System.Decimal's range or precision (decimal128 wire rule).
         foreach (
             var body in new[]
             {

@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Objective Holdings Inc.
 // SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
 // Source-available, not open source. Use is subject to LICENSE.md in the repository root.
-using System.Reflection;
 using System.Text.Json;
 using TUnit.Assertions;
 using TUnit.Core;
@@ -9,9 +8,9 @@ using TUnit.Core;
 namespace OpenEndpoints.Generator.Tests;
 
 /// <summary>
-/// OpenEndpoints-archive#46: a C# <c>decimal</c> is the spec's <c>decimal128</c> kind (D11, D12), so its schema is the
-/// slot table's OpenAPI projection of that kind, read from the spec's <c>slots.json</c> here and
-/// never copied; <c>System.Numerics.Decimal128</c> is the same kind and the same schema.
+/// A C# <c>decimal</c> is the <c>decimal128</c> kind (D11, D12), so its schema is the golden
+/// OpenAPI projection of that kind from <c>tests/Golden/scalar-schemas.json</c>;
+/// <c>System.Numerics.Decimal128</c> is the same kind and the same schema.
 /// </summary>
 public sealed class SlotProjectionTests
 {
@@ -132,7 +131,7 @@ public sealed class SlotProjectionTests
             await Assert
                 .That(Same(properties.GetProperty(member), SlotProjection(kind)))
                 .IsTrue()
-                .Because(member + " is the " + kind + " projection of spec/slots.json");
+                .Because(member + " is the " + kind + " projection of tests/Golden/scalar-schemas.json");
         }
     }
 
@@ -190,28 +189,17 @@ public sealed class SlotProjectionTests
 
     internal static JsonElement SlotProjection(string kind)
     {
-        var root = typeof(SlotProjectionTests)
-            .Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .FirstOrDefault(static a => a.Key == "OpenTransportSpec")
-            ?.Value;
-        if (string.IsNullOrEmpty(root))
+        var path = Path.Combine(RepoRoot.Path, "tests", "Golden", "scalar-schemas.json");
+        using var golden = JsonDocument.Parse(File.ReadAllText(path));
+        if (
+            golden.RootElement.GetProperty("schemas"u8).TryGetProperty(kind, out var schema)
+        )
         {
-            throw new InvalidOperationException(
-                "The spec repository was not found: set OPENTRANSPORT_SPEC to its path."
-            );
+            return schema.Clone();
         }
 
-        using var slots = JsonDocument.Parse(
-            File.ReadAllText(Path.Combine(root, "spec", "slots.json"))
+        throw new InvalidOperationException(
+            $"tests/Golden/scalar-schemas.json has no kind '{kind}'."
         );
-        foreach (var slot in slots.RootElement.GetProperty("kinds"u8).EnumerateArray())
-        {
-            if (slot.GetProperty("id"u8).GetString() == kind)
-            {
-                return slot.GetProperty("openapi"u8).GetProperty("schema"u8).Clone();
-            }
-        }
-
-        throw new InvalidOperationException($"spec/slots.json has no kind '{kind}'.");
     }
 }

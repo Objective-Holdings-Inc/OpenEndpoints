@@ -5,6 +5,25 @@ release train of OpenTransport.NET.
 
 ## Unreleased
 
+### Changed (divestment)
+
+- Complete divestment from `OpenTransport` (`DESIGN-LOCK.md`, C9): `OpenEndpoints` now owns its
+  self-contained REST JSON serializer runtime (`src/OpenEndpoints/Serialization/`, namespace
+  `OpenEndpoints.Serialization`) and JSON codec source generator
+  (`src/OpenEndpoints.Generator/Serialization/`, namespace `OpenEndpoints.Generator.Serialization`),
+  stripping MessagePack, binary-wire, catalog, service, and hub-only code.
+- Removed the `OpenTransport.Serialization` `PackageReference`, `OpenTransportNetRoot`,
+  `OPENTRANSPORT_NET`, `OPENTRANSPORT_SPEC`, `OpenTransport.Validation` test references, local
+  `opentransport-local` NuGet source/mapping, and CI sibling checkout/pack steps.
+- Renamed serializer diagnostics emitted by the owned generator from `OTS*` to `OES0001`–`OES0028`
+  and updated `AnalyzerReleases.Unshipped.md` to match 1:1.
+- Added in-repo golden fixtures under `tests/Golden/` (`derived-names.json`, `scalar-schemas.json`)
+  and removed `SpecFixture.cs`.
+- Preserved Design Lock D10 ("the user declares nothing", zero host `JsonSerializerContext`, exact
+  REST JSON wire form, exact `decimal128` round-trip including `1E-28`).
+- `OpenEndpoints.Packaging.Tests` now asserts that the packed `OpenEndpoints` package has zero
+  `OpenTransport` and zero `OpenSerializers` dependencies.
+
 ### Changed (breaking)
 
 - `OE0301` (`parameter-not-bindable`) is now reported for unbindable route, query, and header members (`Uri`, `DateTime`, `TimeSpan`, `char`, collections, etc.) even when `OpenEndpointsRuntime` is off (reported once per endpoint member; OpenEndpoints#40).

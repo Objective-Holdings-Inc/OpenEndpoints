@@ -4,7 +4,7 @@ Typed ASP.NET endpoints whose **OpenAPI 3.2 document is generated at build time*
 service, and a tool that **merges the documents of many services** behind one reverse proxy into a
 single document and a proxy-neutral route table. C# only for now.
 
-Status: **pre-release**. The source is source-available (see [License](#license)); no package is published yet. Packages are published by the release process in [docs/release.md of OpenTransport.NET](https://github.com/Objective-Holdings-Inc/OpenTransport.NET/blob/main/docs/release.md).
+Status: **pre-release**. The source is source-available (see [License](#license)); no package is published yet.
 
 ## Why
 
@@ -40,7 +40,7 @@ The runtime, abstractions, FluentValidation adapter, AI adapter and merge librar
 separate projects. The generator writes an OpenAPI 3.2 document at compile time into a path
 relative to the project (`OpenEndpointsDocumentOutput`, for example
 `wwwroot/help/v1/openapi.json`). Native AOT status of each package is in
-`docs/aot-baseline.md`. Schema naming shared with OpenTransport is in
+`docs/aot-baseline.md`. Schema naming conventions are in
 `docs/schema-conventions.md`. The anonymous operation and the host's part of REST authentication
 are in `docs/rest-authentication.md`. Merge rules are in `docs/merge-rules.md`. The proxy-neutral
 route table is in `docs/route-table.md`. The optional `openendpoints.profile.json` (see
@@ -56,28 +56,8 @@ openendpoints-merge --config samples/Sample.Gateway/merge.json --out wwwroot
 
 ## Build
 
-`OpenEndpoints` pins `OpenTransport.Serialization` as an exact `PackageReference` sourced from
-the local folder `../opentransport-packages-54d78aeed80d` (`nuget.config` maps `OpenTransport`,
-`OpenTransport.*`, `OpenEndpoints`, `OpenEndpoints.*`, `OpenSerializers`, and `OpenSerializers.*`
-exclusively to that source so none of these prefixes can fall through to `nuget.org`). Populate it
-locally with `dotnet Scripts/PackAll.cs` from `OpenTransport.NET` at commit
-`54d78aeed80d68ba11e957d8f602b39653840141` (with `OPENTRANSPORT_QUIC` and `OPENTRANSPORT_SPEC`
-exported, and `--output <parent-of-OpenEndpoints>/opentransport-packages-54d78aeed80d`).
-`OpenEndpoints.Generator` and the tests still read `OPENTRANSPORT_NET` and `OPENTRANSPORT_SPEC`
-(or sibling checkouts), and the generator build verifies that `OPENTRANSPORT_NET` is checked out
-at the pinned commit `54d78aeed80d`.
-
-NuGet caches unpacked packages by ID and version in the global packages folder
-(`~/.nuget/packages` by default). If you repack `OpenTransport.Serialization` at the same commit
-version `0.0.0-local.54d78aeed80d`, clear the cached entry (for example
-`rm -rf ~/.nuget/packages/opentransport.serialization/0.0.0-local.54d78aeed80d` or
-`dotnet nuget locals global-packages --clear`) before restoring so NuGet picks up the new bytes.
-
-Downstream consumers referencing local `OpenEndpoints` or `OpenTransport` packages must configure
-the same `<packageSourceMapping>` in their own `nuget.config` (package source mappings do not
-travel inside `.nupkg` files), mapping `OpenTransport`, `OpenTransport.*`, `OpenEndpoints`,
-`OpenEndpoints.*`, `OpenSerializers`, and `OpenSerializers.*` exclusively to their local feed so
-restore cannot fall through to `nuget.org`.
+`OpenEndpoints` is self-contained and restores only from `nuget.org` (`nuget.config`). No sibling
+checkouts or local package feeds are required.
 
 ```text
 dotnet tool restore

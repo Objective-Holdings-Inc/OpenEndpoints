@@ -142,7 +142,7 @@ internal static class SchemaNames
                 "System.Int128" => "int128",
                 "System.UInt128" => "uint128",
                 "System.Half" => "binary16",
-                "OpenTransport.Serialization.Binary128" => "binary128",
+                "OpenEndpoints.Serialization.Binary128" => "binary128",
                 "System.Numerics.Decimal32" => "decimal32",
                 "System.Numerics.Decimal64" => "decimal64",
                 "System.Numerics.Decimal128" => "decimal128",
@@ -152,7 +152,7 @@ internal static class SchemaNames
                 "System.DateOnly" => "date",
                 "System.TimeOnly" => "time",
                 "System.TimeSpan" => "duration",
-                "OpenTransport.Serialization.JsonNode" => "json",
+                "OpenEndpoints.Serialization.JsonNode" => "json",
                 _ => null,
             },
         };

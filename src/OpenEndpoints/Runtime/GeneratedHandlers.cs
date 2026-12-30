@@ -18,7 +18,7 @@ using OpenEndpoints.Enums;
 using OpenEndpoints.Extensions;
 using OpenEndpoints.Interfaces;
 using OpenEndpoints.Models;
-using OpenTransport.Serialization;
+using OpenEndpoints.Serialization;
 
 namespace OpenEndpoints.Runtime;
 
@@ -234,7 +234,7 @@ public static partial class GeneratedHandlers
     }
 
     /// <summary>
-    /// Parses the wire text of a scalar kind with the OpenTransport text reader of that kind
+    /// Parses the wire text of a scalar kind with the strict text reader of that kind
     /// (<c>JsonNumbers</c>, <c>WireTimes</c>): the one text the document describes and a JSON body
     /// carries, so no sign, space, separator or other spelling the reader refuses is accepted.
     /// </summary>

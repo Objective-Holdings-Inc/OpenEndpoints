@@ -1,10 +1,7 @@
 # REST authentication and the anonymous operation
 
-What this library owns of the spec's anonymous operation (`catalog.md` OT-CAT-120, OT-CAT-121,
-and OT-CAT-122, `session.md` OT-SES-226, OT-SES-316 and OT-SES-830), and what it leaves to the
-host. The rules are those of spec commit `20b65f2329d58bbca6fe35d70e1ee86fb0b49af1` (`C32`); the
-tests read the conformance fixture from the spec checkout that `OPENTRANSPORT_SPEC` names (see
-`AGENTS.md`), at that commit or a later one.
+What this library owns of anonymous operation handling and `Authorization` header validation, and
+what it leaves to the host.
 
 ## Authoring form
 

@@ -85,9 +85,8 @@ clean-ups nobody requested, never the fixing of a finding.
 15. **No commercial or community-licensed test dependencies** (for example `FluentAssertions`) in
     any Objective-Holdings repository; `dotnet Scripts/BannedTerms.cs --packages-only` fails on a
     banned package id (CI runs it unconditionally).
-16. **No secrets** in the repository, ever. The registry key lives only in the protected
-    environment of the release train of OpenTransport.NET, in no repository secret here; agents never
-    create registry accounts or keys.
+16. **No secrets** in the repository, ever. Any registry key lives only in a protected release
+    environment, in no repository secret here; agents never create registry accounts or keys.
 
 ## Commands
 
@@ -116,18 +115,10 @@ instead. Not part of this decision, still open on issue OpenEndpoints-archive#9:
 `AnalysisLevel` `latest-all` and `TreatWarningsAsErrors`, which rule 12 and the AOT rule depend on) and renaming the
 non-public `const` fields that are not yet SCREAMING_SNAKE (rule 11).
 
-## Sibling repositories
+## Repository layout & hygiene
 
-The generator compiles the OpenTransport.NET generator core into itself, and its tests use the
-OpenTransport spec repository (the validation library) and the OpenTransport.NET tools. Each is
-found the same way: the environment variable first, else a folder of that name beside this
-repository (one or two levels up). A build or test run without them fails with a message that
-names the variable; nothing is skipped.
-
-| Variable | Folder | Needed by |
-| --- | --- | --- |
-| `OPENTRANSPORT_SPEC` | `OpenTransport` (the spec repository) | `OpenEndpoints.Generator.Tests`, `OpenEndpoints.Merge.Tests` |
-| `OPENTRANSPORT_NET` | `OpenTransport.NET` | `OpenEndpoints.Generator` and its tests |
+`OpenEndpoints` is self-contained and has no required sibling repository checkouts. Golden test
+fixtures live in-repo under `tests/Golden/`.
 
 No project file holds an absolute path; `ProjectFileHygieneTests` fails on one.
 
@@ -174,10 +165,8 @@ package with a stored login).
 
 ## Releases
 
-`main` is development and never publishes. This repository has no release workflow and no tags: its
-packages are packed, checked and published in lockstep with those of the other four repositories by the
-release train of OpenTransport.NET (`docs/release.md` there), at the commit pinned in that repository's
-`build/release-pins.txt`, behind an approval. The repository stays private until the owner says otherwise.
+`main` is development and never publishes. This repository stays private until the owner says
+otherwise.
 
 ## Agent skills (process config — not coding MUSTS)
 

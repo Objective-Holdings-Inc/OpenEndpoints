@@ -48,7 +48,7 @@ public sealed partial class ProjectFileHygieneTests
     [Arguments("""<A Include="D:/work/x.csproj" />""", false, true)]
     [Arguments("""<A Include="~/work/x.csproj" />""", false, true)]
     [Arguments("""<A Include="../.t3/worktrees/id/x.csproj" />""", false, true)]
-    [Arguments("""<A Include="/repos/OpenTransport.NET" />""", false, true)]
+    [Arguments("""<A Include="/repos/ExternalLib" />""", false, true)]
     [Arguments("""<A Include="/opt/x" />""", false, true)]
     [Arguments("""<A Include="/mnt/c/work/x.csproj" />""", false, true)]
     [Arguments("""<A Include="/root/" />""", false, true)]
@@ -61,12 +61,12 @@ public sealed partial class ProjectFileHygieneTests
     [Arguments("""<A Include="a.csproj;/opt/x/b.csproj" />""", false, true)]
     [Arguments("""<P Condition="Exists('/x/y/z.csproj')">v</P>""", false, true)]
     [Arguments("""<P Condition="'$(A)' == '' And Exists('/x/y/z.csproj')">v</P>""", false, true)]
-    [Arguments("""<P>/repos/OpenTransport.NET</P>""", false, true)]
+    [Arguments("""<P>/repos/ExternalLib</P>""", false, true)]
     [Arguments("""<E Command="dotnet run --project /opt/x/y.csproj" />""", false, true)]
     [Arguments("""<E Command="dotnet run --out=/opt/x/y" />""", false, true)]
     [Arguments("""<P>$([System.IO.Path]::Combine('/opt/x', 'y'))</P>""", false, true)]
     [Arguments("""<Project Path="/home/someone/x.csproj" />""", true, true)]
-    [Arguments("""<A Include="$(OpenTransportSpec)/src/x.csproj" />""", false, false)]
+    [Arguments("""<A Include="$(ExternalRoot)/src/x.csproj" />""", false, false)]
     [Arguments("""<A Include="../../src/x/x.csproj" />""", false, false)]
     [Arguments(
         """<A Include="src/**/*.cs" Exclude="$(Root)/bin/**;$(Root)/obj/**" />""",

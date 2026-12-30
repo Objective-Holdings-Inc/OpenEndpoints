@@ -8,9 +8,8 @@ using TUnit.Core;
 namespace OpenEndpoints.Generator.Tests;
 
 /// <summary>
-/// OpenEndpoints#35 (spec OT-WIRE-420 to 422; point P82): a <c>System.Uri</c> member, nullable
-/// member and list item in a REST body and response project to the <c>openapi.schema</c> of
-/// <c>uri</c> in the spec's <c>slots.json</c> (see <c>SlotProjectionTests</c>).
+/// A <c>System.Uri</c> member, nullable member and list item in a REST body and response project to
+/// the <c>uri</c> schema in <c>tests/Golden/scalar-schemas.json</c> (see <c>SlotProjectionTests</c>).
 /// </summary>
 public sealed class UriKindTests
 {

@@ -12,7 +12,7 @@ namespace OpenEndpoints.Generator.Tests;
 /// A route, query or header value has one form: the one the document gives its parameter, which is
 /// the form the generated binder reads. For an integer enum the document lists the member values,
 /// and the binder accepts exactly those value texts; a string enum (JsonStringEnumConverter) is
-/// documented and bound by name; scalars are bound with the OpenTransport reader of their kind.
+/// documented and bound by name; scalars are bound with the strict wire text reader of their kind.
 /// </summary>
 public sealed class ParameterFormTests
 {

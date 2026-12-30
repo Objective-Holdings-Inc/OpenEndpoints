@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Objective Holdings Inc.
+// SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
+// Source-available, not open source. Use is subject to LICENSE.md in the repository root.
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Xml.Linq;
@@ -7,32 +10,36 @@ using TUnit.Core;
 namespace OpenEndpoints.Packaging.Tests;
 
 /// <summary>
-/// Issue #19 item 2: the packed <c>OpenEndpoints</c> package pins <c>OpenTransport.Serialization</c>
-/// to an exact package version rather than an open range derived from a <c>ProjectReference</c>.
+/// Verifies the packed <c>OpenEndpoints</c> package is completely self-contained: zero
+/// <c>OpenTransport</c> and zero <c>OpenSerializers</c> dependencies.
 /// </summary>
 public sealed class OpenEndpointsPackageTests
 {
-    private const string PINNED_SERIALIZATION_VERSION = "0.0.0-local.54d78aeed80d";
-
     private static readonly TimeSpan PackTimeout = TimeSpan.FromMinutes(5);
 
     [Test]
-    public async Task The_packed_runtime_pins_OpenTransport_Serialization_to_an_exact_version()
+    public async Task The_packed_runtime_has_no_OpenTransport_or_OpenSerializers_dependencies()
     {
         var csproj = XDocument.Load(
             Path.Combine(RepoRoot.Path, "src", "OpenEndpoints", "OpenEndpoints.csproj")
         );
-        var serializationProjectReferences = csproj
+        var forbiddenRefs = csproj
             .Descendants()
             .Where(static e =>
-                e.Name.LocalName == "ProjectReference"
-                && (e.Attribute("Include")?.Value ?? string.Empty).Contains(
-                    "OpenTransport.Serialization",
-                    StringComparison.OrdinalIgnoreCase
+                e.Name.LocalName is "ProjectReference" or "PackageReference"
+                && (
+                    (e.Attribute("Include")?.Value ?? string.Empty).Contains(
+                        "OpenTransport",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    || (e.Attribute("Include")?.Value ?? string.Empty).Contains(
+                        "OpenSerializers",
+                        StringComparison.OrdinalIgnoreCase
+                    )
                 )
             )
             .ToArray();
-        await Assert.That(serializationProjectReferences.Length).IsEqualTo(0);
+        await Assert.That(forbiddenRefs.Length).IsEqualTo(0);
 
         var folder = RepoRoot.TempFolder("openendpoints-pack");
         try
@@ -49,15 +56,25 @@ public sealed class OpenEndpointsPackageTests
             var nuspec = Read(archive, static name =>
                 name.EndsWith(".nuspec", StringComparison.Ordinal)
             );
-            var dependency = nuspec
+            var forbiddenDeps = nuspec
                 .Descendants()
-                .Single(static e =>
+                .Where(static e =>
                     e.Name.LocalName == "dependency"
-                    && e.Attribute("id")?.Value == "OpenTransport.Serialization"
-                );
-            var version = dependency.Attribute("version")?.Value ?? string.Empty;
+                    && (
+                        (e.Attribute("id")?.Value ?? string.Empty).StartsWith(
+                            "OpenTransport",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                        || (e.Attribute("id")?.Value ?? string.Empty).StartsWith(
+                            "OpenSerializers",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
+                )
+                .Select(static e => e.Attribute("id")?.Value)
+                .ToArray();
 
-            await Assert.That(version).IsEqualTo($"[{PINNED_SERIALIZATION_VERSION}]");
+            await Assert.That(forbiddenDeps).IsEmpty();
         }
         finally
         {
@@ -94,7 +111,7 @@ public sealed class OpenEndpointsPackageTests
                 .Value;
             var dependencyVersion = dependency.Attribute("version")?.Value ?? string.Empty;
 
-            await Assert.That(packageVersion).Contains("-local.54d78aeed80d");
+            await Assert.That(packageVersion).DoesNotContain("-local.");
             await Assert.That(dependencyVersion).IsEqualTo(packageVersion);
         }
         finally
