@@ -37,7 +37,8 @@ public sealed class JsonStrictObjectTests
 
         var (reason, value) = ReadSample(shape, Encoding.UTF8.GetBytes(written));
         await Assert.That(reason).IsEqualTo(WireReason.None);
-        await Assert.That(value).IsEqualTo((7, "x", "g", true));
+        (int, string?, string, bool) expected = (7, "x", "g", true);
+        await Assert.That(value).IsEqualTo(expected);
 
         var withNull = WriteSample(shape, 0, null, string.Empty, false);
         await Assert

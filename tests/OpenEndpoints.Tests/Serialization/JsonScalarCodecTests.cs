@@ -121,23 +121,16 @@ public sealed class JsonScalarCodecTests
             .That(JsonNumbers.ParseDecimal128("-Infinity"u8, out _))
             .IsEqualTo(WireReason.Syntax);
 
-        Span<byte> scratch = stackalloc byte[JsonNumbers.MaxLength];
         var inf128 = Decimal128.DecodeBinary(new UInt128(0x7800_0000_0000_0000UL, 0));
         var nan128 = Decimal128.DecodeBinary(new UInt128(0x7c00_0000_0000_0000UL, 0));
+        await Assert.That(FormatDecimal128Reason(inf128)).IsEqualTo(WireReason.NonFinite);
+        await Assert.That(FormatDecimal128Reason(nan128)).IsEqualTo(WireReason.NonFinite);
+        await Assert.That(FormatBinary64Reason(double.NaN)).IsEqualTo(WireReason.NonFinite);
         await Assert
-            .That(JsonNumbers.FormatDecimal128(inf128, scratch, out _))
+            .That(FormatBinary64Reason(double.PositiveInfinity))
             .IsEqualTo(WireReason.NonFinite);
         await Assert
-            .That(JsonNumbers.FormatDecimal128(nan128, scratch, out _))
-            .IsEqualTo(WireReason.NonFinite);
-        await Assert
-            .That(JsonNumbers.FormatBinary64(double.NaN, scratch, out _))
-            .IsEqualTo(WireReason.NonFinite);
-        await Assert
-            .That(JsonNumbers.FormatBinary64(double.PositiveInfinity, scratch, out _))
-            .IsEqualTo(WireReason.NonFinite);
-        await Assert
-            .That(JsonNumbers.FormatBinary64(double.NegativeInfinity, scratch, out _))
+            .That(FormatBinary64Reason(double.NegativeInfinity))
             .IsEqualTo(WireReason.NonFinite);
     }
 
@@ -287,6 +280,18 @@ public sealed class JsonScalarCodecTests
         Span<byte> buffer = stackalloc byte[JsonNumbers.MaxLength];
         _ = JsonNumbers.FormatDecimal128(value, buffer, out var written);
         return Encoding.ASCII.GetString(buffer[..written]);
+    }
+
+    private static WireReason FormatDecimal128Reason(Decimal128 value)
+    {
+        Span<byte> scratch = stackalloc byte[JsonNumbers.DECIMAL128_MAX_LENGTH];
+        return JsonNumbers.FormatDecimal128(value, scratch, out _);
+    }
+
+    private static WireReason FormatBinary64Reason(double value)
+    {
+        Span<byte> scratch = stackalloc byte[JsonNumbers.BINARY64_MAX_LENGTH];
+        return JsonNumbers.FormatBinary64(value, scratch, out _);
     }
 
     private static (WireReason Reason, string Json) WriteSystemDecimal(decimal value)

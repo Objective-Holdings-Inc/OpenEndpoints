@@ -6,7 +6,7 @@ using Microsoft.CodeAnalysis;
 
 namespace OpenEndpoints.Generator.Serialization;
 
-/// <summary>The kinds of <c>spec/slots.json</c> that a contract type can take on the wire, by the id the slot table gives them.</summary>
+/// <summary>The wire slot kinds that a contract type can take, by slot id.</summary>
 public enum WireKind
 {
     /// <summary><c>boolean</c>.</summary>
@@ -146,7 +146,7 @@ public sealed class WireNode
     public WireEnumeration? Enumeration { get; internal set; }
 }
 
-/// <summary>An object type with its members in wire order (OT-WIRE-523); one per closed generic use.</summary>
+/// <summary>An object type with its members in wire order; one per closed generic use.</summary>
 public sealed class WireObject
 {
     private readonly List<WireMember> _members = [];
@@ -223,16 +223,16 @@ public sealed class WireMember
     /// <summary>The name of the property as C# code writes it: a keyword is escaped (<c>@event</c>).</summary>
     internal string Reference { get; }
 
-    /// <summary>The name on the wire: the C# name with its first character lowered (OT-WIRE-527).</summary>
+    /// <summary>The name on the wire: the C# name with its first character lowered.</summary>
     public string WireName { get; }
 
-    /// <summary>The inheritance level of the type that declares the member; the root is level 0 (OT-WIRE-523).</summary>
+    /// <summary>The inheritance level of the type that declares the member; the root is level 0.</summary>
     public int Level { get; }
 
     /// <summary>The <c>Order</c> of <c>[DataMember]</c>, or <see langword="null"/> when none is given.</summary>
     public int? Order { get; }
 
-    /// <summary>The 0-based rank of the member among all the members of the type (OT-WIRE-524).</summary>
+    /// <summary>The 0-based rank of the member among all the members of the type.</summary>
     public int Position { get; internal set; }
 
     /// <summary>The slot of the member.</summary>
@@ -256,7 +256,7 @@ public sealed class WireUnion
     /// <summary>The catalog id: the C# type name.</summary>
     public string Id { get; }
 
-    /// <summary>The cases in tag order: ascending by the UTF-8 bytes of their ids (OT-WIRE-530).</summary>
+    /// <summary>The cases in tag order: ascending by the UTF-8 bytes of their ids.</summary>
     public IReadOnlyList<WireUnionCase> Cases => _cases;
 
     internal List<WireUnionCase> CaseList => _cases;
@@ -281,7 +281,7 @@ public sealed class WireUnionCase
     /// <summary>The case id: the name of the case type with its first character lowered.</summary>
     public string Id { get; }
 
-    /// <summary>The rank of the id among the ids of the union by their UTF-8 bytes; the first item of a MessagePack union (OT-WIRE-530).</summary>
+    /// <summary>The rank of the id among the ids of the union by their UTF-8 bytes.</summary>
     public int Tag { get; }
 
     /// <summary>The members of the case, the members of the base included.</summary>

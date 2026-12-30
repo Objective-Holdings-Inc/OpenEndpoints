@@ -11,19 +11,19 @@ namespace OpenEndpoints.Generator.Serialization;
 /// <summary>The faults of <c>vectors/generator-diagnostics.json</c>, by the code names the file uses.</summary>
 public enum OrderingFault
 {
-    /// <summary>Two members of one level have the same order (OT-WIRE-523).</summary>
+    /// <summary>Two members of one level have the same order.</summary>
     DuplicateOrder,
 
-    /// <summary>A member has an order below 0 (OT-WIRE-523).</summary>
+    /// <summary>A member has an order below 0.</summary>
     NegativeOrder,
 
-    /// <summary>A wire name occurs twice in the chain (OT-WIRE-523).</summary>
+    /// <summary>A wire name occurs twice in the chain.</summary>
     DuplicateMemberName,
 
-    /// <summary>A wire name does not match <c>^[a-z][A-Za-z0-9]*$</c> (OT-WIRE-527).</summary>
+    /// <summary>A wire name does not match <c>^[a-z][A-Za-z0-9]*$</c>.</summary>
     InvalidMemberName,
 
-    /// <summary>A union case id does not match <c>^[a-z][A-Za-z0-9]*$</c> (OT-WIRE-527).</summary>
+    /// <summary>A union case id does not match <c>^[a-z][A-Za-z0-9]*$</c>.</summary>
     InvalidCaseId,
 }
 
@@ -97,7 +97,7 @@ public sealed class OrderingResult
 }
 
 /// <summary>
-/// The member order of OT-WIRE-523 and the position rule of OT-WIRE-524 as a function of names, levels and orders only,
+/// The member ordering and position rule as a function of names, levels and orders only,
 /// so the walk of Roslyn symbols and a reader of the vector catalogs run the same code.
 /// </summary>
 public static class MemberOrdering
@@ -246,7 +246,7 @@ public static class MemberOrdering
         return new OrderingResult(sequence, problems);
     }
 
-    /// <summary>Judges the ids of the cases of one union against OT-WIRE-527.</summary>
+    /// <summary>Checks the ids of the cases of one union against the wire-name pattern.</summary>
     /// <param name="ids">The case ids.</param>
     /// <returns>One <see cref="OrderingFault.InvalidCaseId"/> problem per id that is no wire name.</returns>
     public static IReadOnlyList<OrderingProblem> CheckCaseIds(IReadOnlyList<string> ids)
@@ -268,7 +268,7 @@ public static class MemberOrdering
         return problems;
     }
 
-    /// <summary>Whether <paramref name="name"/> matches <c>^[a-z][A-Za-z0-9]*$</c> (OT-WIRE-527).</summary>
+    /// <summary>Whether <paramref name="name"/> matches <c>^[a-z][A-Za-z0-9]*$</c>.</summary>
     /// <param name="name">The candidate wire name or case id.</param>
     /// <returns><see langword="true"/> for a valid wire name.</returns>
     public static bool IsWireName(string name)
@@ -307,7 +307,7 @@ public static class MemberOrdering
         return FoldFirstLetter(name);
     }
 
-    /// <summary>Compares two names as the unsigned bytes of their UTF-8 encodings, which is code point order (OT-WIRE-523).</summary>
+    /// <summary>Compares two names as the unsigned bytes of their UTF-8 encodings, which is code point order.</summary>
     /// <param name="left">The first name.</param>
     /// <param name="right">The second name.</param>
     /// <returns>A negative number, zero or a positive number.</returns>

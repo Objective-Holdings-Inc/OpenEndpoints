@@ -38,10 +38,7 @@ public sealed class UnionShape
             var id = caseIds[i];
             if (!ObjectShape.IsWireName(id))
             {
-                throw new ArgumentException(
-                    $"'{id}' is not a wire name (OT-WIRE-527).",
-                    nameof(caseIds)
-                );
+                throw new ArgumentException($"'{id}' is not a valid wire name.", nameof(caseIds));
             }
 
             for (var j = 0; j < i; j++)

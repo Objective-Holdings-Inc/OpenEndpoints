@@ -33,7 +33,7 @@ authentication (below). The rule is:
   `WWW-Authenticate: Bearer`, never a fall back to anonymous.
 
 With the stock ASP.NET Core pipeline a request with a refused token reaches an allow-anonymous
-endpoint as an unauthenticated user, and stock bearer middleware accepts forms the spec refuses
+endpoint as an unauthenticated user, and stock bearer middleware accepts malformed forms
 (`bearer x`, `Bearer  x`). So every REST endpoint the library maps is wrapped by one gate
 (`Runtime/CredentialGate`, whichever path, dynamic or generated, registered it), which runs before the
 handler binds or reads anything and answers 401 `unauthenticated` (`application/problem+json`,
@@ -57,12 +57,13 @@ a server does not ignore a credential it was given (OT-SES-830). The default aut
 host that serves anonymous operations has to be its bearer scheme. An endpoint with roles leaves the
 token, and a refused one, to the host's challenge (`AnonymousRestSecurityTests`).
 
-The gate is part of the endpoint, so whatever answers before the endpoint answers before the gate
-judges the credentials, before checking roles and the body. The two that matter
-here are the host's authorization middleware (a request to an endpoint with roles that has both a header
-the spec refuses and too few roles is answered 403, not 401) and anything the host puts in front of the
-endpoint (a rate limiter's 429, a cache that serves a stored answer for a request with an `Authorization`
-header). A host that wants the spec's order places its own credential check ahead of `UseAuthorization`.
+The gate is part of the endpoint, so whatever runs before the endpoint runs before the gate judges
+the credentials, which itself runs before model binding and body reading. The two cases that matter
+here are the host's authorization middleware (a request to an endpoint with roles that has both a
+malformed `Authorization` header and too few roles is answered 403, not 401) and anything the host
+puts in front of the endpoint (a rate limiter's 429, a cache that serves a stored answer for a
+request with an `Authorization` header). A host that wants credentials checked before role checks
+places its own credential check ahead of `UseAuthorization`.
 Every response started by the endpoint for a request carrying an `Authorization` header (200
 responses, problem responses, and the gate's 401) carries `Cache-Control: no-store` (OT-SES-833),
 except Kestrel's bare 500 after an unhandled exception, which does not invoke

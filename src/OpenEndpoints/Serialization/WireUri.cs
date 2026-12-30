@@ -69,7 +69,7 @@ internal static class WireUri
         if (!Uri.TryCreate(Encoding.ASCII.GetString(text), UriKind.Absolute, out var built))
         {
             throw new InvalidOperationException(
-                "System.Uri does not hold a text that the uri grammar accepts, which is a defect of the specification to report (OT-WIRE-422); the text is not refused with another reason."
+                "System.Uri does not hold a text that the uri grammar accepts, which is a defect of the uri grammar; the text is not refused with another reason."
             );
         }
 

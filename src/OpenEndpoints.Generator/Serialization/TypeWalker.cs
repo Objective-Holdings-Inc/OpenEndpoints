@@ -10,8 +10,8 @@ using Microsoft.CodeAnalysis;
 namespace OpenEndpoints.Generator.Serialization;
 
 /// <summary>
-/// The one walk over the contract types: classifies every type it meets into a slot kind of <c>spec/slots.json</c>,
-/// applies the attribute policy and the immutability rule, ranks the members (OT-WIRE-523), and reports every refusal
+/// The one walk over the contract types: classifies every type it meets into a wire slot kind,
+/// applies the attribute policy and the immutability rule, ranks the members, and reports every refusal
 /// as an <c>OES</c> diagnostic. Objects, unions and enums are cached by symbol, which is also what lets a recursive
 /// type terminate.
 /// </summary>
@@ -50,7 +50,7 @@ internal sealed class TypeWalker
         ["System.Numerics.Decimal64"] = WireKind.Decimal64,
         ["System.Numerics.Decimal128"] = WireKind.Decimal128,
         // D11: money is decimal128, and a C# decimal is that slot. The runtime converts at the edge: a write is
-        // exact, and a read of a value no decimal holds is refused with range (OT-WIRE-700 fixed96, decimal128 wire rule).
+        // exact, and a read of a value no decimal holds is refused with range.
         ["System.Decimal"] = WireKind.Decimal128,
         ["System.String"] = WireKind.Text,
         ["System.Guid"] = WireKind.Uuid,
@@ -1111,7 +1111,7 @@ internal sealed class TypeWalker
         }
     }
 
-    /// <summary>The key slot of a map: a <c>string</c> or a <c>uuid</c> (OT-WIRE-511, 513, 514); anything else is <c>invalid-map-key</c>.</summary>
+    /// <summary>The key slot of a map: a <c>string</c> or a <c>uuid</c>; anything else is <c>invalid-map-key</c>.</summary>
     private WireNode? MapKey(INamedTypeSymbol map, string path, ISymbol? origin)
     {
         var key = map.TypeArguments[0];

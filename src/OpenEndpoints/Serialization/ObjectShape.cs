@@ -31,10 +31,7 @@ public sealed class ObjectShape
             var name = names[i];
             if (!IsWireName(name))
             {
-                throw new ArgumentException(
-                    $"'{name}' is not a wire name (OT-WIRE-527).",
-                    nameof(names)
-                );
+                throw new ArgumentException($"'{name}' is not a valid wire name.", nameof(names));
             }
 
             for (var j = 0; j < i; j++)

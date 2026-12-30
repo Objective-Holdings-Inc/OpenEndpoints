@@ -525,7 +525,7 @@ internal sealed class CodecEmitter
         switch (node.Kind)
         {
             case WireKind.Decimal128 when IsSystemDecimal(node):
-                // A decimal128 no C# decimal holds is refused with range (OT-WIRE-700 fixed96, decimal128 wire rule).
+                // A decimal128 no C# decimal holds is refused with range.
                 CheckCall($"reader.ReadSystemDecimal(out {target})");
                 break;
             case WireKind.Boolean:
@@ -823,7 +823,7 @@ internal sealed class CodecEmitter
         Open("if (input.IsSingleSegment)");
         Line("return Read(input.FirstSpan, out value);");
         Close();
-        // OT-WIRE-602: no body is longer than the 16 MiB ceiling, so a sequence above it is refused before anything is rented.
+        // No body is longer than the 16 MiB ceiling, so a sequence above it is refused before anything is rented.
         Open($"if (input.Length > {BODY_CEILING})");
         Line("value = default;");
         Line("return WireReason.Range;");
