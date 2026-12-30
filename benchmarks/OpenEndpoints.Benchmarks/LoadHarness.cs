@@ -30,6 +30,7 @@ internal sealed record LoadOptions(
     internal const int DEFAULT_WARMUP = 5_000;
     internal const int DEFAULT_RATE_PER_SECOND = 25_000;
     internal const int DEFAULT_CONCURRENCY = 64;
+    internal const int MAX_CONCURRENCY = 4096;
 
     internal static LoadOptions Default { get; } =
         new(
@@ -130,6 +131,8 @@ internal static class LoadHarness
             {
                 MaxConnectionsPerServer = Math.Max(options.Concurrency, 1),
                 PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
+                UseProxy = false,
+                AllowAutoRedirect = false,
             };
             using var client = new HttpClient(socketsHandler)
             {
@@ -197,7 +200,7 @@ internal static class LoadHarness
         }
         finally
         {
-            await app.StopAsync(cancellationToken);
+            await app.StopAsync(CancellationToken.None);
         }
     }
 
@@ -338,7 +341,11 @@ internal static class LoadHarness
         CancellationToken cancellationToken
     )
     {
-        var workerCount = Math.Clamp(concurrency, 1, Math.Max(totalRequests, 1));
+        var workerCount = Math.Clamp(
+            concurrency,
+            1,
+            Math.Min(LoadOptions.MAX_CONCURRENCY, Math.Max(totalRequests, 1))
+        );
         var histograms = recordHistogram ? new LongHistogram[workerCount] : [];
         if (recordHistogram)
         {

@@ -31,7 +31,7 @@ Before collecting timing numbers:
 | `StaticDocumentBenchmarks` | `MapOpenEndpointsDocument` 200 OK and 304 Not Modified serving | `DocumentBytes`: `1024`, `65536` |
 | `MergeBenchmarks` | Merging the two-service `Sample.Gateway` fixture (`orders` OpenAPI 3.2 + `notes` OpenTransport catalog) | — |
 | `ScaledMergeBenchmarks` | Merging synthetic OpenAPI 3.2 documents with per-service and shared deduplicated schemas | `Scale`: `5x20` (100 paths), `50x500` (25,000 paths) |
-| `GeneratorBenchmarks` | `OpenApiDocumentGenerator` cold generation and incremental re-run after a non-endpoint syntax edit | `EndpointCount`: `10`, `50` |
+| `GeneratorBenchmarks` | `OpenApiDocumentGenerator` cold generation and warm run (unrelated syntax edit) | `EndpointCount`: `10`, `50` |
 
 Run all micro-benchmarks:
 

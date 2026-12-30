@@ -134,6 +134,14 @@ internal static class Program
                     options = LoadOptions.Default;
                     return false;
                 }
+
+                if (concurrency > LoadOptions.MAX_CONCURRENCY)
+                {
+                    options = LoadOptions.Default;
+                    error =
+                        $"--concurrency must be between 1 and {LoadOptions.MAX_CONCURRENCY} (got '{concurrency}').";
+                    return false;
+                }
             }
             else if (string.Equals(arg, "--route", StringComparison.OrdinalIgnoreCase))
             {
