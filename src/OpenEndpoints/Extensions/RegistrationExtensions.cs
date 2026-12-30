@@ -56,7 +56,8 @@ public static class RegistrationExtensions
             builder
                 .WithName(TEndpoint.Name)
                 .WithDescription(TEndpoint.Description)
-                .WithTags([.. TEndpoint.Tags]);
+                .WithTags([.. TEndpoint.Tags])
+                .WithMetadata(new Runtime.OpenEndpointsRouteMetadata());
 
             if (TEndpoint.IsObsolete)
             {

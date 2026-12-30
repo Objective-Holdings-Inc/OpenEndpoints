@@ -50,6 +50,7 @@ public sealed class NotAllowedRouteTests
         using var response = await client.SendAsync(request, cancellationToken);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.MethodNotAllowed);
+        await Assert.That(response.Headers.Vary.ToString()).IsEqualTo("Origin");
         await Assert
             .That(response.Content.Headers.ContentType?.MediaType)
             .IsEqualTo("application/problem+json");
@@ -109,6 +110,186 @@ public sealed class NotAllowedRouteTests
     }
 
     [Test]
+    public async Task Raw_path_matching_runs_as_matcher_policy_on_loopback_host(
+        CancellationToken cancellationToken = default
+    )
+    {
+        await using var app = await StartAsync(cancellationToken, requirePrincipal: false);
+        var uri = new Uri(app.Urls.First());
+        using var client = new HttpClient { BaseAddress = uri };
+
+        // Literal GET /v1/items/summary does not shadow DELETE /v1/items/{id}.
+        using var getSummary = await client.GetAsync("/v1/items/summary", cancellationToken);
+        await Assert.That(getSummary.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(await getSummary.Content.ReadAsStringAsync(cancellationToken))
+            .IsEqualTo("literal");
+
+        using var deleteSummary = await client.DeleteAsync("/v1/items/summary", cancellationToken);
+        await Assert.That(deleteSummary.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(await deleteSummary.Content.ReadAsStringAsync(cancellationToken))
+            .IsEqualTo("placeholder:summary");
+
+        // Send encoded %73ummary over a raw TCP socket so System.Uri never decodes it.
+        var encodedResponse = await SendRawGetAsync(
+            uri.Port,
+            "/v1/items/%73ummary",
+            cancellationToken
+        );
+        await Assert.That(encodedResponse).Contains("200 OK");
+        await Assert.That(encodedResponse).Contains("placeholder:summary");
+
+        // Encoded dot-segment traversal is rejected before selecting a managed catch-all endpoint.
+        var dotResponse = await SendRawGetAsync(
+            uri.Port,
+            "/v1/open/admin/%2e%2e/keys",
+            cancellationToken
+        );
+        await Assert.That(dotResponse).Contains("404 Not Found");
+
+        // Letter-case mismatch never matches lowercase literal; falls through to placeholder.
+        using var upper = await client.GetAsync("/v1/items/Summary", cancellationToken);
+        await Assert.That(upper.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(await upper.Content.ReadAsStringAsync(cancellationToken))
+            .IsEqualTo("placeholder:Summary");
+
+        // Host checks (RequireHost) remain enforced on host-owned endpoints.
+        using var metrics = await client.GetAsync("/metrics", cancellationToken);
+        await Assert.That(metrics.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+
+        // Extra trailing slash is 404.
+        using var trailingSlash = await client.GetAsync("/v1/items/summary/", cancellationToken);
+        await Assert.That(trailingSlash.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+
+        // Mismatched raw paths on a MapNotAllowed route answer 404, not 405.
+        foreach (
+            var badTarget in new[] { "/V1/local/latest", "/v1/local/%6Catest", "/v1/local/latest/" }
+        )
+        {
+            var notAllowedMismatch = await SendRawGetAsync(uri.Port, badTarget, cancellationToken);
+            await Assert.That(notAllowedMismatch).StartsWith("HTTP/1.1 404");
+        }
+    }
+
+    [Test]
+    [Arguments("/files/a%2Fb.json", 200, "file:a%2Fb")]
+    [Arguments("/files/a%2fb.json", 200, "file:a%2fb")]
+    [Arguments("/files/caf%E9.json", 200, "file:caf%E9")]
+    [Arguments("/files/%C3.json", 200, "file:%C3")]
+    [Arguments("/files/%C0%AF.json", 200, "file:%C0%AF")]
+    [Arguments("/opt/a%2Fb", 200, "opt:a%2Fb|")]
+    [Arguments("/opt/a.b.", 200, "opt:a|b.")]
+    [Arguments("/opt/report..", 200, "opt:report|.")]
+    [Arguments("/opt/report.", 404, "")]
+    [Arguments("/opt/report%2Ejson", 404, "")]
+    [Arguments("/v1/A%C3%A9", 200, "upperA:é")]
+    [Arguments("/v1/x2%20y", 200, "two:x| y")]
+    [Arguments("/v1/cab%2cd", 200, "lowerC:ab,d")]
+    [Arguments("/v1/a[b]", 200, "brackets")]
+    [Arguments("/v1/a%5Bb%5D", 200, "brackets")]
+    [Arguments("/v1/a|b", 200, "pipe")]
+    [Arguments("/v1/a%7Cb", 200, "pipe")]
+    [Arguments("/uni/%E6%9C%AC%E6%97%A5y", 200, "uni:本|y")]
+    [Arguments("/emoji/x%F0%9F%98%80z", 200, "emoji:x|z")]
+    [Arguments("/emoji/%F0%9F%98%81%F0%9F%98%80z", 200, "emoji:😁|z")]
+    public async Task Composite_and_encoded_routes_match_or_refuse_on_loopback_kestrel(
+        string rawTarget,
+        int expectedStatus,
+        string expectedBody,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(expectedBody);
+        await using var app = await StartAsync(cancellationToken, requirePrincipal: false);
+        var port = new Uri(app.Urls.First()).Port;
+        var response = await SendRawGetAsync(port, rawTarget, cancellationToken);
+        await Assert.That(response).StartsWith($"HTTP/1.1 {expectedStatus}");
+        if (expectedBody.Length > 0)
+        {
+            await Assert.That(DecodeHttpBody(response)).IsEqualTo(expectedBody);
+        }
+    }
+
+    private static string DecodeHttpBody(string rawResponse)
+    {
+        var split = rawResponse.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+        if (split < 0)
+        {
+            return string.Empty;
+        }
+
+        var headers = rawResponse[..split];
+        var body = rawResponse[(split + 4)..];
+        if (!headers.Contains("Transfer-Encoding: chunked", StringComparison.OrdinalIgnoreCase))
+        {
+            return body;
+        }
+
+        var result = new System.Text.StringBuilder();
+        var pos = 0;
+        while (pos < body.Length)
+        {
+            var lineEnd = body.IndexOf("\r\n", pos, StringComparison.Ordinal);
+            if (lineEnd < 0)
+            {
+                break;
+            }
+
+            var sizeText = body[pos..lineEnd];
+            var semi = sizeText.IndexOf(';', StringComparison.Ordinal);
+            if (semi >= 0)
+            {
+                sizeText = sizeText[..semi];
+            }
+
+            var byteCount = int.Parse(
+                sizeText.Trim(),
+                System.Globalization.NumberStyles.HexNumber,
+                System.Globalization.CultureInfo.InvariantCulture
+            );
+            if (byteCount == 0)
+            {
+                break;
+            }
+
+            var dataStart = lineEnd + 2;
+            var chunkBytes = new byte[byteCount];
+            var decodedCount = 0;
+            var charPos = dataStart;
+            while (decodedCount < byteCount && charPos < body.Length)
+            {
+                var rune = System.Text.Rune.GetRuneAt(body, charPos);
+                decodedCount += rune.EncodeToUtf8(chunkBytes.AsSpan(decodedCount));
+                charPos += rune.Utf16SequenceLength;
+            }
+
+            result.Append(System.Text.Encoding.UTF8.GetString(chunkBytes));
+            pos = charPos + 2;
+        }
+
+        return result.ToString();
+    }
+
+    private static async Task<string> SendRawGetAsync(
+        int port,
+        string rawTarget,
+        CancellationToken cancellationToken
+    )
+    {
+        using var tcp = new System.Net.Sockets.TcpClient();
+        await tcp.ConnectAsync(IPAddress.Loopback, port, cancellationToken);
+        await using var stream = tcp.GetStream();
+        var request = System.Text.Encoding.ASCII.GetBytes(
+            $"GET {rawTarget} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+        );
+        await stream.WriteAsync(request, cancellationToken);
+        using var reader = new StreamReader(stream, System.Text.Encoding.UTF8);
+        return await reader.ReadToEndAsync(cancellationToken);
+    }
+
+    [Test]
     public async Task The_host_requires_a_principal_for_the_other_routes_and_the_document_does_not_name_the_route(
         CancellationToken cancellationToken = default
     )
@@ -163,6 +344,35 @@ public sealed class NotAllowedRouteTests
         app.UseAuthorization();
         GeneratedHandlers.MapNotAllowed(app, "/v1/local/latest");
         GeneratedHandlers.MapNotAllowed(app, "/v1/local/items/{id}");
+        app.MapGet("/v1/items/summary", static () => "literal")
+            .WithMetadata(new OpenEndpointsRouteMetadata());
+        app.MapGet("/v1/items/{id}", static (string id) => "placeholder:" + id)
+            .WithMetadata(new OpenEndpointsRouteMetadata());
+        app.MapDelete("/v1/items/{id}", static (string id) => "placeholder:" + id)
+            .WithMetadata(new OpenEndpointsRouteMetadata());
+        // Catch-all scoped under /v1/open so /v1/local/nothing and /v1/items/summary/ stay 404.
+        app.MapGet("/v1/open/{**path}", static (string path) => "catchall:" + path)
+            .WithMetadata(new OpenEndpointsRouteMetadata());
+        app.MapGet("/files/{name}.json", static (string name) => "file:" + name)
+            .WithMetadata(new OpenEndpointsRouteMetadata());
+        app.MapGet("/opt/{name}.{ext?}", static (string name, string? ext) =>
+                "opt:" + name + "|" + (ext ?? "")
+            )
+            .WithMetadata(new OpenEndpointsRouteMetadata());
+        app.MapGet("/v1/A{id}", static (string id) => "upperA:" + id)
+            .WithMetadata(new OpenEndpointsRouteMetadata());
+        app.MapGet("/v1/{a}2{b}", static (string a, string b) => "two:" + a + "|" + b)
+            .WithMetadata(new OpenEndpointsRouteMetadata());
+        app.MapGet("/v1/c{id}", static (string id) => "lowerC:" + id)
+            .WithMetadata(new OpenEndpointsRouteMetadata());
+        app.MapGet("/v1/a[b]", static () => "brackets")
+            .WithMetadata(new OpenEndpointsRouteMetadata());
+        app.MapGet("/v1/a|b", static () => "pipe").WithMetadata(new OpenEndpointsRouteMetadata());
+        app.MapGet("/uni/{a}日{b}", static (string a, string b) => "uni:" + a + "|" + b)
+            .WithMetadata(new OpenEndpointsRouteMetadata());
+        app.MapGet("/emoji/{a}😀{b}", static (string a, string b) => "emoji:" + a + "|" + b)
+            .WithMetadata(new OpenEndpointsRouteMetadata());
+        app.MapGet("/metrics", static () => "metrics").RequireHost("*:9090");
         app.MapGet("/v1/local/other", static () => "other");
         await app.StartAsync(cancellationToken);
         return app;

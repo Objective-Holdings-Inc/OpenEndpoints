@@ -19,6 +19,8 @@ release train of OpenTransport.NET.
 
 ### Added
 
+- Internal `OpenEndpointsRawPathPolicy` (`MatcherPolicy`, `IEndpointSelectorPolicy`, order `-1002`) enforces raw-path literal matching and dot-segment rejection on OpenEndpoints routes inside ASP.NET Core routing, keeping `RequireHost`, `IRequestSizeLimitMetadata`, constraints, `PathBase` (decoded base segments only), branch middleware, session mounts, and route-value decoding intact. A request whose server gives no raw target (`TestServer`) is left to routing; a rewritten path stays 404 (owner decision, 2026-12-29). `GeneratedHandlers.NotAllowed` delegates to `RestRouteMatcher.WriteNotAllowedAsync`, emitting `application/problem+json`, `Vary: Origin`, and `Cache-Control: no-store` when `Authorization` is present (OpenEndpoints#88).
+- A wrong method on the path of a generated endpoint answers 405 `not-allowed` with an exact `Allow` (OT-SES-800): `GeneratedHandlers.Map` also maps an any-method route on the pattern, and the internal `NotAllowedPolicy` (order `-1001`) drops it whenever a real endpoint is valid. The host's own endpoints beside a managed path keep their methods in `Allow`, their bare 405 and their 415 (OpenEndpoints#88).
 - `samples/Sample.Connectors`, a sample catalog producer (format 1.0: one service, one hub, one `duplex`
   operation `v1/connectors/stream`, a union of six cases) that equals the spec's duplex fixture and passes
   `SpecAssert`; `docs/catalog-producer.md`; `docs/migrating-a-catalog-producer.md` lists what a consuming

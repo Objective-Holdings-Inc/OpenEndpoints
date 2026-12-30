@@ -292,6 +292,17 @@ internal static class AotSmokeTests
             );
         }
 
+        await Check(
+            "wrong method on a generated endpoint",
+            new HttpRequestMessage(HttpMethod.Delete, new Uri("/health", UriKind.Relative)),
+            405,
+            null,
+            static b =>
+                Same(
+                    b,
+                    """{"type":"https://opentransport.dev/problems/not-allowed","title":"not-allowed","status":405}"""
+                )
+        );
         await Check("unknown path below a hub", Get("/v1/local/unknown"), 404, null);
 
         return failures;

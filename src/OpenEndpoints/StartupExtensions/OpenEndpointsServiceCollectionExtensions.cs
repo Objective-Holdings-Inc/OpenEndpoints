@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
 // Source-available, not open source. Use is subject to LICENSE.md in the repository root.
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using OpenEndpoints.Handlers;
+using OpenEndpoints.Runtime;
 
 namespace OpenEndpoints.StartupExtensions;
 
@@ -47,6 +49,10 @@ public static class OpenEndpointsServiceCollectionExtensions
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IExceptionHandler, GlobalExceptionHandler>()
         );
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<MatcherPolicy, OpenEndpointsRawPathPolicy>()
+        );
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<MatcherPolicy, NotAllowedPolicy>());
         services.AddProblemDetails();
         return services;
     }

@@ -68,13 +68,11 @@ public static partial class GeneratedHandlers
 
     private static readonly byte[] EmptyObject = "{}"u8.ToArray();
 
-    private static readonly byte[] NotAllowedProblem =
-        """{"type":"https://opentransport.dev/problems/not-allowed","title":"not-allowed","status":405}"""u8.ToArray();
-
     /// <summary>
     /// Maps <paramref name="handler"/> at the endpoint's pattern and method with the endpoint's
     /// problems, security, name, description, tags, obsolescence and <c>Configure</c> hook, the
-    /// same conventions as the dynamic path.
+    /// same conventions as the dynamic path. Also maps the 405 route of the pattern, which
+    /// <see cref="NotAllowedPolicy"/> drops whenever a real endpoint answers the request.
     /// </summary>
     public static RouteHandlerBuilder Map<TEndpoint>(
         IEndpointRouteBuilder builder,
@@ -100,6 +98,7 @@ public static partial class GeneratedHandlers
         mapped.ApplySecurity<TEndpoint>();
         mapped.ApplyMetadata<TEndpoint>();
         TEndpoint.Configure(mapped);
+        MapNotAllowedRoute(builder, TEndpoint.Pattern, [TEndpoint.Method.ToHttpMethod().Method]);
         return mapped;
     }
 
@@ -116,16 +115,28 @@ public static partial class GeneratedHandlers
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentException.ThrowIfNullOrEmpty(pattern);
-        return builder.Map(pattern, NotAllowed).AllowAnonymous().ExcludeFromDescription();
+        return MapNotAllowedRoute(builder, pattern, []);
     }
 
-    private static async Task NotAllowed(HttpContext context)
+    private static IEndpointConventionBuilder MapNotAllowedRoute(
+        IEndpointRouteBuilder builder,
+        string pattern,
+        IReadOnlyList<string> methods
+    )
     {
-        context.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
-        context.Response.ContentType = "application/problem+json";
-        context.Response.ContentLength = NotAllowedProblem.Length;
-        await context.Response.BodyWriter.WriteAsync(NotAllowedProblem, context.RequestAborted);
+        var route = builder
+            .Map(pattern, NotAllowed)
+            .WithMetadata(new OpenEndpointsRouteMetadata(), new NotAllowedRouteMetadata(methods))
+            .AllowAnonymous()
+            .ExcludeFromDescription();
+
+        // A filter of an outer group guards the endpoints, and the 405 comes before any of its checks.
+        route.Add(static endpoint => endpoint.FilterFactories.Clear());
+        return route;
     }
+
+    private static Task NotAllowed(HttpContext context) =>
+        RestRouteMatcher.WriteNotAllowedAsync(context);
 
     /// <summary>
     /// Reads the whole request body and decodes it with <paramref name="read"/>. A body the codec
