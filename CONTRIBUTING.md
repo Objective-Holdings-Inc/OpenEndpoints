@@ -33,8 +33,8 @@ before you open a pull request.
 6. In a test project that references `Corvus.Text.Json` (today `tests/OpenEndpoints.Generator.Tests` and
    `tests/OpenEndpoints.Merge.Tests`) write a `System.Text.Json` property name as a UTF-8 literal
    (`"name"u8`): the analyzer `CTJ001` of that package asks for it, and warnings are errors.
-7. Behaviour shared with the OpenTransport repositories (generic naming, the generic link, route
-   table fields) is agreed there first.
+7. Schema naming, generic links, and route table fields are stable contracts; changing them is a
+   breaking change.
 8. Reviews are done by maintainers and their review agents; there is no automated review bot.
    A change merges after CI is green and the review ledger approves it; findings are fixed in the
    change (`AGENTS.md`, "Findings are fixed, not deferred").

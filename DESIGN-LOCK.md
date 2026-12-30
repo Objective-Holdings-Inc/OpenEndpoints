@@ -1,5 +1,5 @@
 ---
-lockVersion: 8
+lockVersion: 9
 date: 2026-12-29
 owner: the owner
 built: false
@@ -97,11 +97,11 @@ exactly that name.
 
 ### D10. JSON is generated from the endpoint graph; the user declares nothing
 
-- Decision: request and response serialization is emitted by the generator from the types of every endpoint (nested, generic, list, map, nullable, union and enum types included). The host declares no serializer context and tags nothing beyond the contract attributes its types already carry. The build fails with a diagnostic only for a type that cannot be handled. One generator and one set of codecs with the OpenTransport repositories: the generator core `OpenTransport.Serialization.Generator.Core` (compiled into this analyzer as source, entry `Emit(IEnumerable<ITypeSymbol> roots, ...)`) and the runtime `OpenTransport.Serialization`, accepted by the OpenTransport owner on 2026-12-01; REST-only types get the JSON codec and no catalog entry. OpenEndpoints depends on OpenTransport, never the reverse. The slot table is read from the OpenTransport spec at a pinned commit, never copied.
-- Owner words: "[the generator] does this automatically for users so that they don't have to tag ... endlessly" (relayed by the Orchestrator, 2026-12-01)
-- Date: 2026-12-01
+- Decision: request and response serialization is emitted by the generator from the types of every endpoint (nested, generic, list, map, nullable, union and enum types included). The host declares no serializer context and tags nothing beyond the contract attributes its types already carry. The build fails with a diagnostic only for a type that cannot be handled. `OpenEndpoints` owns its self-contained REST JSON codec emitter (`src/OpenEndpoints.Generator/Serialization/`, entry `WireGenerator.Generate(Compilation, IEnumerable<ITypeSymbol>)`) and runtime helpers (`src/OpenEndpoints/Serialization/`, namespace `OpenEndpoints.Serialization`), with zero `OpenTransport` package, source, spec, or CI dependencies (C9). Golden scalar projections and derived component names live under `tests/Golden/`.
+- Owner words: "[the generator] does this automatically for users so that they don't have to tag ... endlessly" (relayed by the Orchestrator, 2026-12-01); divestment ruling (Owner (2026-12-29)): complete divestment from OpenTransport while keeping D10 ("the user declares nothing") and the exact REST JSON wire form.
+- Date: 2026-12-29
 - Ports: none
-- Guard: `tests/OpenEndpoints.Generator.Tests/SerializationDiscoveryTests.cs::EveryEndpointTypeHasAGeneratedCodecWithoutDeclaration`
+- Guard: `tests/OpenEndpoints.Generator.Tests/SerializationDiscoveryTests.cs::EveryEndpointTypeHasAGeneratedCodecWithoutDeclaration` (guard file pending rename/creation; current runtime emission coverage lives in `RuntimeEmissionTests.cs`)
 - Status: LOCKED
 
 ### D11. One named outcome per standard HTTP error status
@@ -168,4 +168,12 @@ exactly that name.
 - Owner instruction:
   - Owner (2026-12-29): OpenEndpoints produces and merges OpenAPI 3.2 only, completely divested from OpenTransport catalog producer and merge inputs.
 - Change: `lockVersion` 7 to 8. Updates D3 and D4 to reflect OpenAPI 3.2 only production and merge. Removes `CatalogComposer`, `CatalogDocumentEmitter`, `OpenEndpointsCatalog*` options/props/targets, `extract-catalog`, the 4-argument `DocumentExtractor.Read` overload, and unused diagnostics `OE0038` and `OE0039`. Extracts shared JSON excerpt and refusal helpers from `CatalogSchema` into `JsonExcerpt`, then removes `Catalog/`, `CrossKind/EntityLinker.cs`, `MountContribution`, and catalog/link/mount handling from `OpenEndpoints.Merge` (including `OEM1106`–`OEM1108`, `OEM1110`, `OEM1118`–`OEM1120`, and `OEM1122`, keeping `OEM1109`). Replaces `Sample.Gateway`'s catalog fixture with OpenAPI 3.2 `documents/notes.openapi.json`. Serialization divestment (`OpenTransport.Serialization`, `RuntimeComposer`, `GeneratedHandlers`) follows in the next stacked branch.
+- Evidence: pending next build-enabled environment; no build, test, restore, or analyze was run for this change.
+
+### C9. Complete divestment from OpenTransport; owned REST JSON serializer
+
+- Date: 2026-12-29
+- Owner instruction:
+  - Owner (2026-12-29): `OpenEndpoints` is strictly MinimalEndpoints cleaned up, completely divested from `OpenTransport` with zero package, source, spec, or CI dependencies, while preserving D10 ("the user declares nothing") and the exact REST JSON wire form.
+- Change: `lockVersion` 8 to 9. Updates D10's implementation note to reflect owned REST JSON runtime helpers (`src/OpenEndpoints/Serialization/`, namespace `OpenEndpoints.Serialization`) and JSON-only codec emitter (`src/OpenEndpoints.Generator/Serialization/`, namespace `OpenEndpoints.Generator.Serialization`), with all MessagePack, binary-wire, catalog, service, and hub-only code stripped. Removes the `OpenTransport.Serialization` package reference, `OpenTransportNetRoot`, `OPENTRANSPORT_NET`, `OPENTRANSPORT_SPEC`, `OpenTransport.Validation` test references, local NuGet source/mapping, and CI sibling checkouts/pack step. Renames emitted serializer diagnostics from `OTS*` to `OES0001`–`OES0028` (parity with `AnalyzerReleases.Unshipped.md`). Stores golden scalar projections and derived names in `tests/Golden/`. D10's core rule ("the user declares nothing", zero host `JsonSerializerContext`, strict REST JSON wire form) is preserved intact.
 - Evidence: pending next build-enabled environment; no build, test, restore, or analyze was run for this change.

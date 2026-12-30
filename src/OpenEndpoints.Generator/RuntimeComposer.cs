@@ -7,13 +7,13 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
-using OpenTransport.Serialization.Generator;
+using OpenEndpoints.Generator.Serialization;
 
 namespace OpenEndpoints.Generator;
 
 /// <summary>
 /// Writes the runtime half of S6 when <c>OpenEndpointsRuntime</c> is on: the codecs of every JSON
-/// request body and response (through the OpenTransport serialization core, D10), one request
+/// request body and response (through the owned REST JSON serialization core, D10), one request
 /// delegate per endpoint with its binding, and the <c>AddOpenEndpoints()</c> /
 /// <c>MapOpenEndpoints()</c> pair. Nothing is scanned or reflected at run time: the endpoints,
 /// groups and types are the ones the document is built from.
@@ -23,7 +23,7 @@ internal static class RuntimeComposer
     internal const string HintName = "OpenEndpointsRegistration.g.cs";
 
     private const string HANDLERS = "global::OpenEndpoints.Runtime.GeneratedHandlers";
-    private const string CODECS = "global::OpenTransport.Serialization.Generated.";
+    private const string CODECS = "global::OpenEndpoints.Serialization.Generated.";
 
     private static readonly SymbolDisplayFormat Spelling =
         SymbolDisplayFormat.FullyQualifiedFormat.WithMiscellaneousOptions(
@@ -492,7 +492,7 @@ internal static class RuntimeComposer
         var core = nullableValue ?? type;
         // The text of a route, query, header or form value is the wire text of the member's kind,
         // the same text the document describes and a JSON body carries: one form, parsed by the
-        // OpenTransport text readers, never a culture-aware TryParse.
+        // strict wire text readers, never a culture-aware TryParse.
         string? parse;
         var extra = "";
         if (core.SpecialType == SpecialType.System_String)
@@ -605,11 +605,11 @@ internal static class RuntimeComposer
         return true;
     }
 
-    /// <summary>The OpenTransport reader of the wire text of a scalar kind, or null.</summary>
+    /// <summary>The strict reader of the wire text of a scalar kind, or null.</summary>
     private static string? WireTextReader(ITypeSymbol type)
     {
-        const string NUMBERS = "global::OpenTransport.Serialization.JsonNumbers.";
-        const string TIMES = "global::OpenTransport.Serialization.WireTimes.";
+        const string NUMBERS = "global::OpenEndpoints.Serialization.JsonNumbers.";
+        const string TIMES = "global::OpenEndpoints.Serialization.WireTimes.";
         switch (type.SpecialType)
         {
             case SpecialType.System_SByte:

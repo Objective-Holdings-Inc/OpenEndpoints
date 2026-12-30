@@ -221,9 +221,9 @@ public sealed class SchemaNamesTests
     }
 
     [Test]
-    public async Task Derived_names_match_spec_vectors()
+    public async Task Derived_names_match_golden_vectors()
     {
-        var path = SpecFixture.Path("derived-names.json");
+        var path = Path.Combine(RepoRoot.Path, "tests", "Golden", "derived-names.json");
         using var document = JsonDocument.Parse(await File.ReadAllTextAsync(path));
         var cases = document.RootElement.GetProperty("cases"u8).EnumerateArray().ToList();
         await Assert.That(cases.Count).IsGreaterThan(0);
@@ -305,7 +305,7 @@ public sealed class SchemaNamesTests
                 "binary16" => "System.Half",
                 "binary32" => "float",
                 "binary64" => "double",
-                "binary128" => "OpenTransport.Serialization.Binary128",
+                "binary128" => "OpenEndpoints.Serialization.Binary128",
                 "decimal32" => "System.Numerics.Decimal32",
                 "decimal64" => "System.Numerics.Decimal64",
                 "decimal128" => "decimal",
@@ -317,7 +317,7 @@ public sealed class SchemaNamesTests
                 "date" => "System.DateOnly",
                 "time" => "System.TimeOnly",
                 "duration" => "System.TimeSpan",
-                "json" => "OpenTransport.Serialization.JsonNode",
+                "json" => "OpenEndpoints.Serialization.JsonNode",
                 _ => expression,
             };
         }

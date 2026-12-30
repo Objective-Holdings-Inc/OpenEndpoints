@@ -909,7 +909,7 @@ internal sealed class SchemaWalker
     }
 
     /// <summary>
-    /// The schema of a scalar: the spec slot projection of its OpenTransport kind
+    /// The schema of a scalar: the slot projection of its wire kind
     /// (<see cref="SchemaRef.Slot"/>), so a body, a parameter and the wire agree on its one text.
     /// A type with no kind is not a scalar here.
     /// </summary>

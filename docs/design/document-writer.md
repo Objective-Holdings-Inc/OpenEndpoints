@@ -1,8 +1,7 @@
 # The document writer (slice S4)
 
 The OpenAPI 3.2 document is a build product. Nothing in the generator writes a file
-(RS1035). The mechanism matches OpenTransport's catalog writer, reimplemented here so the
-repositories stay decoupled.
+(RS1035). The mechanism is self-contained in this repository.
 
 ## Mechanism
 
@@ -21,5 +20,4 @@ repositories stay decoupled.
 ## Spike (see `docs/spikes/s4.md`)
 
 Attribute constructor chunks, a `u8` literal, and a `const string` were compared. The chosen
-channel is the `const string`, the same family as OpenTransport's catalog constant. Templates
-live in `components.schemas`.
+channel is the `const string`. Templates live in `components.schemas`.

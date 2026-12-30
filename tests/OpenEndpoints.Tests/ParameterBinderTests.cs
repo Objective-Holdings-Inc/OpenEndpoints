@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
 // Source-available, not open source. Use is subject to LICENSE.md in the repository root.
 using OpenEndpoints.Runtime;
-using OpenTransport.Serialization;
+using OpenEndpoints.Serialization;
 using TUnit.Assertions;
 using TUnit.Core;
 

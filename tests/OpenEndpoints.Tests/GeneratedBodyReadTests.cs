@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.DependencyInjection;
 using OpenEndpoints.Runtime;
-using OpenTransport.Serialization;
+using OpenEndpoints.Serialization;
 using TUnit.Assertions;
 using TUnit.Core;
 

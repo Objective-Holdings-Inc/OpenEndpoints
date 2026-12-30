@@ -1,14 +1,13 @@
-# Schema conventions (shared with OpenTransport.OpenApi)
+# Schema conventions
 
-This is the naming and component contract so `OpenEndpoints.Merge` can dedupe DTOs that
-OpenEndpoints and OpenTransport emit. The rules are stable. A rename is a breaking change.
+This is the naming and component contract emitted by `OpenEndpoints.Generator` and consumed by
+`OpenEndpoints.Merge`. The rules are stable. A rename is a breaking change.
 
 ## Component keys
 
 - Component name = the CLR simple type name.
-- Closed generics follow the single OpenTransport rule (OT-CAT-096): `Name_Arg_Arg`
-  (`QueryResultDto_ContactDto_ContactFields`).
-- Primitive generic arguments use their OpenTransport catalog kind names (`Page<int>` → `Page_int32`,
+- Closed generics follow the rule `Name_Arg_Arg` (`QueryResultDto_ContactDto_ContactFields`).
+- Primitive generic arguments use their canonical kind names (`Page<int>` → `Page_int32`,
   `Pair<string, Guid>` → `Pair_string_uuid`), nullable arguments prefix `Nullable_` (`Page<int?>` →
   `Page_Nullable_int32`, `Outer<Page<Item>?>` → `Outer_Nullable_Page_Item`), and `byte[]` maps to
   `bytes`.
@@ -49,8 +48,8 @@ OpenEndpoints and OpenTransport emit. The rules are stable. A rename is a breaki
 
 ## Primitives
 
-Every scalar is its OpenTransport kind, and its schema is that kind's `openapi.schema` in the spec's
-`slots.json`, unchanged (`SlotProjectionTests` compares them):
+Every scalar maps to its canonical wire kind, and its schema is that kind's golden projection in
+`tests/Golden/scalar-schemas.json`, unchanged (`SlotProjectionTests` compares them):
 
 | CLR | kind | schema (besides `x-opentransport-kind`) |
 | --- | --- | --- |
@@ -68,10 +67,10 @@ Every scalar is its OpenTransport kind, and its schema is that kind's `openapi.s
 | `byte[]` | bytes | `type: string`, `contentEncoding: base64` |
 | `Uri` | uri | `type: string`, `format: uri`, `pattern` (an absolute URI with an authority, ASCII), `maxLength: 8192` |
 
-A `Uri` is a member of a body, a response or a hub frame, alone, nullable or as a list item. It is never a hub
-operation path parameter (`OE0039`, OT-CAT-062: a `uri` holds `/`, `?`, `#` and `:`), a map key (`OTS0026`) or a client
-default (`OTS0036`). It is also never a route, query or header parameter (`OE0301`, whenever `OpenEndpointsDocument` or
-`OpenEndpointsRuntime` is on), and with `OpenEndpointsRuntime` on never a form parameter either.
+A `Uri` is a member of a body or response, alone, nullable or as a list item. It is never a map
+key (`OES0026`). It is also never a route, query or header parameter (`OE0301`, whenever
+`OpenEndpointsDocument` or `OpenEndpointsRuntime` is on), and with `OpenEndpointsRuntime` on never
+a form parameter either.
 
 `decimal128` has one REST form: a JSON number. The schema is `type: number` (nullable: `["number","null"]`) with no
 string alternative, a quoted text such as `"1.50"` is not a form of the kind, and the reader refuses it (spec vector `decimal128.refuse.text.quoted`). A route, query,
@@ -95,8 +94,8 @@ follows `System.Text.Json`.
 
 1. Every closed instantiation is a normal schema with properties substituted.
 2. That schema carries `x-openendpoints-generic: { "template": "PagedResult", "args": [ { "$ref": "#/components/schemas/User" } ] }`.
-   OpenTransport's `x-opentransport-generic` has the same `{ template, args }` shape. Merge treats
-   both keys as one concept.
+   `x-opentransport-generic` has the same `{ template, args }` shape and merge treats both keys as
+   one concept.
 3. The open template lives in `components.schemas` (OpenAPI 3.2 has no document-level `$defs`)
    with `$dynamicAnchor` / `$dynamicRef` placeholders and
    `x-openendpoints-generic-template: { "parameters": [...] }`. Nested generic uses inside a

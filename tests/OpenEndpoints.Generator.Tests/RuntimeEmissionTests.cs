@@ -216,16 +216,11 @@ public sealed class RuntimeEmissionTests
     {
         var (run, _) = CompilationHost.RunAndCompile(Contracts, Properties());
 
-        // The codec sources ("OpenEndpoints." + a hint name of the OpenTransport serialization core) are that
-        // core's output: the header on them comes from the OpenTransport.NET license change, not from this generator.
-        var own = run.Results[0]
-            .GeneratedSources.Where(static s =>
-                !s.HintName.StartsWith("OpenEndpoints.", StringComparison.Ordinal)
-            )
-            .ToArray();
+        // Every generated source (including emitted codec sources) carries the license header after the banner.
+        var sources = run.Results[0].GeneratedSources;
 
-        await Assert.That(own.Length).IsGreaterThanOrEqualTo(3);
-        foreach (var source in own)
+        await Assert.That(sources.Length).IsGreaterThanOrEqualTo(3);
+        foreach (var source in sources)
         {
             await Assert
                 .That(source.SourceText.ToString())
@@ -278,7 +273,7 @@ public sealed class RuntimeEmissionTests
         var (run, _) = CompilationHost.RunAndCompile(source, Properties());
 
         await Assert
-            .That(run.Diagnostics.Any(static d => d.Id.StartsWith("OTS", StringComparison.Ordinal)))
+            .That(run.Diagnostics.Any(static d => d.Id.StartsWith("OES", StringComparison.Ordinal)))
             .IsTrue();
     }
 

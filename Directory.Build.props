@@ -19,12 +19,6 @@
     <NuGetAuditMode>all</NuGetAuditMode>
     <RestoreEnablePackagePruning>true</RestoreEnablePackagePruning>
     <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</Version>
-    <OpenTransportNetPinnedCommit>54d78aeed80d68ba11e957d8f602b39653840141</OpenTransportNetPinnedCommit>
-    <OpenTransportNetPinnedCommitShort
-      Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(OpenTransportNetPinnedCommit)', '^[0-9a-f]{40}$'))"
-      >$(OpenTransportNetPinnedCommit.Substring(0, 12))</OpenTransportNetPinnedCommitShort>
-    <OpenTransportSerializationVersion Condition="'$(OpenTransportSerializationVersion)' == ''"
-      >0.0.0-local.$(OpenTransportNetPinnedCommitShort)</OpenTransportSerializationVersion>
     <Authors>Objective Holdings Inc</Authors>
     <Copyright>Copyright (c) 2026 Objective Holdings Inc.</Copyright>
     <PackageLicenseFile>LICENSE.md</PackageLicenseFile>
@@ -34,21 +28,6 @@
     <RepositoryUrl>https://github.com/Objective-Holdings-Inc/OpenEndpoints</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
-  </PropertyGroup>
-  <!--
-    The OpenTransport.NET checkout (its generator core is compiled into the generator, and the generator tests run its
-    tools): the OPENTRANSPORT_NET environment variable, else a folder OpenTransport.NET beside this repository, one
-    or two levels up. A command-line OpenTransportNetRoot wins. A project that needs the root checks that it exists.
-  -->
-  <PropertyGroup>
-    <OpenTransportNetRoot Condition="'$(OpenTransportNetRoot)' == ''"
-      >$(OPENTRANSPORT_NET)</OpenTransportNetRoot>
-    <OpenTransportNetRoot
-      Condition="'$(OpenTransportNetRoot)' == '' And Exists('$(MSBuildThisFileDirectory)../OpenTransport.NET/src/OpenTransport.Serialization.Generator.Core/WireGenerator.cs')"
-      >$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)../OpenTransport.NET'))</OpenTransportNetRoot>
-    <OpenTransportNetRoot
-      Condition="'$(OpenTransportNetRoot)' == '' And Exists('$(MSBuildThisFileDirectory)../../OpenTransport.NET/src/OpenTransport.Serialization.Generator.Core/WireGenerator.cs')"
-      >$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)../../OpenTransport.NET'))</OpenTransportNetRoot>
   </PropertyGroup>
   <ItemGroup Condition="'$(IsPackable)' != 'false'">
     <None

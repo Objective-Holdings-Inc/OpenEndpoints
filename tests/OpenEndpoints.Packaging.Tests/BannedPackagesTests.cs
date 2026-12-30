@@ -422,7 +422,7 @@ public sealed class BannedPackagesTests
         var repo = Repository(
             (
                 "global.json",
-                "{\n  \"sdk\": { \"version\": \"11.0.100\" },\n  \"other\": { \"FluentAssertions\": \"1.0.0\" },\n  \"msbuild-sdks\": { \"Microsoft.Build.NoTargets\": \"3.7.0\" }\n}\n"
+                "{\n  \"sdk\": { \"version\": \"11.0.100\", \"rollForward\": \"latestFeature\" },\n  \"other\": { \"FluentAssertions\": \"1.0.0\" },\n  \"msbuild-sdks\": { \"Microsoft.Build.NoTargets\": \"3.7.0\" }\n}\n"
             )
         );
         try

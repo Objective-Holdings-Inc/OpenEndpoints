@@ -20,11 +20,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../OpenEndpoints.Abstractions/OpenEndpoints.Abstractions.csproj" />
-    <!-- The runtime of the generated codecs (D10): pinned exact version from local PackAll folder (see nuget.config). -->
-    <PackageReference
-      Include="OpenTransport.Serialization"
-      Version="[$(OpenTransportSerializationVersion)]"
-    />
   </ItemGroup>
   <ItemGroup>
     <None Include="build/OpenEndpoints.targets" Pack="true" PackagePath="build" />

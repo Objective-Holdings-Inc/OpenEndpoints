@@ -1,10 +1,7 @@
 # REST authentication and the anonymous operation
 
-What this library owns of the spec's anonymous operation (`catalog.md` OT-CAT-120, OT-CAT-121,
-and OT-CAT-122, `session.md` OT-SES-226, OT-SES-316 and OT-SES-830), and what it leaves to the
-host. The rules are those of spec commit `20b65f2329d58bbca6fe35d70e1ee86fb0b49af1` (`C32`); the
-tests read the conformance fixture from the spec checkout that `OPENTRANSPORT_SPEC` names (see
-`AGENTS.md`), at that commit or a later one.
+What this library owns of anonymous operation handling and `Authorization` header validation, and
+what it leaves to the host.
 
 ## Authoring form
 
@@ -21,7 +18,7 @@ Hubs (`IHub`, `IHubOperation`, `IRecordHub`) and their `IsAnonymous` marker have
 This library registers no authentication handler and no middleware. The host adds authentication
 (`AddAuthentication`, `UseAuthentication`, `UseAuthorization`) and owns the validation of the token.
 On an anonymous endpoint the library judges the form of the header and honours a failed
-authentication (below). The spec's rule (OT-SES-830) is:
+authentication (below). The rule is:
 
 - No `Authorization` header: the request is anonymous. An anonymous operation is served; any other
   operation answers 401 `unauthenticated` with `WWW-Authenticate: Bearer`. The library supplies the
@@ -36,7 +33,7 @@ authentication (below). The spec's rule (OT-SES-830) is:
   `WWW-Authenticate: Bearer`, never a fall back to anonymous.
 
 With the stock ASP.NET Core pipeline a request with a refused token reaches an allow-anonymous
-endpoint as an unauthenticated user, and stock bearer middleware accepts forms the spec refuses
+endpoint as an unauthenticated user, and stock bearer middleware accepts malformed forms
 (`bearer x`, `Bearer  x`). So every REST endpoint the library maps is wrapped by one gate
 (`Runtime/CredentialGate`, whichever path, dynamic or generated, registered it), which runs before the
 handler binds or reads anything and answers 401 `unauthenticated` (`application/problem+json`,
@@ -60,12 +57,13 @@ a server does not ignore a credential it was given (OT-SES-830). The default aut
 host that serves anonymous operations has to be its bearer scheme. An endpoint with roles leaves the
 token, and a refused one, to the host's challenge (`AnonymousRestSecurityTests`).
 
-The gate is part of the endpoint, so whatever answers before the endpoint answers before the gate
-judges the credentials, where OT-SES-803 judges them before the roles and the body. The two that matter
-here are the host's authorization middleware (a request to an endpoint with roles that has both a header
-the spec refuses and too few roles is answered 403, not 401) and anything the host puts in front of the
-endpoint (a rate limiter's 429, a cache that serves a stored answer for a request with an `Authorization`
-header). A host that wants the spec's order places its own credential check ahead of `UseAuthorization`.
+The gate is part of the endpoint, so whatever runs before the endpoint runs before the gate judges
+the credentials, which itself runs before model binding and body reading. The two cases that matter
+here are the host's authorization middleware (a request to an endpoint with roles that has both a
+malformed `Authorization` header and too few roles is answered 403, not 401) and anything the host
+puts in front of the endpoint (a rate limiter's 429, a cache that serves a stored answer for a
+request with an `Authorization` header). A host that wants credentials checked before role checks
+places its own credential check ahead of `UseAuthorization`.
 Every response started by the endpoint for a request carrying an `Authorization` header (200
 responses, problem responses, and the gate's 401) carries `Cache-Control: no-store` (OT-SES-833),
 except Kestrel's bare 500 after an unhandled exception, which does not invoke

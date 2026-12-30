@@ -61,6 +61,5 @@ public sealed class ArchitectureTests
         name.StartsWith("System", StringComparison.Ordinal)
         || name.StartsWith("Microsoft", StringComparison.Ordinal)
         || name.StartsWith("OpenEndpoints", StringComparison.Ordinal)
-        || name.Equals("OpenTransport.Serialization", StringComparison.Ordinal)
         || name.Equals("netstandard", StringComparison.Ordinal);
 }

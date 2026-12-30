@@ -8,9 +8,9 @@ using TUnit.Core;
 namespace OpenEndpoints.Generator.Tests;
 
 /// <summary>
-/// OpenEndpoints-archive#46 with OpenTransport.NET-archive#180 (spec P81): a C# <c>decimal</c> is the <c>decimal128</c> slot in
-/// the generated codecs, nullable and in lists, in a REST body. The codec behaviour (exact write,
-/// scale kept, range refusals) is pinned over HTTP by the AOT smoke.
+/// A C# <c>decimal</c> is the <c>decimal128</c> slot in the generated codecs, nullable and in lists,
+/// in a REST body. The codec behaviour (exact write, scale kept, range refusals) is pinned over HTTP
+/// by the AOT smoke.
 /// </summary>
 public sealed class DecimalWireTests
 {

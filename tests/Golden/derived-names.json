@@ -1,0 +1,100 @@
+{
+  "description": "Local golden vectors for closed generic and scalar component schema names.",
+  "cases": [
+    {
+      "id": "closed-use.kind",
+      "expression": "Page<int32>",
+      "name": "Page_int32"
+    },
+    {
+      "id": "closed-use.declared-type",
+      "expression": "Page<Item>",
+      "name": "Page_Item"
+    },
+    {
+      "id": "closed-use.two-arguments",
+      "expression": "Pair<string,uuid>",
+      "name": "Pair_string_uuid"
+    },
+    {
+      "id": "closed-use.closed-generic-argument",
+      "expression": "Outer<Page<int32>>",
+      "name": "Outer_Page_int32"
+    },
+    {
+      "id": "closed-use.two-closed-generic-arguments",
+      "expression": "Pair<Page<Item>,Page<uint8>>",
+      "name": "Pair_Page_Item_Page_uint8"
+    },
+    {
+      "id": "closed-use.nullable-argument",
+      "expression": "Page<nullable<int32>>",
+      "name": "Page_Nullable_int32"
+    },
+    {
+      "id": "closed-use.nullable-closed-generic",
+      "expression": "Outer<nullable<Page<Item>>>",
+      "name": "Outer_Nullable_Page_Item"
+    },
+    {
+      "id": "kind.datetime",
+      "expression": "Page<datetime>",
+      "name": "Page_datetime"
+    },
+    {
+      "id": "kind.decimal128",
+      "expression": "Page<decimal128>",
+      "name": "Page_decimal128"
+    },
+    {
+      "id": "kind.binary32",
+      "expression": "Page<binary32>",
+      "name": "Page_binary32"
+    },
+    {
+      "id": "kind.int128",
+      "expression": "Page<int128>",
+      "name": "Page_int128"
+    },
+    {
+      "id": "kind.json",
+      "expression": "Page<json>",
+      "name": "Page_json"
+    },
+    {
+      "id": "kind.boolean",
+      "expression": "Page<boolean>",
+      "name": "Page_boolean"
+    },
+    {
+      "id": "kind.uri",
+      "expression": "Page<uri>",
+      "name": "Page_uri"
+    },
+    {
+      "id": "kind.date-and-a-type-named-date",
+      "expression": "Page<date>",
+      "name": "Page_date"
+    },
+    {
+      "id": "name.a-type-named-date",
+      "expression": "Page<Date>",
+      "name": "Page_Date"
+    },
+    {
+      "id": "name.digits",
+      "expression": "Page<Item2>",
+      "name": "Page_Item2"
+    },
+    {
+      "id": "name.of-a-declared-type",
+      "expression": "Item",
+      "name": "Item"
+    },
+    {
+      "id": "name.of-a-kind",
+      "expression": "uuid",
+      "name": "uuid"
+    }
+  ]
+}
