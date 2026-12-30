@@ -447,6 +447,10 @@ public sealed class BannedPackagesTests
     [Arguments("src/a.csproj", "..\\build\\deps.xml", "build/deps.xml")]
     [Arguments("a.csproj", "x.props;deps.xml", "deps.xml")]
     [Arguments("a.csproj", "d%65ps.xml", "deps.xml")]
+    // Issue 69: literal "$", unclosed "$(", and escaped "%24"/"%2A"/"%3F" are checked.
+    [Arguments("a.csproj", "a$b.xml", "a$b.xml")]
+    [Arguments("a.csproj", "a$(b.xml", "a$(b.xml")]
+    [Arguments("a.csproj", "a%24(X).xml", "a$(X).xml")]
     // A name that starts with two dots is a file name, not the parent folder.
     [Arguments("a.csproj", "..deps.xml", "..deps.xml")]
     [Arguments("a.csproj", "..b/deps.xml", "..b/deps.xml")]
@@ -467,6 +471,55 @@ public sealed class BannedPackagesTests
             await Assert.That(exit).IsEqualTo(1);
             await Assert.That(output).Contains($"{imported}:3: banned package FluentAssertions");
             await Assert.That(output).Contains("banned-packages: 1 hit(s)");
+        }
+        finally
+        {
+            RepoRoot.DeleteTempFolder(repo);
+        }
+    }
+
+    // Issue 69: escaped "*" and "?" denote literal filename characters on Unix filesystems.
+    [Test]
+    [RunOn(OS.Linux | OS.MacOs)]
+    [Arguments("a%2Ab.xml", "a*b.xml")]
+    [Arguments("a%3Fb.xml", "a?b.xml")]
+    public async Task An_escaped_wildcard_import_is_checked_on_unix(string import, string imported)
+    {
+        var repo = Repository(
+            ("a.csproj", Project($"<Import Project=\"{import}\" />")),
+            (imported, Project("""<PackageReference Include="FluentAssertions" Version="1" />"""))
+        );
+        try
+        {
+            var (exit, output, _) = Gate(repo, NO_TERM);
+
+            await Assert.That(exit).IsEqualTo(1);
+            await Assert.That(output).Contains($"{imported}:3: banned package FluentAssertions");
+            await Assert.That(output).Contains("banned-packages: 1 hit(s)");
+        }
+        finally
+        {
+            RepoRoot.DeleteTempFolder(repo);
+        }
+    }
+
+    // Genuine MSBuild property expressions and wildcards cannot be resolved statically and are skipped.
+    [Test]
+    [Arguments("$(Prop)/deps.xml")]
+    [Arguments("*.xml")]
+    [Arguments("?.xml")]
+    public async Task A_property_or_wildcard_import_is_skipped(string import)
+    {
+        var repo = Repository(
+            ("a.csproj", Project($"<Import Project=\"{import}\" />")),
+            ("deps.xml", Project("""<PackageReference Include="FluentAssertions" Version="1" />"""))
+        );
+        try
+        {
+            var (exit, output, _) = Gate(repo, NO_TERM);
+
+            await Assert.That(exit).IsEqualTo(0);
+            await Assert.That(output).Contains("banned-packages: ok");
         }
         finally
         {
@@ -565,6 +618,30 @@ public sealed class BannedPackagesTests
             await Assert
                 .That(output)
                 .Contains("a.csproj:3: imports gen.props, which is not a tracked regular file");
+        }
+        finally
+        {
+            RepoRoot.DeleteTempFolder(repo);
+        }
+    }
+
+    // MSBuild treats an unclosed "$(" as literal text, so an existing untracked file with that name fails closed.
+    [Test]
+    public async Task An_import_with_an_unclosed_property_of_an_untracked_file_fails()
+    {
+        var repo = Repository(("a.csproj", Project("""<Import Project="a$(b.xml" />""")));
+        File.WriteAllText(
+            Path.Combine(repo, "a$(b.xml"),
+            Project("""<PackageReference Include="FluentAssertions" Version="1" />""")
+        );
+        try
+        {
+            var (exit, output, _) = Gate(repo, NO_TERM);
+
+            await Assert.That(exit).IsEqualTo(1);
+            await Assert
+                .That(output)
+                .Contains("a.csproj:3: imports a$(b.xml, which is not a tracked regular file");
         }
         finally
         {
@@ -677,6 +754,7 @@ public sealed class BannedPackagesTests
         string text
     )
     {
+        Skip.When(IsRoot(), "chmod 000 does not deny reads to root");
         var repo = Repository((file, text));
         var path = Path.Combine(repo, file);
         File.SetUnixFileMode(path, UnixFileMode.None);
@@ -765,11 +843,11 @@ public sealed class BannedPackagesTests
         }
     }
 
-    // A link is not followed: two links to the parent folder would make the walk of a link-following
-    // enumeration never end, and a link may lead out of the repository. The run has a deadline.
+    // In-repo directory links (including .claude/skills -> ../.agents/skills) are skipped without
+    // following because the walk scans their target folder directly, so they neither loop nor fail.
     [Test]
     [RunOn(OS.Linux | OS.MacOs)]
-    public async Task A_restored_scan_does_not_follow_links()
+    public async Task A_restored_scan_does_not_follow_in_repo_links()
     {
         var repo = Repository(
             ("a.csproj", Project("""<PackageReference Include="TUnit" Version="1" />"""))
@@ -777,8 +855,11 @@ public sealed class BannedPackagesTests
         try
         {
             Directory.CreateDirectory(Path.Combine(repo, "a"));
+            Directory.CreateDirectory(Path.Combine(repo, ".agents", "skills"));
+            Directory.CreateDirectory(Path.Combine(repo, ".claude"));
             File.CreateSymbolicLink(Path.Combine(repo, "a", "l1"), "..");
             File.CreateSymbolicLink(Path.Combine(repo, "a", "l2"), "..");
+            File.CreateSymbolicLink(Path.Combine(repo, ".claude", "skills"), "../.agents/skills");
             File.WriteAllText(
                 Path.Combine(repo, "project.assets.json"),
                 "{\n  \"libraries\": {\n    \"TUnit/1.0.0\": { \"type\": \"package\" }\n  }\n}\n"
@@ -800,12 +881,87 @@ public sealed class BannedPackagesTests
         }
     }
 
+    // A symlink loop cannot be resolved to an in-repo target and fails closed.
+    [Test]
+    [RunOn(OS.Linux | OS.MacOs)]
+    public async Task A_restored_scan_fails_closed_on_a_symlink_loop()
+    {
+        var repo = Repository(
+            ("a.csproj", Project("""<PackageReference Include="TUnit" Version="1" />"""))
+        );
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(repo, "a"));
+            File.CreateSymbolicLink(Path.Combine(repo, "a", "loop1"), "loop2");
+            File.CreateSymbolicLink(Path.Combine(repo, "a", "loop2"), "loop1");
+            File.WriteAllText(
+                Path.Combine(repo, "project.assets.json"),
+                "{\n  \"libraries\": {\n    \"TUnit/1.0.0\": { \"type\": \"package\" }\n  }\n}\n"
+            );
+
+            var (exit, output, _) = Gate(
+                repo,
+                pattern: null,
+                restored: true,
+                limit: TimeSpan.FromSeconds(60)
+            );
+
+            await Assert.That(exit).IsEqualTo(1);
+            await Assert
+                .That(output)
+                .Contains("a/loop1: a symlink, packages behind it cannot be checked");
+            await Assert.That(output).DoesNotContain("banned-packages: ok");
+        }
+        finally
+        {
+            RepoRoot.DeleteTempFolder(repo);
+        }
+    }
+
+    // Issue 69: a symlinked project directory, obj directory, or project.assets.json fails closed.
+    [Test]
+    [RunOn(OS.Linux | OS.MacOs)]
+    [Arguments("linked-project")]
+    [Arguments("obj")]
+    [Arguments("project.assets.json")]
+    public async Task A_restored_scan_fails_closed_on_a_symlinked_graph_path(string linkName)
+    {
+        var outside = RepoRoot.TempFolder("banned-packages-outside");
+        var repo = Repository(
+            ("a.csproj", Project("""<PackageReference Include="TUnit" Version="1" />"""))
+        );
+        try
+        {
+            var outsideAssets = Path.Combine(outside, "project.assets.json");
+            File.WriteAllText(
+                outsideAssets,
+                "{\n  \"libraries\": {\n    \"FluentAssertions/8.0.0\": { \"type\": \"package\" }\n  }\n}\n"
+            );
+            var target = linkName == "project.assets.json" ? outsideAssets : outside;
+            File.CreateSymbolicLink(Path.Combine(repo, linkName), target);
+
+            var (exit, output, _) = Gate(repo, pattern: null, restored: true);
+
+            await Assert.That(exit).IsEqualTo(1);
+            await Assert
+                .That(output)
+                .Contains($"{linkName}: a symlink, packages behind it cannot be checked");
+            await Assert.That(output).DoesNotContain("banned-packages: ok");
+        }
+        finally
+        {
+            RepoRoot.DeleteTempFolder(repo);
+            RepoRoot.DeleteTempFolder(outside);
+        }
+    }
+
     // A folder the scan cannot read might hold the banned graph: that fails, it is not skipped.
     [Test]
     [RunOn(OS.Linux | OS.MacOs)]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public async Task A_restored_scan_fails_on_a_folder_it_cannot_read()
     {
+        Skip.When(IsRoot(), "chmod 000 does not deny reads to root");
         var repo = Repository(
             ("a.csproj", Project("""<PackageReference Include="TUnit" Version="1" />"""))
         );
@@ -869,6 +1025,10 @@ public sealed class BannedPackagesTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    private static bool IsRoot() =>
+        !OperatingSystem.IsWindows()
+        && Run("id", ["-u"], Path.GetTempPath(), pattern: null, ceiling: null).Output.Trim() == "0";
 
     private static string Project(string item) =>
         "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <ItemGroup>\n    "
