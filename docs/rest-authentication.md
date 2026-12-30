@@ -62,10 +62,11 @@ handler binds or reads anything and answers 401 `unauthenticated` (`application/
 What stays the host's: validating the token. The gate asks the default authenticate scheme once more
 (the handler of a request keeps its result, so a bearer handler does not validate twice), only when a
 header is present on an anonymous endpoint. A host with no authentication scheme at all, or with
-schemes but no default one, has nothing to ask, so a well-formed header reaches the endpoint there and
-the credential is ignored. The default authenticate scheme of a host that serves anonymous operations
-has to be its bearer scheme. An endpoint with roles leaves the token, and a refused one, to the host's
-challenge (`AnonymousRestSecurityTests`).
+schemes but no default one, cannot validate the credential, so the gate fails closed and answers 401
+`unauthenticated` (`WWW-Authenticate: Bearer`, `Cache-Control: no-store`) on an anonymous endpoint —
+a server does not ignore a credential it was given (OT-SES-830). The default authenticate scheme of a
+host that serves anonymous operations has to be its bearer scheme. An endpoint with roles leaves the
+token, and a refused one, to the host's challenge (`AnonymousRestSecurityTests`).
 
 The gate is part of the endpoint, so whatever answers before the endpoint answers before the gate
 judges the credentials, where OT-SES-803 judges them before the roles and the body. The two that matter
