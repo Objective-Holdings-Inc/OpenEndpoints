@@ -1,169 +1,304 @@
 // Copyright (c) 2026 Objective Holdings Inc.
 // SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
 // Source-available, not open source. Use is subject to LICENSE.md in the repository root.
-using System.Diagnostics;
 using System.Globalization;
-using System.Text.Json.Nodes;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
-using OpenEndpoints.Extensions;
-using OpenEndpoints.Merge;
+using BenchmarkDotNet.Running;
 
-// A scratch measurement, not a gate (the gates are the allocation tests in tests/): run it in Release on a
-// quiet machine. Timing jobs are maintainer-dispatched and never run for fork pull requests.
-//   dotnet run -c Release --project benchmarks/OpenEndpoints.Benchmarks -- micro
-//   dotnet run -c Release --project benchmarks/OpenEndpoints.Benchmarks -- load [requests] [rate-per-second]
-// micro: nanoseconds and allocated bytes per operation for serving the static document and merging the
-// gateway fixture. load: an open-loop run against in-process Kestrel (loopback, port 0) at a fixed arrival rate,
-// the static document beside a plain control endpoint in the same process; latency is measured from the
-// scheduled send time, so a slow server cannot hide its queueing (no coordinated omission).
-var mode = args.Length > 0 ? args[0] : "micro";
-return mode switch
+namespace OpenEndpoints.Benchmarks;
+
+internal static class Program
 {
-    "micro" => Micro(),
-    "load" => await Load(
-        args.Length > 1 ? int.Parse(args[1], CultureInfo.InvariantCulture) : 20_000,
-        args.Length > 2 ? int.Parse(args[2], CultureInfo.InvariantCulture) : 2_000
-    ),
-    _ => Usage(),
-};
-
-static int Micro()
-{
-    var document = Fixture.Document();
-    var serve = Fixture.StaticDocumentHandler(document);
-    var context = new DefaultHttpContext();
-    context.Response.Body = Stream.Null;
-    Measure("static document 200", 200_000, () => serve(context).GetAwaiter().GetResult());
-
-    var inputs = Fixture.MergeInputs();
-    var engine = new MergeEngine(new MergeOptions { Title = "Platform API", Version = "1.0.0" });
-    Measure("merge gateway fixture", 2_000, () => engine.Merge(inputs));
-    return 0;
-}
-
-static void Measure(string name, int iterations, Action action)
-{
-    for (var i = 0; i < iterations / 10; i++)
+    public static async Task<int> Main(string[] args)
     {
-        action();
-    }
-
-    var before = GC.GetAllocatedBytesForCurrentThread();
-    var clock = Stopwatch.StartNew();
-    for (var i = 0; i < iterations; i++)
-    {
-        action();
-    }
-
-    clock.Stop();
-    var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-    Console.WriteLine(
-        string.Create(
-            CultureInfo.InvariantCulture,
-            $"{name, -28} {clock.Elapsed.TotalNanoseconds / iterations, 12:F1} ns/op {allocated / (double)iterations, 12:F1} B/op"
-        )
-    );
-}
-
-static async Task<int> Load(int requests, int rate)
-{
-    var builder = WebApplication.CreateSlimBuilder();
-    builder.WebHost.UseUrls("http://127.0.0.1:0");
-    builder.Logging.ClearProviders();
-    await using var app = builder.Build();
-    app.MapOpenEndpointsDocument("/openapi.json", Fixture.Document());
-    var control = "{\"ok\":true}"u8.ToArray();
-    app.MapGet(
-        "/control",
-        (RequestDelegate)(context => context.Response.Body.WriteAsync(control).AsTask())
-    );
-    await app.StartAsync();
-    using var client = new HttpClient(new SocketsHttpHandler { MaxConnectionsPerServer = 64 })
-    {
-        BaseAddress = new Uri(app.Urls.First()),
-    };
-
-    foreach (var path in new[] { "/control", "/openapi.json" })
-    {
-        var latencies = new double[requests];
-        var interval = TimeSpan.FromSeconds(1.0 / rate);
-        var start = Stopwatch.GetTimestamp();
-        var pending = new Task[requests];
-        for (var i = 0; i < requests; i++)
+        if (args.Length == 0)
         {
-            var scheduled = start + (long)(i * interval.TotalSeconds * Stopwatch.Frequency);
-            while (Stopwatch.GetTimestamp() < scheduled)
-            {
-                await Task.Yield();
-            }
-
-            var index = i;
-            pending[i] = Task.Run(async () =>
-            {
-                using var response = await client.GetAsync(path);
-                response.EnsureSuccessStatusCode();
-                await response.Content.LoadIntoBufferAsync();
-                latencies[index] = Stopwatch.GetElapsedTime(scheduled).TotalMilliseconds;
-            });
+            PrintMicroBanner();
+            _ = BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args);
+            return 0;
         }
 
-        await Task.WhenAll(pending);
-        var elapsed = Stopwatch.GetElapsedTime(start);
-        Array.Sort(latencies);
-        Console.WriteLine(
-            string.Create(
-                CultureInfo.InvariantCulture,
-                $"{path, -14} {requests} requests at {rate}/s in {elapsed.TotalSeconds:F1}s  p50 {Percentile(latencies, 0.50):F2} ms  p90 {Percentile(latencies, 0.90):F2} ms  p99 {Percentile(latencies, 0.99):F2} ms  max {latencies[^1]:F2} ms"
-            )
-        );
-    }
-
-    await app.StopAsync();
-    return 0;
-}
-
-static double Percentile(double[] sorted, double p) =>
-    sorted[Math.Min(sorted.Length - 1, (int)Math.Ceiling(p * sorted.Length) - 1)];
-
-static int Usage()
-{
-    Console.Error.WriteLine("usage: micro | load [requests] [rate-per-second]");
-    return 2;
-}
-
-internal static class Fixture
-{
-    internal static byte[] Document() =>
-        File.ReadAllBytes(
-            Path.Combine(AppContext.BaseDirectory, "documents", "orders.openapi.json")
-        );
-
-    internal static IReadOnlyList<MergeInput> MergeInputs() =>
-        [
-            Input("orders", "openapi", "orders.openapi.json"),
-            Input("notes", "opentransport", "notes.catalog.json"),
-        ];
-
-    internal static RequestDelegate StaticDocumentHandler(byte[] document)
-    {
-        var builder = WebApplication.CreateSlimBuilder();
-        var app = builder.Build();
-        app.MapOpenEndpointsDocument("/openapi.json", document);
-        return ((IEndpointRouteBuilder)app)
-            .DataSources.SelectMany(static s => s.Endpoints)
-            .OfType<RouteEndpoint>()
-            .Single()
-            .RequestDelegate!;
-    }
-
-    private static MergeInput Input(string service, string kind, string file) =>
-        new()
+        var first = args[0];
+        if (
+            string.Equals(first, "--help", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(first, "-h", StringComparison.OrdinalIgnoreCase)
+        )
         {
-            ServiceId = service,
-            Kind = kind,
-            Document = JsonNode.Parse(
-                File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "documents", file))
-            )!,
-        };
+            PrintUsage();
+            return 0;
+        }
+
+        if (
+            string.Equals(first, "--load", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(first, "load", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            if (
+                args.Length > 1
+                && (
+                    string.Equals(args[1], "--help", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(args[1], "-h", StringComparison.OrdinalIgnoreCase)
+                )
+            )
+            {
+                PrintUsage();
+                return 0;
+            }
+
+            if (!TryParseLoadOptions(args.AsSpan(1), out var options, out var error))
+            {
+                Console.Error.WriteLine(error);
+                Console.Error.WriteLine();
+                PrintUsage();
+                return 2;
+            }
+
+            using var cts = new CancellationTokenSource();
+            Console.CancelKeyPress += (_, eventArgs) =>
+            {
+                eventArgs.Cancel = true;
+                cts.Cancel();
+            };
+            return await LoadHarness.RunAsync(options, cts.Token);
+        }
+
+        if (
+            string.Equals(first, "--micro", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(first, "micro", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            PrintMicroBanner();
+            _ = BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args[1..]);
+            return 0;
+        }
+
+        PrintMicroBanner();
+        _ = BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args);
+        return 0;
+    }
+
+    private static bool TryParseLoadOptions(
+        ReadOnlySpan<string> args,
+        out LoadOptions options,
+        out string error
+    )
+    {
+        var requests = LoadOptions.DEFAULT_REQUESTS;
+        var warmup = LoadOptions.DEFAULT_WARMUP;
+        var rate = LoadOptions.DEFAULT_RATE_PER_SECOND;
+        var concurrency = LoadOptions.DEFAULT_CONCURRENCY;
+        var routeFilter = "all";
+        var hgrmDir = (string?)null;
+        var jsonPath = (string?)null;
+
+        for (var i = 0; i < args.Length; i++)
+        {
+            var arg = args[i];
+            if (
+                string.Equals(arg, "--help", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "-h", StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                options = LoadOptions.Default;
+                error = "Load harness options:";
+                return false;
+            }
+
+            if (string.Equals(arg, "--requests", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!TryReadPositiveInt(args, ref i, "--requests", out requests, out error))
+                {
+                    options = LoadOptions.Default;
+                    return false;
+                }
+            }
+            else if (string.Equals(arg, "--warmup", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!TryReadNonNegativeInt(args, ref i, "--warmup", out warmup, out error))
+                {
+                    options = LoadOptions.Default;
+                    return false;
+                }
+            }
+            else if (string.Equals(arg, "--rate", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!TryReadNonNegativeInt(args, ref i, "--rate", out rate, out error))
+                {
+                    options = LoadOptions.Default;
+                    return false;
+                }
+            }
+            else if (string.Equals(arg, "--concurrency", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!TryReadPositiveInt(args, ref i, "--concurrency", out concurrency, out error))
+                {
+                    options = LoadOptions.Default;
+                    return false;
+                }
+            }
+            else if (string.Equals(arg, "--route", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!TryReadValue(args, ref i, "--route", out routeFilter, out error))
+                {
+                    options = LoadOptions.Default;
+                    return false;
+                }
+            }
+            else if (string.Equals(arg, "--hgrm-dir", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!TryReadValue(args, ref i, "--hgrm-dir", out var parsedDir, out error))
+                {
+                    options = LoadOptions.Default;
+                    return false;
+                }
+
+                hgrmDir = parsedDir;
+            }
+            else if (string.Equals(arg, "--json", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!TryReadValue(args, ref i, "--json", out var parsedJson, out error))
+                {
+                    options = LoadOptions.Default;
+                    return false;
+                }
+
+                jsonPath = parsedJson;
+            }
+            else
+            {
+                options = LoadOptions.Default;
+                error = $"Unknown --load option '{arg}'.";
+                return false;
+            }
+        }
+
+        options = new LoadOptions(
+            requests,
+            warmup,
+            rate,
+            concurrency,
+            routeFilter,
+            hgrmDir,
+            jsonPath
+        );
+        error = string.Empty;
+        return true;
+    }
+
+    private static bool TryReadValue(
+        ReadOnlySpan<string> args,
+        ref int index,
+        string flag,
+        out string value,
+        out string error
+    )
+    {
+        if (index + 1 >= args.Length)
+        {
+            value = string.Empty;
+            error = $"Missing value for {flag}.";
+            return false;
+        }
+
+        index++;
+        value = args[index];
+        error = string.Empty;
+        return true;
+    }
+
+    private static bool TryReadPositiveInt(
+        ReadOnlySpan<string> args,
+        ref int index,
+        string flag,
+        out int value,
+        out string error
+    )
+    {
+        if (!TryReadValue(args, ref index, flag, out var raw, out error))
+        {
+            value = 0;
+            return false;
+        }
+
+        if (
+            !int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out value)
+            || value <= 0
+        )
+        {
+            error = $"{flag} must be a positive integer (got '{raw}').";
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool TryReadNonNegativeInt(
+        ReadOnlySpan<string> args,
+        ref int index,
+        string flag,
+        out int value,
+        out string error
+    )
+    {
+        if (!TryReadValue(args, ref index, flag, out var raw, out error))
+        {
+            value = 0;
+            return false;
+        }
+
+        if (
+            !int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out value)
+            || value < 0
+        )
+        {
+            error = $"{flag} must be a non-negative integer (got '{raw}').";
+            return false;
+        }
+
+        return true;
+    }
+
+    private static void PrintMicroBanner()
+    {
+        Console.WriteLine(
+            """
+            ==========================================================================================================
+            QUIET-HOST WARNING: BenchmarkDotNet timing runs are valid only on an isolated, quiet host in Release.
+            Never gate CI or fork pull requests on timing; deterministic allocation gates live in tests/.
+            ==========================================================================================================
+            """
+        );
+#if DEBUG
+        Console.WriteLine(
+            "WARNING: Running in Debug configuration. Re-run with '-c Release' for representative measurements."
+        );
+#endif
+    }
+
+    private static void PrintUsage()
+    {
+        Console.WriteLine(
+            """
+            OpenEndpoints.Benchmarks
+
+            Modes:
+              --micro [BenchmarkDotNet args]
+                  Runs BenchmarkDotNet micro-benchmarks (StaticDocumentBenchmarks, MergeBenchmarks,
+                  ScaledMergeBenchmarks, GeneratorBenchmarks).
+                  Example:
+                    dotnet run -c Release --project benchmarks/OpenEndpoints.Benchmarks -- --micro --filter *Merge*
+
+              --load [options]
+                  Runs the open-loop in-process Kestrel load harness with HdrHistogram latency percentiles
+                  against both OpenEndpoints routes and plain ASP.NET minimal-API control endpoints.
+                  Options:
+                    --requests <int>     Measured requests per route (default: 500000)
+                    --warmup <int>       Warmup requests per route (default: 5000)
+                    --rate <int>         Target open-loop arrival rate in req/s; 0 = unthrottled (default: 25000)
+                    --concurrency <int>  Max concurrent worker connections (default: 64)
+                    --route <name>       all | control-static | openapi | control-endpoint | endpoint (default: all)
+                    --hgrm-dir <dir>     Write raw HdrHistogram .hgrm files per route
+                    --json <file>        Write canonical JSON summary report
+            """
+        );
+    }
 }
