@@ -46,15 +46,6 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
             .Select(static (type, _) => type!)
             .Collect();
 
-        var services = context
-            .SyntaxProvider.CreateSyntaxProvider(
-                static (node, _) => EndpointDiscovery.IsTypeDeclaration(node),
-                static (syntaxContext, _) => EndpointDiscovery.AsCatalogService(syntaxContext)
-            )
-            .Where(static type => type is not null)
-            .Select(static (type, _) => type!)
-            .Collect();
-
         var merged = context
             .AdditionalTextsProvider.Combine(context.AnalyzerConfigOptionsProvider)
             .Where(static pair => IsMergedDocument(pair.Right.GetOptions(pair.Left)))
@@ -79,15 +70,13 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
             context
                 .CompilationProvider.Combine(endpoints)
                 .Combine(groups)
-                .Combine(services)
                 .Combine(options)
                 .Combine(profiles),
             static (output, input) =>
             {
-                var compilation = input.Left.Left.Left.Left.Left;
-                var endpointSymbols = input.Left.Left.Left.Left.Right;
-                var groupSymbols = input.Left.Left.Left.Right;
-                var serviceSymbols = input.Left.Left.Right;
+                var compilation = input.Left.Left.Left.Left;
+                var endpointSymbols = input.Left.Left.Left.Right;
+                var groupSymbols = input.Left.Left.Right;
                 var documentOptions = input.Left.Right;
                 var profileTexts = input.Right;
                 Generate(
@@ -95,7 +84,6 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
                     compilation,
                     endpointSymbols,
                     groupSymbols,
-                    serviceSymbols,
                     documentOptions,
                     profileTexts
                 );
@@ -208,7 +196,6 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
         Compilation compilation,
         ImmutableArray<INamedTypeSymbol> endpoints,
         ImmutableArray<INamedTypeSymbol> groups,
-        ImmutableArray<INamedTypeSymbol> services,
         DocumentOptions options,
         ImmutableArray<ProfileCandidate> profileCandidates
     )
@@ -294,12 +281,6 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
             options.RuntimeEnabled,
             options.ProfilePath
         );
-        // The hubs are read once for the catalog and for the generated runtime (the 405 routes of
-        // the operations that list no rest), so each refusal is reported once.
-        var hubServices =
-            options.CatalogEnabled || options.RuntimeEnabled
-                ? CatalogComposer.Read(compilation, services, diagnostics)
-                : null;
         if (options.Enabled || options.RuntimeEnabled)
         {
             var graph = DocumentComposer.Route(compilation, endpoints, groups);
@@ -323,8 +304,7 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
                 var (sources, runtimeDiagnostics) = RuntimeComposer.Compose(
                     compilation,
                     graph,
-                    options.Enabled,
-                    hubServices ?? []
+                    options.Enabled
                 );
                 diagnostics.AddRange(runtimeDiagnostics);
                 foreach (var (hintName, source) in sources)
@@ -336,11 +316,7 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
 
         if (options.CatalogEnabled)
         {
-            var (catalogJson, catalogDiagnostics) = CatalogComposer.Compose(
-                compilation,
-                hubServices,
-                options
-            );
+            var (catalogJson, catalogDiagnostics) = CatalogComposer.Compose(compilation, options);
             diagnostics.AddRange(catalogDiagnostics);
             if (catalogJson is not null)
             {

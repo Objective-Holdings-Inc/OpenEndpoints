@@ -9,9 +9,7 @@ namespace OpenEndpoints.Generator;
 /// <summary>
 /// Generator diagnostics. Every one is an error. The message starts with the code name so tests
 /// can match without parsing the whole string. Ids <c>OE0001</c> to <c>OE0010</c> are the S4
-/// walking-skeleton set; <c>OE0035</c> and <c>OE0036</c> are the anonymous-operation rules
-/// (OT-CAT-120), and <c>OE0037</c> is the OpenEndpoints fail-closed restriction refusing
-/// <c>IsAnonymous => true</c> under non-empty effective <c>Roles</c>.
+/// walking-skeleton set.
 /// </summary>
 internal static class OeDiagnostics
 {
@@ -102,36 +100,6 @@ internal static class OeDiagnostics
         "invalid-schema-name: [OpenApiSchemaName] must be a non-empty string matching ^[a-zA-Z0-9.\\-_]+$"
     );
 
-    internal static readonly DiagnosticDescriptor HubMetadataNotConstant = Create(
-        "OE0030",
-        "Hub metadata is not a constant",
-        "hub-metadata-not-constant: '{0}' {1} must be a constant"
-    );
-
-    internal static readonly DiagnosticDescriptor HubOperationMetadataNotConstant = Create(
-        "OE0031",
-        "Hub operation metadata is not a constant",
-        "hub-operation-metadata-not-constant: '{0}' {1} must be a constant"
-    );
-
-    internal static readonly DiagnosticDescriptor CatalogServiceMetadataNotConstant = Create(
-        "OE0032",
-        "Catalog service metadata is not a constant",
-        "catalog-service-metadata-not-constant: '{0}' {1} must be a constant"
-    );
-
-    internal static readonly DiagnosticDescriptor InvalidCatalogId = Create(
-        "OE0033",
-        "A catalog id is not lowercase words joined by hyphens",
-        "invalid-catalog-id: '{0}' id '{1}' is not lowercase words joined by hyphens"
-    );
-
-    internal static readonly DiagnosticDescriptor InvalidTransports = Create(
-        "OE0034",
-        "A hub operation lists transports that OT-CAT-061 refuses",
-        "invalid-transports: '{0}' ({1}) lists [{2}]; OT-CAT-061: {3}"
-    );
-
     internal static readonly DiagnosticDescriptor RouteCollision = Create(
         "OE0038",
         "The route of a session-only hub operation is taken",
@@ -142,27 +110,6 @@ internal static class OeDiagnostics
         "OE0039",
         "A hub operation path parameter is not of a kind with a canonical text in a path",
         "invalid-parameter-type: '{0}' path parameter '{1}' is of type {2}; OT-CAT-062: a path parameter is a boolean, string, uuid, date, time, datetime, an integer kind or an enum, never nullable"
-    );
-
-    internal static readonly DiagnosticDescriptor AnonymousOnPush = Create(
-        "OE0035",
-        "A push operation is marked anonymous",
-        "anonymous-on-push: '{0}' is a push operation and cannot be anonymous; OT-CAT-120: the server calls a push and no client does",
-        notConfigurable: true
-    );
-
-    internal static readonly DiagnosticDescriptor AnonymousOnRecord = Create(
-        "OE0036",
-        "An operation of a record hub is marked anonymous",
-        "anonymous-on-record: '{0}' is an operation of record hub '{1}' and cannot be anonymous; OT-CAT-120: the read and write checks of a record judge the principal of the session",
-        notConfigurable: true
-    );
-
-    internal static readonly DiagnosticDescriptor AnonymousWithRoles = Create(
-        "OE0037",
-        "An anonymous operation has effective roles",
-        "anonymous-with-roles: '{0}' is anonymous but its effective Roles are [{1}]; OpenEndpoints refuses IsAnonymous => true under non-empty effective Roles, so the Roles of the hub (else of the service) must be null or empty",
-        notConfigurable: true
     );
 
     internal static readonly DiagnosticDescriptor ParameterNotBindable = Create(

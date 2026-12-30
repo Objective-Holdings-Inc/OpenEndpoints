@@ -6,22 +6,14 @@ host. The rules are those of spec commit `20b65f2329d58bbca6fe35d70e1ee86fb0b49a
 tests read the conformance fixture from the spec checkout that `OPENTRANSPORT_SPEC` names (see
 `AGENTS.md`), at that commit or a later one.
 
-## The two authoring forms
+## Authoring form
 
 | Form | Anonymous when | Projected to |
 | --- | --- | --- |
 | A REST endpoint (`IEndpoint`) | `Roles` is `null` | OpenAPI `security: []` (a role set: the bearer requirement and `x-roles`); the route is mapped `AllowAnonymous()` (a role set: `RequireAuthorization` with the role policy) |
-| A hub operation (`IHubOperation`) | `IsAnonymous => true` | catalog `security: { "roles": null }` on that operation |
 
-A hub operation is never anonymous by inference: omitted service security and `Roles => []` are
-deny-all (unmarked operations under `Roles => []`, or under `Roles => null` on both hub and
-service, are denied to everyone), and `IsAnonymous` defaults to false. The marker is a constant
-(`OE0031` otherwise). The generator refuses `push` (`OE0035`, `OT-CAT-120`) and operations of an
-`IRecordHub` (`OE0036`, `OT-CAT-120`) as the catalog check does, and adds a fail-closed
-OpenEndpoints authoring restriction (`OE0037`) refusing `IsAnonymous => true` when the operation's
-effective `Roles` (the hub's own, else the service's) are non-empty. A service's role gate is
-lifted with `Roles => []` on the hub that holds the anonymous operations. Hub operations are
-catalog-only in this library: the REST handler and the OpenAPI operation of an endpoint come from
+Hubs (`IHub`, `IHubOperation`, `IRecordHub`) and their `IsAnonymous` marker have been removed from
+`OpenEndpoints` (`DESIGN-LOCK.md`, C7). The REST handler and OpenAPI operation come solely from
 `IEndpoint`.
 
 ## The host contract for the `Authorization` header

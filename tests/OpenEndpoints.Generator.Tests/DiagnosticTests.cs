@@ -310,9 +310,6 @@ public sealed class DiagnosticTests
     // The ids that say why no catalog or document was written: a project must not be able to lower
     // or suppress them in an editorconfig or a pragma (issue 27).
     [Test]
-    [Arguments("OE0035")]
-    [Arguments("OE0036")]
-    [Arguments("OE0037")]
     [Arguments("OE0301")]
     [Arguments("OE0302")]
     public async Task A_refusal_that_stops_a_catalog_is_not_configurable(string id)

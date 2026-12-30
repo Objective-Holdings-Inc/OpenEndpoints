@@ -19,14 +19,6 @@ OE0020 | OpenEndpoints.OpenApi | Error | schema-name-collision
 OE0021 | OpenEndpoints.OpenApi | Error | profile-invalid
 OE0022 | OpenEndpoints.OpenApi | Error | merged-document-not-single
 OE0023 | OpenEndpoints.OpenApi | Error | invalid-schema-name
-OE0030 | OpenEndpoints.OpenApi | Error | hub-metadata-not-constant
-OE0031 | OpenEndpoints.OpenApi | Error | hub-operation-metadata-not-constant
-OE0032 | OpenEndpoints.OpenApi | Error | catalog-service-metadata-not-constant
-OE0033 | OpenEndpoints.OpenApi | Error | invalid-catalog-id
-OE0034 | OpenEndpoints.OpenApi | Error | invalid-transports
-OE0035 | OpenEndpoints.OpenApi | Error | anonymous-on-push
-OE0036 | OpenEndpoints.OpenApi | Error | anonymous-on-record
-OE0037 | OpenEndpoints.OpenApi | Error | anonymous-with-roles
 OE0038 | OpenEndpoints.OpenApi | Error | route-collision
 OE0039 | OpenEndpoints.OpenApi | Error | invalid-parameter-type
 OE0301 | OpenEndpoints.OpenApi | Error | parameter-not-bindable
