@@ -2721,8 +2721,6 @@ public sealed class CatalogRefusalTests
             Destination = destination,
         };
 
-    // One service with no operations, so the catalog is valid for the merge unless a test spoils
-    // one member.
     private static NormalizedDocument Doc(string serviceId, JsonObject catalog) =>
         new()
         {
@@ -2735,6 +2733,8 @@ public sealed class CatalogRefusalTests
             Diagnostics = [],
         };
 
+    // One service with no operations, so the catalog is valid for the merge unless a test spoils
+    // one member.
     private static JsonObject Catalog(string service, string? mount)
     {
         var entry = new JsonObject

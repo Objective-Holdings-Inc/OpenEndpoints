@@ -36,12 +36,19 @@ You may obtain a copy of the License at
 - Copyright of `Corvus.Text.Json.Validator`, `Corvus.Text.Json` and `Corvus.Regex.Ecma262`: Endjin
   Limited (package metadata: "Copyright (c) Endjin Limited 2023")
 - Copyright of `NodaTime`: the Noda Time Authors; <https://nodatime.org/>. Its `NOTICE.txt` (Apache
-  License 2.0, section 4(d)), reproduced verbatim from `OpenTransport/src/THIRD-PARTY-NOTICES.md`:
+  License 2.0, section 4(d)), verbatim from `https://github.com/nodatime/nodatime` at commit
+  `832acdf7e040478d0a2105f577884c97cb245d10`:
 
-> This product includes ports of software developed by Joda.org (<http://www.joda.org/>).
->
-> (Portions of Noda Time were derived from Joda Time 1.6.0; Joda Time 1.6.0 is copyright 2001-2009
-> Stephen Colebourne.)
+```text
+=============================================================================
+= NOTICE file corresponding to section 4d of the Apache License Version 2.0 =
+=============================================================================
+This product includes ports of software developed by
+Joda.org (http://www.joda.org/).
+
+(Portions of Noda Time were derived from Joda Time 1.6.0; Joda Time
+1.6.0 is copyright 2001-2009 Stephen Colebourne.)
+```
 
 - Licence of all four packages: Apache License 2.0 (`src/licenses/Apache-2.0.txt`, packed under
   `licenses/`). `Corvus.Text.Json` 5.8.14 carries a `THIRD-PARTY-NOTICES.txt` listing tables under

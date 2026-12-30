@@ -43,7 +43,7 @@ exactly that name.
 
 ### D4. The merge tool lives here and takes more than one document kind
 
-- Decision: the tool that merges the documents of many services behind one reverse proxy is hosted here. Its input is a list of sources with a kind (`OpenApi` or `OpenTransportApi`), a path, an optional service prefix and an optional mount. The dependency runs one way: `OpenEndpoints.Merge.OpenTransport` references `OpenTransport.Api`, never the reverse; `OpenEndpoints.Merge` may reference `OpenTransport.Validation` only (to validate catalog sources with the shared validator, OE #30), and no other `OpenTransport` assembly.
+- Decision: the tool that merges the documents of many services behind one reverse proxy is hosted here. Its input is a list of sources with a kind (`OpenApi` or `OpenTransportApi`), a path, an optional service prefix and an optional mount. The dependency runs one way: `OpenEndpoints.Merge.OpenTransport` references `OpenTransport.Api`, never the reverse; `OpenEndpoints.Merge` itself references neither; it may reference `OpenTransport.Validation` (to validate catalog sources with the shared validator, OE #30).
 - Owner words: "The tooling that MERGES the OpenAPI documents of many services behind one reverse proxy into a single document is hosted in OpenEndpoints" (relayed, 2026-11-30); "the dependency runs ONE way: OpenEndpoints.Merge -> OpenTransport.Api (never the reverse)" (relayed, 2026-12-01); "Allow it" — `OpenEndpoints.Merge` may reference `OpenTransport.Validation` for OE #30 (the owner, 2026-12-29).
 - Date: 2026-12-01
 - Ports: none
@@ -156,6 +156,6 @@ exactly that name.
 ### C7. Shared catalog validator reference in OpenEndpoints.Merge
 
 - Date: 2026-12-29
-- Owner instruction: owner decision on OpenEndpoints#30, 2026-12-29, verbatim: "Allow it".
-- Change: D4 now allows `OpenEndpoints.Merge` to reference `OpenTransport.Validation` only (to validate catalog sources with the shared validator) and no other `OpenTransport` assembly. `lockVersion` 6 to 7: this change edits the text of a decision, so it does not wait for the publication bump.
-- Evidence: `tests/OpenEndpoints.Merge.Tests/ArchitectureTests.cs::CoreMergeReferencesNoTransport` (allows `OpenTransport.Validation` only); `tests/OpenEndpoints.AotSmoke` references `OpenEndpoints.Merge` and runs a catalog merge (build/AOT publish pending while the Ubuntu build hold is active).
+- Owner instruction: owner decision recorded in <https://github.com/Objective-Holdings-Inc/OpenEndpoints/issues/30#issuecomment-8204418410> (2026-12-29), verbatim: `"Allow it"`.
+- Change: D4 adds the exception that `OpenEndpoints.Merge` may reference `OpenTransport.Validation` (to validate catalog sources with the shared validator); the existing wording is otherwise unchanged. `lockVersion` 6 to 7: this change edits the text of a decision, so it does not wait for the publication bump.
+- Evidence: `tests/OpenEndpoints.Merge.Tests/ArchitectureTests.cs::CoreMergeReferencesNoTransport`; `tests/OpenEndpoints.AotSmoke` references `OpenEndpoints.Merge` and runs a catalog merge (build/AOT publish pending while the Ubuntu build hold is active).
