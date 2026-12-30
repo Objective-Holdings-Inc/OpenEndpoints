@@ -75,7 +75,7 @@ dotnet run -c Release --project benchmarks/OpenEndpoints.Benchmarks -- --load [o
   --requests <int>     Measured requests per route (default: 500000)
   --warmup <int>       Warmup requests per route before measurement (default: 5000)
   --rate <int>         Target open-loop arrival rate in req/s; 0 = unthrottled (default: 25000)
-  --concurrency <int>  Concurrent HTTP worker tasks and MaxConnectionsPerServer (default: 64)
+  --concurrency <int>  Concurrent HTTP worker tasks and MaxConnectionsPerServer (default: 64, max: 4096)
   --route <name>       all | control-static | openapi | control-endpoint | endpoint (default: all)
   --hgrm-dir <dir>     Write raw HdrHistogram .hgrm percentile distribution files per route
   --json <file>        Write canonical JSON summary report for bench-results archiving

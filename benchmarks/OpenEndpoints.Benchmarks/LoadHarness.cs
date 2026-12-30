@@ -420,9 +420,7 @@ internal static class LoadHarness
                         while (
                             await bodyStream.ReadAsync(scratchBuffer.AsMemory(), cancellationToken)
                             > 0
-                        )
-                        {
-                        }
+                        ) { }
 
                         if (!response.IsSuccessStatusCode)
                         {
@@ -453,7 +451,12 @@ internal static class LoadHarness
     {
         Console.WriteLine();
         PrintPairDelta(results, "control-static", "openapi", "Static doc vs minimal-API control");
-        PrintPairDelta(results, "control-endpoint", "endpoint", "Typed endpoint vs minimal-API control");
+        PrintPairDelta(
+            results,
+            "control-endpoint",
+            "endpoint",
+            "Typed endpoint vs minimal-API control"
+        );
     }
 
     private static void PrintPairDelta(

@@ -82,7 +82,13 @@ public class GeneratorBenchmarks
         var generated = run.Results[0].GeneratedSources;
         for (var i = 0; i < generated.Length; i++)
         {
-            if (string.Equals(generated[i].HintName, "OpenEndpointsDocument.g.cs", StringComparison.Ordinal))
+            if (
+                string.Equals(
+                    generated[i].HintName,
+                    "OpenEndpointsDocument.g.cs",
+                    StringComparison.Ordinal
+                )
+            )
             {
                 return generated.Length;
             }

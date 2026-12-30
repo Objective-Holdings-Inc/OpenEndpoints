@@ -302,7 +302,7 @@ internal static class Program
                     --requests <int>     Measured requests per route (default: 500000)
                     --warmup <int>       Warmup requests per route (default: 5000)
                     --rate <int>         Target open-loop arrival rate in req/s; 0 = unthrottled (default: 25000)
-                    --concurrency <int>  Max concurrent worker connections (default: 64)
+                    --concurrency <int>  Max concurrent worker connections (default: 64, max: 4096)
                     --route <name>       all | control-static | openapi | control-endpoint | endpoint (default: all)
                     --hgrm-dir <dir>     Write raw HdrHistogram .hgrm files per route
                     --json <file>        Write canonical JSON summary report
