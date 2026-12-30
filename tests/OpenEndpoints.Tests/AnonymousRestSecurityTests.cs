@@ -125,7 +125,8 @@ public sealed class AnonymousRestSecurityTests
     }
 
     // OT-SES-830: a header that is present is judged on an anonymous operation too. These cases run
-    // on a host with no authentication scheme, so only the form check can refuse them.
+    // with AcceptAnyHeaderHandler, which accepts any Authorization header, so only the form check
+    // can refuse them.
     [Test]
     [Arguments("Basic Zm9vOmJhcg==")]
     [Arguments("Digest username=\"x\"")]
@@ -143,7 +144,7 @@ public sealed class AnonymousRestSecurityTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await StartAsync(authenticate: null, null, cancellationToken);
+        await using var app = await StartAsync<AcceptAnyHeaderHandler>(cancellationToken);
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
         using var request = new HttpRequestMessage(HttpMethod.Get, "/anonymous");
         request.Headers.TryAddWithoutValidation("Authorization", header);
@@ -158,7 +159,7 @@ public sealed class AnonymousRestSecurityTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await StartAsync(authenticate: null, null, cancellationToken);
+        await using var app = await StartAsync<AcceptAnyHeaderHandler>(cancellationToken);
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
         using var request = new HttpRequestMessage(HttpMethod.Get, "/anonymous");
         request.Headers.TryAddWithoutValidation("Authorization", ["Bearer good", "Bearer good"]);

@@ -12,8 +12,10 @@ namespace OpenEndpoints.Runtime;
 
 /// <summary>
 /// OT-SES-830 and OT-SES-833 on every REST endpoint: only a request with no <c>Authorization</c>
-/// header is anonymous, a header that is present is judged, and every endpoint response to a
-/// request carrying <c>Authorization</c> carries <c>Cache-Control: no-store</c>. The gate answers
+/// header is anonymous, a header that is present is judged, and every endpoint response started
+/// for a request carrying <c>Authorization</c> carries <c>Cache-Control: no-store</c> (except
+/// Kestrel's bare 500 after an unhandled exception, which does not invoke
+/// <c>HttpResponse.OnStarting</c>). The gate answers
 /// 401 <c>unauthenticated</c> with <c>WWW-Authenticate: Bearer</c> and
 /// <c>Cache-Control: no-store</c> for a header that is not the one accepted form (a single
 /// field, <c>Bearer</c>, one space, a non-empty b64token). On an endpoint that allows anonymous
