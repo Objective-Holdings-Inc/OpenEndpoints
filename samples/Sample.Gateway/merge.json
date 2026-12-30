@@ -9,8 +9,8 @@
     },
     {
       "serviceId": "notes",
-      "kind": "opentransport",
-      "path": "documents/notes.catalog.json"
+      "kind": "openapi",
+      "path": "documents/notes.openapi.json"
     }
   ]
 }

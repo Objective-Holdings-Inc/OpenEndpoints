@@ -20,8 +20,7 @@ public sealed class GoldenMergeTests
             schemaName: "Item",
             schemaBody: """{"type":"object","properties":{"id":{"type":"string","format":"uuid"}}}"""
         );
-        var catalog = SampleDocuments.Catalog("notes", "Note", mount: "notes/.well-known/ot");
-        var result = new MergeEngine(SampleDocuments.Options()).Merge([openApi, catalog]);
+        var result = new MergeEngine(SampleDocuments.Options()).Merge([openApi]);
         await Assert.That(result.Succeeded).IsTrue();
         var actual = Encoding
             .UTF8.GetString(result.WriteOpenApiUtf8())

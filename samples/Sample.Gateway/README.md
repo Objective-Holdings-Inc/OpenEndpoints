@@ -1,8 +1,8 @@
 # Sample.Gateway
 
-Merges one OpenAPI 3.2 document and one OpenTransport catalog 1.0 at **build time**.
-No service is started. Output is `wwwroot/openapi.json`, `wwwroot/catalog.json`,
-`wwwroot/openendpoints.routes.json` and `wwwroot/merge-report.json`.
+Merges two OpenAPI 3.2 documents at **build time**.
+No service is started. Output is `wwwroot/openapi.json`, `wwwroot/openendpoints.routes.json` and
+`wwwroot/merge-report.json`.
 
 With `OpenEndpointsMergeEmbed` the merged `openapi.json` is also compiled into the assembly as the
 UTF-8 literal `OpenEndpoints.Generated.OpenEndpointsMergedDocument.Utf8` (byte-identical to the

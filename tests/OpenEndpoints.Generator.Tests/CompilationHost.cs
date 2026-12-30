@@ -58,35 +58,6 @@ internal static class CompilationHost
         return (json, diagnostics, compilation);
     }
 
-    internal static DocumentOptions CatalogOptions(string title = "Chat", string version = "1.0") =>
-        new(
-            false,
-            title,
-            "0.1.0",
-            SchemaNames.Underscore,
-            DocumentProfile.Default,
-            true,
-            title,
-            version
-        );
-
-    internal static (
-        string? Json,
-        ImmutableArray<Diagnostic> Diagnostics,
-        CSharpCompilation Compilation
-    ) ComposeCatalog(params string[] sources) => ComposeCatalog(CatalogOptions(), sources);
-
-    internal static (
-        string? Json,
-        ImmutableArray<Diagnostic> Diagnostics,
-        CSharpCompilation Compilation
-    ) ComposeCatalog(DocumentOptions options, params string[] sources)
-    {
-        var compilation = Compile(sources);
-        var (json, composeDiagnostics) = CatalogComposer.Compose(compilation, options);
-        return (json, composeDiagnostics, compilation);
-    }
-
     internal static (
         string? Json,
         ImmutableArray<Diagnostic> Diagnostics,
@@ -189,16 +160,6 @@ internal static class CompilationHost
             ["build_property.OpenEndpointsDocumentTitle"] = "API",
             ["build_property.OpenEndpointsDocumentVersion"] = "0.1.0",
             ["build_property.OpenEndpointsGenericNaming"] = SchemaNames.Underscore,
-            ["build_property.OpenEndpointsCatalog"] = "false",
-        };
-
-    internal static Dictionary<string, string> CatalogProperties() =>
-        new(StringComparer.Ordinal)
-        {
-            ["build_property.OpenEndpointsDocument"] = "false",
-            ["build_property.OpenEndpointsCatalog"] = "true",
-            ["build_property.OpenEndpointsCatalogTitle"] = "Chat",
-            ["build_property.OpenEndpointsCatalogVersion"] = "1.0",
         };
 
     private static ImmutableArray<INamedTypeSymbol> DiscoverEndpoints(Compilation compilation)

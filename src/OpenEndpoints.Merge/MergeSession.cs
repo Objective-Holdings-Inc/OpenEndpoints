@@ -10,7 +10,6 @@ namespace OpenEndpoints.Merge;
 public static class MergeSession
 {
     public const string OpenApiFileName = "openapi.json";
-    public const string CatalogFileName = "catalog.json";
     public const string RouteTableFileName = "openendpoints.routes.json";
     public const string ReportFileName = "merge-report.json";
 
@@ -53,14 +52,6 @@ public static class MergeSession
                 WriteFileChecked(
                     Path.Combine(outputDirectory, OpenApiFileName),
                     result.WriteOpenApiUtf8()
-                );
-            }
-
-            if (result.Catalog is not null)
-            {
-                WriteFileChecked(
-                    Path.Combine(outputDirectory, CatalogFileName),
-                    result.WriteCatalogUtf8()
                 );
             }
 

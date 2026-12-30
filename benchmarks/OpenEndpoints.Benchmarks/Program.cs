@@ -142,7 +142,7 @@ internal static class Fixture
     internal static IReadOnlyList<MergeInput> MergeInputs() =>
         [
             Input("orders", "openapi", "orders.openapi.json"),
-            Input("notes", "opentransport", "notes.catalog.json"),
+            Input("notes", "openapi", "notes.openapi.json"),
         ];
 
     internal static RequestDelegate StaticDocumentHandler(byte[] document)

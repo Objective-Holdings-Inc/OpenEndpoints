@@ -44,8 +44,8 @@ public sealed class MergeDriverTests
             Path.Combine(work, "orders.openapi.json")
         );
         File.Copy(
-            Path.Combine(documents, "notes.catalog.json"),
-            Path.Combine(work, "notes.catalog.json")
+            Path.Combine(documents, "notes.openapi.json"),
+            Path.Combine(work, "notes.openapi.json")
         );
         File.WriteAllText(
             Path.Combine(work, "merge.json"),
@@ -56,7 +56,7 @@ public sealed class MergeDriverTests
               "servers": ["https://api.example.test"],
               "documents": [
                 { "serviceId": "orders", "kind": "openapi", "path": "orders.openapi.json" },
-                { "serviceId": "notes", "kind": "opentransport", "path": "notes.catalog.json" }
+                { "serviceId": "notes", "kind": "openapi", "path": "notes.openapi.json" }
               ]
             }
             """
@@ -67,14 +67,14 @@ public sealed class MergeDriverTests
         var exit = MergeDriver.Run(Path.Combine(work, "merge.json"), output, stderr);
         await Assert.That(exit).IsEqualTo(MergeDriver.ExitSuccess);
         await Assert.That(File.Exists(Path.Combine(output, MergeSession.OpenApiFileName))).IsTrue();
-        await Assert.That(File.Exists(Path.Combine(output, MergeSession.CatalogFileName))).IsTrue();
         await Assert
             .That(File.Exists(Path.Combine(output, MergeSession.RouteTableFileName)))
             .IsTrue();
         await Assert.That(File.Exists(Path.Combine(output, MergeSession.ReportFileName))).IsTrue();
         var report = File.ReadAllText(Path.Combine(output, MergeSession.ReportFileName));
         await Assert.That(report).Contains("\"hasErrors\": false", StringComparison.Ordinal);
-        await Assert.That(report).Contains("\"name\": \"Item\"", StringComparison.Ordinal);
+        await Assert.That(report).Contains("\"orders\": 1", StringComparison.Ordinal);
+        await Assert.That(report).Contains("\"notes\": 1", StringComparison.Ordinal);
     }
 
     [Test]

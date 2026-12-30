@@ -34,9 +34,9 @@
       Kind="openapi"
     />
     <OpenEndpointsDocument
-      Include="documents/notes.catalog.json"
+      Include="documents/notes.openapi.json"
       ServiceId="notes"
-      Kind="opentransport"
+      Kind="openapi"
     />
   </ItemGroup>
   <Import Project="../../src/OpenEndpoints.Merge.Build/build/OpenEndpoints.Merge.Build.targets" />

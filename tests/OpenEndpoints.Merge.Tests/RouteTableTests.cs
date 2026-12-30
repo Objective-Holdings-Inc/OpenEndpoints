@@ -17,14 +17,11 @@ public sealed class RouteTableTests
     public async Task RouteTableIsReadableWithoutProxyTypes()
     {
         var openApi = SampleDocuments.OpenApi("orders", "/items");
-        var catalog = SampleDocuments.Catalog("notes", "Note", mount: "notes/.well-known/ot");
-        var result = new MergeEngine(SampleDocuments.Options()).Merge([openApi, catalog]);
+        var result = new MergeEngine(SampleDocuments.Options()).Merge([openApi]);
         await Assert.That(result.Succeeded).IsTrue();
         var json = Encoding.UTF8.GetString(result.WriteRouteTableUtf8());
         await Assert.That(json).Contains("\"version\": 1");
         await Assert.That(json).Contains("\"shape\": \"rest\"");
-        await Assert.That(json).Contains("webtransport");
-        await Assert.That(json).Contains("websocket");
         await Assert.That(json.Contains("Yarp", StringComparison.OrdinalIgnoreCase)).IsFalse();
         await Assert
             .That(json.Contains("ReverseProxy", StringComparison.OrdinalIgnoreCase))
@@ -38,20 +35,6 @@ public sealed class RouteTableTests
                     )
             )
             .IsFalse();
-    }
-
-    [Test]
-    public async Task WebsocketMount_UsesGet_And_WebTransportMount_UsesConnect()
-    {
-        var catalog = SampleDocuments.Catalog("notes", "Note", mount: "notes/.well-known/ot");
-        var result = new MergeEngine(SampleDocuments.Options()).Merge([catalog]);
-        await Assert.That(result.Succeeded).IsTrue();
-        var webtransport = result.RouteTable!.Routes.Single(static r => r.Shape == "webtransport");
-        var websocket = result.RouteTable.Routes.Single(static r => r.Shape == "websocket");
-        await Assert.That(webtransport.Methods).IsEquivalentTo(["CONNECT"]);
-        await Assert.That(websocket.Methods).IsEquivalentTo(["GET"]);
-        await Assert.That(webtransport.Path).IsEqualTo("/notes/.well-known/ot");
-        await Assert.That(websocket.Path).IsEqualTo("/notes/.well-known/ot-ws");
     }
 
     [Test]

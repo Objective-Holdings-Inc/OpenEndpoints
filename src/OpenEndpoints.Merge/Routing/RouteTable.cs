@@ -55,8 +55,6 @@ public sealed class RouteServiceEntry
 
     public IReadOnlyList<string> Hosts { get; init; } = [];
 
-    public IReadOnlyList<MountContribution> Mounts { get; init; } = [];
-
     public long? RequestMicroseconds { get; init; }
 
     public long? IdleMicroseconds { get; init; }
@@ -78,20 +76,6 @@ public sealed class RouteServiceEntry
         if (Hosts.Count > 0)
         {
             obj["hosts"] = ToArray(Hosts);
-        }
-
-        if (Mounts.Count > 0)
-        {
-            var mounts = new JsonArray();
-            foreach (var mount in Mounts.OrderBy(static m => m.Path, StringComparer.Ordinal))
-            {
-                JsonTree.Add(
-                    mounts,
-                    new JsonObject { ["kind"] = mount.Kind, ["path"] = mount.Path }
-                );
-            }
-
-            obj["mounts"] = mounts;
         }
 
         if (RequestMicroseconds is not null || IdleMicroseconds is not null)

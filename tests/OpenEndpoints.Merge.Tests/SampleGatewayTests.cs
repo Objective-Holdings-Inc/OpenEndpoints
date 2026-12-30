@@ -58,9 +58,9 @@ public sealed class SampleGatewayTests
 
         using var report = JsonDocument.Parse(File.ReadAllText(reportPath));
         await Assert.That(report.RootElement.GetProperty("hasErrors"u8).GetBoolean()).IsFalse();
-        var links = report.RootElement.GetProperty("entityLinks"u8);
-        await Assert.That(links.GetArrayLength()).IsEqualTo(1);
-        await Assert.That(links[0].GetProperty("name"u8).GetString()).IsEqualTo("Item");
+        var pathCounts = report.RootElement.GetProperty("pathCounts"u8);
+        await Assert.That(pathCounts.GetProperty("orders"u8).GetInt32()).IsEqualTo(1);
+        await Assert.That(pathCounts.GetProperty("notes"u8).GetInt32()).IsEqualTo(1);
 
         var openApiText = File.ReadAllText(openApiPath);
         await Assert

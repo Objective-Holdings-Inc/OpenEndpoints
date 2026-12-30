@@ -16,7 +16,7 @@ public sealed class OpenApiSchemaTests
     {
         var result = new MergeEngine(SampleDocuments.Options()).Merge([
             SampleDocuments.OpenApi("orders", "/items", schemaName: "Item"),
-            SampleDocuments.Catalog("notes", "Note"),
+            SampleDocuments.OpenApi("notes", "/list", schemaName: "Note"),
         ]);
         await Assert.That(result.Succeeded).IsTrue();
         await Assert.That(SchemaFiles.OpenApi32().IsValid(result.WriteOpenApiUtf8())).IsTrue();

@@ -77,47 +77,6 @@ internal static class SampleDocuments
         };
     }
 
-    public static MergeInput Catalog(
-        string service,
-        string typeName,
-        string memberName = "id",
-        string memberType = "uuid",
-        string? mount = null
-    )
-    {
-        var mountJson = mount is null ? "" : $""", "mount": "{mount}" """;
-        var json = $$"""
-            {
-              "format": "1.0",
-              "info": { "title": "{{service}}", "version": "1.0" },
-              "types": [
-                {
-                  "name": "{{typeName}}",
-                  "entry": "object",
-                  "members": [
-                    { "name": "{{memberName}}", "type": "{{memberType}}", "position": 0 }
-                  ]
-                }
-              ],
-              "services": [
-                {
-                  "id": "{{service}}",
-                  "pattern": "{{service}}",
-                  "hubs": [],
-                  "operations": []
-                  {{mountJson}}
-                }
-              ]
-            }
-            """;
-        return new MergeInput
-        {
-            ServiceId = service,
-            Kind = DocumentKindNames.OpenTransport,
-            Document = StrictJsonParser.Parse(json, MergeOptions.Default, service),
-        };
-    }
-
     public static MergeInput FromJson(
         string service,
         string kind,

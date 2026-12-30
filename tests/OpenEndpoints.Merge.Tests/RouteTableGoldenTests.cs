@@ -13,22 +13,6 @@ namespace OpenEndpoints.Merge.Tests;
 public sealed class RouteTableGoldenTests
 {
     [Test]
-    public async Task RestAndCatalog_MatchesGoldenAndSchema()
-    {
-        var result = new MergeEngine(SampleDocuments.Options()).Merge([
-            SampleDocuments.OpenApi(
-                "orders",
-                "/items",
-                operationId: "GetItem",
-                schemaName: "Item",
-                schemaBody: """{"type":"object","properties":{"id":{"type":"string","format":"uuid"}}}"""
-            ),
-            SampleDocuments.Catalog("notes", "Note", mount: "notes/.well-known/ot"),
-        ]);
-        await AssertGolden(result, "rest-and-catalog.openendpoints.routes.json");
-    }
-
-    [Test]
     public async Task HostRouted_MatchesGoldenAndSchema()
     {
         var input = SampleDocuments.OpenApi("billing", "/invoices", operationId: "GetInvoice");
@@ -51,15 +35,6 @@ public sealed class RouteTableGoldenTests
         };
         var result = new MergeEngine(SampleDocuments.Options()).Merge([input]);
         await AssertGolden(result, "host-routed.openendpoints.routes.json");
-    }
-
-    [Test]
-    public async Task WebTransportAndWebSocket_MatchesGoldenAndSchema()
-    {
-        var result = new MergeEngine(SampleDocuments.Options()).Merge([
-            SampleDocuments.Catalog("notes", "Note", mount: "notes/.well-known/ot"),
-        ]);
-        await AssertGolden(result, "webtransport-websocket.openendpoints.routes.json");
     }
 
     private static async Task AssertGolden(MergeResult result, string fileName)

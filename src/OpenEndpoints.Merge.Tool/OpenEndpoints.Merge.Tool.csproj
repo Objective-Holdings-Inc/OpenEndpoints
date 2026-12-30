@@ -11,7 +11,7 @@
     <RootNamespace>OpenEndpoints.Merge.Tool</RootNamespace>
     <Description>
       CLI for OpenEndpoints.Merge. Reads merge.json, writes a merged OpenAPI 3.2 document,
-      catalog, proxy-neutral route table and merge report. Native AOT compatible.
+      proxy-neutral route table and merge report. Native AOT compatible.
     </Description>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>openendpoints-merge</ToolCommandName>

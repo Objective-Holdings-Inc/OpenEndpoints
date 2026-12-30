@@ -15,7 +15,7 @@ public sealed class PropertyTests
     {
         var a = SampleDocuments.OpenApi("orders", "/items");
         var b = SampleDocuments.OpenApi("billing", "/invoices");
-        var c = SampleDocuments.Catalog("notes", "Note", mount: "notes/.well-known/ot");
+        var c = SampleDocuments.OpenApi("notes", "/list");
         var engine = new MergeEngine(SampleDocuments.Options());
         var left = engine.Merge([a, b, c]).WriteOpenApiUtf8();
         var right = engine.Merge([c, b, a]).WriteOpenApiUtf8();

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: LicenseRef-Objective-Holdings-SAL-1.0
 // Source-available, not open source. Use is subject to LICENSE.md in the repository root.
 using System.Text.Json.Nodes;
-using OpenEndpoints.Merge.CrossKind;
 using OpenEndpoints.Merge.Diagnostics;
 using OpenEndpoints.Merge.Json;
 
@@ -11,8 +10,6 @@ namespace OpenEndpoints.Merge;
 public sealed class MergeReport
 {
     public required IReadOnlyList<MergeDiagnostic> Diagnostics { get; init; }
-
-    public required IReadOnlyList<EntityLink> EntityLinks { get; init; }
 
     public required IReadOnlyDictionary<string, int> PathCounts { get; init; }
 
@@ -55,21 +52,6 @@ public sealed class MergeReport
             JsonTree.Add(diagnostics, obj);
         }
 
-        var links = new JsonArray();
-        foreach (var link in EntityLinks.OrderBy(static l => l.Name, StringComparer.Ordinal))
-        {
-            JsonTree.Add(
-                links,
-                new JsonObject
-                {
-                    ["name"] = link.Name,
-                    ["openapi"] = link.OpenApiPointer,
-                    ["catalog"] = link.CatalogPointer,
-                    ["hash"] = link.Hash,
-                }
-            );
-        }
-
         var pathCounts = new JsonObject();
         foreach (var pair in PathCounts.OrderBy(static p => p.Key, StringComparer.Ordinal))
         {
@@ -85,7 +67,6 @@ public sealed class MergeReport
         return new JsonObject
         {
             ["diagnostics"] = diagnostics,
-            ["entityLinks"] = links,
             ["pathCounts"] = pathCounts,
             ["appliedPolicies"] = policies,
             ["hasErrors"] = HasErrors,

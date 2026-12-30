@@ -170,13 +170,10 @@ public sealed class ExtractTests
         }
     }
 
-    // Both outputs go through the same check; the catalog output was not covered (issue 42).
     [Test]
     [Arguments("extract-document", "../outside.json")]
-    [Arguments("extract-catalog", "../outside.json")]
     [Arguments("extract-document", "wwwroot/../../outside.json")]
-    [Arguments("extract-catalog", "wwwroot/../../outside.json")]
-    public async Task A_path_that_climbs_out_of_the_project_is_refused_for_both_outputs(
+    public async Task A_path_that_climbs_out_of_the_project_is_refused(
         string command,
         string target
     )

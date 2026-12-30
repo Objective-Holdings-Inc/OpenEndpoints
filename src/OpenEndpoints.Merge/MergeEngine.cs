@@ -3,8 +3,6 @@
 // Source-available, not open source. Use is subject to LICENSE.md in the repository root.
 using System.Text;
 using System.Text.Json.Nodes;
-using OpenEndpoints.Merge.Catalog;
-using OpenEndpoints.Merge.CrossKind;
 using OpenEndpoints.Merge.Diagnostics;
 using OpenEndpoints.Merge.Documents;
 using OpenEndpoints.Merge.Json;
@@ -31,11 +29,7 @@ public sealed class MergeEngine
     {
         ArgumentNullException.ThrowIfNull(options);
         _options = options;
-        var kinds = new List<IApiDocumentKind>
-        {
-            new OpenApiDocumentKind(),
-            new OpenTransportDocumentKind(),
-        };
+        var kinds = new List<IApiDocumentKind> { new OpenApiDocumentKind() };
         if (extraKinds is not null)
         {
             kinds.AddRange(extraKinds);
@@ -240,7 +234,7 @@ public sealed class MergeEngine
             }
 
             var normalizedSource =
-                kind is OpenApiDocumentKind or OpenTransportDocumentKind
+                kind is OpenApiDocumentKind
                 && document.ServiceId is not null
                 && document.Kind is not null
                     ? document
@@ -248,7 +242,7 @@ public sealed class MergeEngine
                     {
                         ServiceId = serviceId,
                         Kind = rawKind,
-                        Root = kind is OpenApiDocumentKind or OpenTransportDocumentKind
+                        Root = kind is OpenApiDocumentKind
                             ? document.Root
                             : JsonTree.Clone(document.Root)!,
                         Path = document.Path,
@@ -349,49 +343,6 @@ public sealed class MergeEngine
                 diagnostics
             );
 
-            if (result.Catalog is not null)
-            {
-                var catalogError = JsonTree.ValidateTree(result.Catalog, clampedMaxDepth);
-                if (catalogError != JsonTreeValidationError.None)
-                {
-                    diagnostics.Add(
-                        JsonTree.CreateValidationDiagnostic(
-                            catalogError,
-                            clampedMaxDepth,
-                            serviceId
-                        )!
-                    );
-                }
-                else
-                {
-                    // The catalog merger and the entity link read a catalog without a type test, so a
-                    // catalog from any kind is walked here. For the built-in kind this walk is redundant:
-                    // it walked the catalog itself, because its own id and mount checks read it first.
-                    var beforeCatalogCheck = diagnostics.Count;
-                    if (
-                        kind is not OpenTransportDocumentKind
-                        && OpenTransportDocumentKind.CheckFormat(result.Catalog, serviceId)
-                            is { } formatError
-                    )
-                    {
-                        diagnostics.Add(formatError);
-                    }
-
-                    CatalogSchema.Check(result.Catalog, serviceId, diagnostics, clampedMaxDepth);
-                    if (
-                        kind is not OpenTransportDocumentKind
-                        && diagnostics.Count == beforeCatalogCheck
-                    )
-                    {
-                        OpenTransportDocumentKind.ValidateServiceIdsAndMounts(
-                            result.Catalog,
-                            serviceId,
-                            diagnostics
-                        );
-                    }
-                }
-            }
-
             var hints = RouteHints.Combine(
                 result.RouteHints,
                 document.RouteHints,
@@ -403,11 +354,9 @@ public sealed class MergeEngine
                 ServiceId = resultServiceId,
                 Kind = resultKind,
                 OpenApi = result.OpenApi,
-                Catalog = result.Catalog,
                 MountPrefix = result.MountPrefix ?? "",
                 Destination = normalizedDestination,
                 StripPrefix = result.StripPrefix,
-                Mounts = result.Mounts ?? [],
                 RouteHints = hints,
                 Diagnostics = resultDiagnostics,
             };
@@ -421,34 +370,15 @@ public sealed class MergeEngine
         }
 
         var openApi = OpenApiMerger.Merge(normalized, _options, diagnostics);
-        var catalog = CatalogMerger.Merge(normalized, _options, diagnostics);
         if (diagnostics.Any(static d => d.Severity == MergeSeverity.Error))
         {
             return Failed(diagnostics);
         }
 
-        var hasMergedCycles = false;
         if (openApi is not null)
         {
-            var beforePostRefCheck = diagnostics.Count;
             RefRewriter.CollectAndValidate(openApi, "merged", diagnostics);
-            for (var i = beforePostRefCheck; i < diagnostics.Count; i++)
-            {
-                if (diagnostics[i].Code == OemCodes.RefCycle)
-                {
-                    hasMergedCycles = true;
-                    break;
-                }
-            }
         }
-
-        var links = EntityLinker.Link(
-            openApi,
-            catalog,
-            diagnostics,
-            assumeAcyclic: !hasMergedCycles
-        );
-        EntityLinker.Stamp(openApi, links);
 
         if (openApi is not null)
         {
@@ -459,7 +389,7 @@ public sealed class MergeEngine
 
         if (diagnostics.Any(static d => d.Severity == MergeSeverity.Error))
         {
-            return Failed(diagnostics, links);
+            return Failed(diagnostics);
         }
 
         var maxDocBytes = Math.Clamp(
@@ -470,7 +400,7 @@ public sealed class MergeEngine
         var routeTable = RouteTableBuilder.Build(normalized, openApi, maxDocBytes, diagnostics);
         if (routeTable is null)
         {
-            return Failed(diagnostics, links);
+            return Failed(diagnostics);
         }
         var pathCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var document in normalized)
@@ -495,12 +425,10 @@ public sealed class MergeEngine
         return new MergeResult
         {
             OpenApi = openApi,
-            Catalog = catalog,
             RouteTable = routeTable,
             Report = new MergeReport
             {
                 Diagnostics = diagnostics,
-                EntityLinks = links,
                 PathCounts = pathCounts,
                 AppliedPolicies = policies,
             },
@@ -557,16 +485,12 @@ public sealed class MergeEngine
         }
     }
 
-    private static MergeResult Failed(
-        List<MergeDiagnostic> diagnostics,
-        IReadOnlyList<EntityLink>? links = null
-    ) =>
+    private static MergeResult Failed(List<MergeDiagnostic> diagnostics) =>
         new()
         {
             Report = new MergeReport
             {
                 Diagnostics = diagnostics,
-                EntityLinks = links ?? [],
                 PathCounts = new Dictionary<string, int>(StringComparer.Ordinal),
                 AppliedPolicies = new Dictionary<string, string>(StringComparer.Ordinal),
             },

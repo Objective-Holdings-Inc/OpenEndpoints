@@ -22,17 +22,14 @@ internal static class DocumentExtractor
     private const string TypeName = "OpenEndpointsDocument";
     private const string FieldName = "Json";
 
-    internal static string? Read(string assemblyPath) =>
-        Read(assemblyPath, Namespace, TypeName, FieldName);
-
-    internal static string? Read(string assemblyPath, string ns, string typeName, string fieldName)
+    internal static string? Read(string assemblyPath)
     {
         using var stream = File.OpenRead(assemblyPath);
         try
         {
             using var reader = new PEReader(stream);
             return reader.HasMetadata
-                ? Find(reader.GetMetadataReader(), ns, typeName, fieldName)
+                ? Find(reader.GetMetadataReader(), Namespace, TypeName, FieldName)
                 : null;
         }
         catch (Exception e)

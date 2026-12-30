@@ -22,14 +22,7 @@ internal static class RouteTableBuilder
         var services = new Dictionary<string, RouteServiceEntry>(StringComparer.Ordinal);
         foreach (var document in documents)
         {
-            if (!services.TryGetValue(document.ServiceId, out var existing))
-            {
-                services[document.ServiceId] = ToService(document);
-            }
-            else
-            {
-                services[document.ServiceId] = MergeService(existing, document);
-            }
+            services.TryAdd(document.ServiceId, ToService(document));
         }
 
         var serviceCosts = new Dictionary<string, long>(services.Count, StringComparer.Ordinal);
@@ -208,71 +201,6 @@ internal static class RouteTableBuilder
             }
         }
 
-        foreach (var document in documents)
-        {
-            if (document.Mounts.Count == 0)
-            {
-                continue;
-            }
-
-            var docEntryBytes = ComputeEntryBytes(
-                document.ServiceId,
-                document.Destination,
-                document.RouteHints?.Hosts,
-                document.RouteHints?.RequestMicroseconds,
-                document.RouteHints?.IdleMicroseconds,
-                cap
-            );
-
-            foreach (var mount in document.Mounts)
-            {
-                var (shape, shapeBaseBytes) =
-                    mount.Kind == "webtransport" ? ("webtransport", 153L)
-                    : mount.Kind == "websocket" ? ("websocket", 146L)
-                    : ("opentransport-hub", 158L);
-                var mountPathBytes = AddSaturating(
-                    JsonTree.EscapedJsonStringBytes(mount.Path, cap),
-                    mount.Path.StartsWith('/', StringComparison.Ordinal) ? 0L : 1L,
-                    cap
-                );
-                var mountRouteBytes = AddSaturating(
-                    AddSaturating(shapeBaseBytes, routes.Count == 0 ? 2L : 0L, cap),
-                    AddSaturating(docEntryBytes, mountPathBytes, cap),
-                    cap
-                );
-                totalRouteBytes = AddSaturating(totalRouteBytes, mountRouteBytes, cap);
-                if (totalRouteBytes > maxDocBytes)
-                {
-                    diagnostics.Add(
-                        new MergeDiagnostic(
-                            OemCodes.DocumentTooLarge,
-                            MergeSeverity.Error,
-                            "/",
-                            $"Route table exceeds maxDocumentBytes ({maxDocBytes.ToString(CultureInfo.InvariantCulture)}).",
-                            DiagnosticText.BoundedSource(document.ServiceId)
-                        )
-                    );
-                    return null;
-                }
-
-                routes.Add(
-                    new RouteEntry
-                    {
-                        Service = document.ServiceId,
-                        Destination = document.Destination,
-                        Path = mount.Path.StartsWith('/', StringComparison.Ordinal)
-                            ? mount.Path
-                            : "/" + mount.Path,
-                        Methods = mount.Kind == "websocket" ? ["GET"] : ["CONNECT"],
-                        Shape = shape,
-                        Hosts = document.RouteHints?.Hosts ?? [],
-                        RequestMicroseconds = document.RouteHints?.RequestMicroseconds,
-                        IdleMicroseconds = document.RouteHints?.IdleMicroseconds,
-                    }
-                );
-            }
-        }
-
         return new RouteTable
         {
             Services = services
@@ -348,33 +276,10 @@ internal static class RouteTableBuilder
             Destination = document.Destination,
             Protocols = hints?.Protocols ?? ["http1", "http2"],
             Hosts = hints?.Hosts ?? [],
-            Mounts = document.Mounts,
             RequestMicroseconds = hints?.RequestMicroseconds,
             IdleMicroseconds = hints?.IdleMicroseconds,
             MaxRequestBodyBytes = hints?.MaxRequestBodyBytes,
             Policies = hints?.Policies ?? [],
-        };
-    }
-
-    private static RouteServiceEntry MergeService(
-        RouteServiceEntry existing,
-        NormalizedDocument document
-    )
-    {
-        var mounts = existing.Mounts.Concat(document.Mounts).Distinct().ToArray();
-        return new RouteServiceEntry
-        {
-            Service = existing.Service,
-            Prefix = existing.Prefix,
-            StripPrefix = existing.StripPrefix,
-            Destination = existing.Destination,
-            Protocols = existing.Protocols,
-            Hosts = existing.Hosts,
-            Mounts = mounts,
-            RequestMicroseconds = existing.RequestMicroseconds,
-            IdleMicroseconds = existing.IdleMicroseconds,
-            MaxRequestBodyBytes = existing.MaxRequestBodyBytes,
-            Policies = existing.Policies,
         };
     }
 
