@@ -117,6 +117,16 @@ instead. Not part of this decision, still open on issue OpenEndpoints-archive#9:
 `AnalysisLevel` `latest-all` and `TreatWarningsAsErrors`, which rule 12 and the AOT rule depend on) and renaming the
 non-public `const` fields that are not yet SCREAMING_SNAKE (rule 11).
 
+## HTTP CRUD, polling, and hub split
+
+Owner ruling (2026-12-29, issue `#3`):
+
+- **HTTP CRUD stays `POST` / `PUT`.** `OpenEndpoints` owns typed HTTP endpoints, `Outcome` error
+  types, and build-time OpenAPI/catalog generation. It does not introduce an HTTP `Upsert` verb.
+- **`Upsert` lives on `OpenTransport.NET` record hubs (`IRecordHub`).**
+- **No polling.** Live updates are pushed over session hubs (`OpenTransport.NET`), never via client
+  polling timers or re-query loops.
+
 ## Sibling repositories
 
 The generator compiles the OpenTransport.NET generator core into itself, and its tests use the
