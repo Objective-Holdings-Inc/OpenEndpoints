@@ -231,6 +231,13 @@ release train of OpenTransport.NET.
   not ignore a credential it was given). The span of an endpoint records the gate's 401 (#58 items 1 to 3).
   The gate is part of the endpoint, so a middleware that answers first (the host's authorization: 403 for too
   few roles) answers before it; `docs/rest-authentication.md` says so.
+- Breaking (hardening): an anonymous endpoint that receives an `Authorization` header on a host with no
+  authentication scheme, or with schemes but no default authentication scheme, now fails closed with 401
+  `unauthenticated` (`WWW-Authenticate: Bearer`, `Cache-Control: no-store`) instead of allowing the request
+  through anonymously (OT-SES-830: a server does not ignore a credential it was given); requests without an
+  `Authorization` header still succeed (#58). Every response started by the endpoint for a request carrying
+  `Authorization` carries `Cache-Control: no-store` (OT-SES-833), except Kestrel's bare 500 after an
+  unhandled exception, which does not invoke `HttpResponse.OnStarting`.
 - The endpoint span and the duration measurement of an exception that escapes the handler carry the
   error and `error.type` instead of a status 200 (#19 item 5); a generated handler refuses a request
   body whose read the reader reports as canceled instead of decoding the partial body, and the memory held per body is

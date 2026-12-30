@@ -11,15 +11,20 @@ using Microsoft.Net.Http.Headers;
 namespace OpenEndpoints.Runtime;
 
 /// <summary>
-/// OT-SES-830 on every REST endpoint: only a request with no <c>Authorization</c> header is
-/// anonymous, a header that is present is judged. The gate answers 401 <c>unauthenticated</c>
-/// with <c>WWW-Authenticate: Bearer</c> for a header that is not the one accepted form (a single
+/// OT-SES-830 and OT-SES-833 on every REST endpoint: only a request with no <c>Authorization</c>
+/// header is anonymous, a header that is present is judged, and every endpoint response started
+/// for a request carrying <c>Authorization</c> carries <c>Cache-Control: no-store</c> (except
+/// Kestrel's bare 500 after an unhandled exception, which does not invoke
+/// <c>HttpResponse.OnStarting</c>). The gate answers
+/// 401 <c>unauthenticated</c> with <c>WWW-Authenticate: Bearer</c> and
+/// <c>Cache-Control: no-store</c> for a header that is not the one accepted form (a single
 /// field, <c>Bearer</c>, one space, a non-empty b64token). On an endpoint that allows anonymous
 /// callers it also answers 401 when the host's default authentication scheme did not succeed for
 /// a header of that form: a failure, and "no result", because a server does not ignore a
 /// credential it was given. The token is never validated here: that stays the host's handler. A
-/// host with no authentication scheme or no default one has nothing to ask, so a well-formed
-/// header reaches the endpoint. An endpoint with roles leaves the token to the host's challenge.
+/// host with no authentication scheme or no default one fails closed with 401 on an anonymous
+/// endpoint because a server does not ignore a credential it was given. An endpoint with roles
+/// leaves the token to the host's challenge.
 /// </summary>
 internal static class CredentialGate
 {
@@ -46,17 +51,27 @@ internal static class CredentialGate
         bool anonymous
     )
     {
-        if (
-            context.Request.Headers.TryGetValue(HeaderNames.Authorization, out var values)
-            && (!IsBearerForm(values) || (anonymous && await IsNotAuthenticatedAsync(context)))
-        )
+        if (context.Request.Headers.TryGetValue(HeaderNames.Authorization, out var values))
         {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            context.Response.Headers.WWWAuthenticate = "Bearer";
-            context.Response.ContentType = "application/problem+json";
-            context.Response.ContentLength = Problem.Length;
-            await context.Response.BodyWriter.WriteAsync(Problem, context.RequestAborted);
-            return;
+            context.Response.OnStarting(
+                static state =>
+                {
+                    ((HttpResponse)state).Headers.CacheControl = "no-store";
+                    return Task.CompletedTask;
+                },
+                context.Response
+            );
+
+            if (!IsBearerForm(values) || (anonymous && await IsNotAuthenticatedAsync(context)))
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                context.Response.Headers.WWWAuthenticate = "Bearer";
+                context.Response.Headers.CacheControl = "no-store";
+                context.Response.ContentType = "application/problem+json";
+                context.Response.ContentLength = Problem.Length;
+                await context.Response.BodyWriter.WriteAsync(Problem, context.RequestAborted);
+                return;
+            }
         }
 
         await inner(context);
@@ -110,7 +125,7 @@ internal static class CredentialGate
         var schemes = context.RequestServices.GetService<IAuthenticationSchemeProvider>();
         if (schemes is null || await schemes.GetDefaultAuthenticateSchemeAsync() is not { } scheme)
         {
-            return false;
+            return true;
         }
 
         return !(await context.AuthenticateAsync(scheme.Name)).Succeeded;

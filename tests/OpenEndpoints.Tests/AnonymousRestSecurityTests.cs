@@ -87,13 +87,51 @@ public sealed class AnonymousRestSecurityTests
         using var gated = await client.GetAsync("/gated", cancellationToken);
 
         await Assert.That(anonymous.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(anonymous.Headers.CacheControl?.NoStore).IsTrue();
         await Assert.That(gated.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(gated.Headers.CacheControl?.NoStore).IsTrue();
+    }
+
+    [Test]
+    public async Task An_authenticated_problem_response_carries_CacheControl_no_store(
+        CancellationToken cancellationToken = default
+    )
+    {
+        await using var app = await StartAsync(
+            static authentication =>
+            {
+                authentication.Services.Configure<AuthenticationOptions>(static options =>
+                    options.DefaultScheme = SCHEME
+                );
+                authentication.AddScheme<AuthenticationSchemeOptions, GoodTokenHandler>(
+                    SCHEME,
+                    null
+                );
+            },
+            static app => ProblemEndpoint.Register(app),
+            cancellationToken
+        );
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/problem");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "good");
+
+        using var problem = await client.SendAsync(request, cancellationToken);
+        using var unauthenticated = await client.GetAsync("/anonymous", cancellationToken);
+
+        await Assert
+            .That((int)problem.StatusCode)
+            .IsEqualTo(StatusCodes.Status422UnprocessableEntity);
+        await Assert.That(problem.Headers.CacheControl?.NoStore).IsTrue();
+        await Assert.That(unauthenticated.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(unauthenticated.Headers.CacheControl?.NoStore ?? false).IsFalse();
     }
 
     // OT-SES-830: a header that is present is judged on an anonymous operation too. These cases run
-    // on a host with no authentication scheme, so only the form check can refuse them.
+    // with AcceptAnyHeaderHandler, which accepts any Authorization header, so only the form check
+    // can refuse them.
     [Test]
     [Arguments("Basic Zm9vOmJhcg==")]
+    [Arguments("Digest username=\"x\"")]
     [Arguments("Bearer")]
     [Arguments("")]
     [Arguments("bearer good")]
@@ -108,7 +146,7 @@ public sealed class AnonymousRestSecurityTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await StartAsync(authenticate: null, null, cancellationToken);
+        await using var app = await StartAsync<AcceptAnyHeaderHandler>(cancellationToken);
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
         using var request = new HttpRequestMessage(HttpMethod.Get, "/anonymous");
         request.Headers.TryAddWithoutValidation("Authorization", header);
@@ -123,7 +161,7 @@ public sealed class AnonymousRestSecurityTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await StartAsync(authenticate: null, null, cancellationToken);
+        await using var app = await StartAsync<AcceptAnyHeaderHandler>(cancellationToken);
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
         using var request = new HttpRequestMessage(HttpMethod.Get, "/anonymous");
         request.Headers.TryAddWithoutValidation("Authorization", ["Bearer good", "Bearer good"]);
@@ -162,7 +200,7 @@ public sealed class AnonymousRestSecurityTests
         CancellationToken cancellationToken = default
     )
     {
-        await using var app = await StartAsync(authenticate: null, null, cancellationToken);
+        await using var app = await StartAsync<AcceptAnyHeaderHandler>(cancellationToken);
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
         using var request = new HttpRequestMessage(HttpMethod.Get, "/anonymous");
         request.Headers.TryAddWithoutValidation("Authorization", header);
@@ -170,6 +208,7 @@ public sealed class AnonymousRestSecurityTests
         using var response = await client.SendAsync(request, cancellationToken);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(response.Headers.CacheControl?.NoStore).IsTrue();
     }
 
     // The form is right and the host's handler refuses the token: its failure is the 401.
@@ -234,10 +273,10 @@ public sealed class AnonymousRestSecurityTests
         await Assert.That(anonymous.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
 
-    // Two schemes and no default: the host has named no scheme to ask, so a header of the accepted
-    // form reaches the anonymous operation (docs/rest-authentication.md names this as the host's duty).
+    // Two schemes and no default: the host cannot validate the credential, so the anonymous
+    // endpoint fails closed with 401 (OT-SES-830: a server does not ignore a credential it was given).
     [Test]
-    public async Task A_host_with_schemes_and_no_default_has_nothing_to_ask(
+    public async Task A_host_with_schemes_and_no_default_is_401_on_the_anonymous_operation(
         CancellationToken cancellationToken = default
     )
     {
@@ -261,8 +300,29 @@ public sealed class AnonymousRestSecurityTests
         request.Headers.TryAddWithoutValidation("Authorization", "Bearer anything");
 
         using var response = await client.SendAsync(request, cancellationToken);
+        using var anonymous = await client.GetAsync("/anonymous", cancellationToken);
 
-        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await AssertUnauthenticated(response, cancellationToken);
+        await Assert.That(anonymous.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    // No authentication scheme at all: a credential on an anonymous endpoint cannot be validated,
+    // so it fails closed with 401 while an unauthenticated call still succeeds.
+    [Test]
+    public async Task A_host_with_no_authentication_scheme_is_401_on_the_anonymous_operation(
+        CancellationToken cancellationToken = default
+    )
+    {
+        await using var app = await StartAsync(authenticate: null, null, cancellationToken);
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/anonymous");
+        request.Headers.TryAddWithoutValidation("Authorization", "Bearer good");
+
+        using var response = await client.SendAsync(request, cancellationToken);
+        using var anonymous = await client.GetAsync("/anonymous", cancellationToken);
+
+        await AssertUnauthenticated(response, cancellationToken);
+        await Assert.That(anonymous.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
 
     // OT-SES-830 judges a header on every operation. Stock bearer middleware accepts `bearer x` and
@@ -271,6 +331,7 @@ public sealed class AnonymousRestSecurityTests
     [Arguments("bearer good")]
     [Arguments("Bearer  good")]
     [Arguments("Basic Zm9vOmJhcg==")]
+    [Arguments("Digest username=\"x\"")]
     [Arguments("Bearer good, Bearer other")]
     public async Task A_header_that_is_not_the_accepted_form_is_401_on_an_operation_with_roles(
         string header,
@@ -355,6 +416,7 @@ public sealed class AnonymousRestSecurityTests
         await Assert
             .That(response.Headers.WwwAuthenticate.Select(static h => h.ToString()))
             .IsEquivalentTo(new[] { "Bearer" });
+        await Assert.That(response.Headers.CacheControl?.NoStore).IsTrue();
         await Assert
             .That(response.Content.Headers.ContentType?.MediaType)
             .IsEqualTo("application/problem+json");
@@ -417,6 +479,7 @@ public sealed class AnonymousRestSecurityTests
         builder.Services.AddOpenEndpointsCore();
         builder.Services.AddScoped<AnonymousEndpoint>();
         builder.Services.AddScoped<GatedEndpoint>();
+        builder.Services.AddScoped<ProblemEndpoint>();
 
         var app = builder.Build();
         if (authenticate is not null)
@@ -473,6 +536,25 @@ file sealed class GeneratedAnonymousEndpoint
     public override ValueTask<EndpointResult<Pong>> HandleAsync(
         CancellationToken cancellationToken
     ) => ValueTask.FromResult<EndpointResult<Pong>>(new Pong { Name = "generated" });
+}
+
+file sealed class ProblemEndpoint : ResponseEndpoint<ProblemEndpoint, Pong>, IEndpoint
+{
+    public static string Pattern => "/problem";
+    public static EndpointMethods Method => EndpointMethods.Get;
+    public static string Name => nameof(ProblemEndpoint);
+    public static string DisplayName => "Problem";
+    public static string Description => "Always returns 422.";
+    public static IReadOnlyCollection<HttpStatusCode> Problems =>
+        [HttpStatusCode.UnprocessableEntity];
+    public static IReadOnlyCollection<Enum>? Roles => null;
+
+    public override ValueTask<EndpointResult<Pong>> HandleAsync(
+        CancellationToken cancellationToken
+    ) =>
+        ValueTask.FromResult<EndpointResult<Pong>>(
+            new OpenEndpoints.Abstractions.UnprocessableEntity("bad")
+        );
 }
 
 file sealed class GatedEndpoint : ResponseEndpoint<GatedEndpoint, Pong>, IEndpoint

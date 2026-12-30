@@ -62,10 +62,11 @@ handler binds or reads anything and answers 401 `unauthenticated` (`application/
 What stays the host's: validating the token. The gate asks the default authenticate scheme once more
 (the handler of a request keeps its result, so a bearer handler does not validate twice), only when a
 header is present on an anonymous endpoint. A host with no authentication scheme at all, or with
-schemes but no default one, has nothing to ask, so a well-formed header reaches the endpoint there and
-the credential is ignored. The default authenticate scheme of a host that serves anonymous operations
-has to be its bearer scheme. An endpoint with roles leaves the token, and a refused one, to the host's
-challenge (`AnonymousRestSecurityTests`).
+schemes but no default one, cannot validate the credential, so the gate fails closed and answers 401
+`unauthenticated` (`WWW-Authenticate: Bearer`, `Cache-Control: no-store`) on an anonymous endpoint —
+a server does not ignore a credential it was given (OT-SES-830). The default authenticate scheme of a
+host that serves anonymous operations has to be its bearer scheme. An endpoint with roles leaves the
+token, and a refused one, to the host's challenge (`AnonymousRestSecurityTests`).
 
 The gate is part of the endpoint, so whatever answers before the endpoint answers before the gate
 judges the credentials, where OT-SES-803 judges them before the roles and the body. The two that matter
@@ -73,4 +74,9 @@ here are the host's authorization middleware (a request to an endpoint with role
 the spec refuses and too few roles is answered 403, not 401) and anything the host puts in front of the
 endpoint (a rate limiter's 429, a cache that serves a stored answer for a request with an `Authorization`
 header). A host that wants the spec's order places its own credential check ahead of `UseAuthorization`.
-The 401 the gate writes carries no `Cache-Control: no-store`.
+Every response started by the endpoint for a request carrying an `Authorization` header (200
+responses, problem responses, and the gate's 401) carries `Cache-Control: no-store` (OT-SES-833),
+except Kestrel's bare 500 after an unhandled exception, which does not invoke
+`HttpResponse.OnStarting`. Responses written before the endpoint runs (the host's own challenge 401,
+forbid 403, or rate-limit 429) never reach the gate, so the host must set `Cache-Control: no-store`
+on them.
