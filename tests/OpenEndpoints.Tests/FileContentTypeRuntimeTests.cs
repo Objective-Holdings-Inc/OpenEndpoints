@@ -14,6 +14,7 @@ using OpenEndpoints.Enums;
 using OpenEndpoints.Extensions;
 using OpenEndpoints.Interfaces;
 using OpenEndpoints.Models;
+using OpenEndpoints.Runtime;
 using OpenEndpoints.StartupExtensions;
 using TUnit.Assertions;
 using TUnit.Core;
@@ -70,9 +71,7 @@ public sealed class FileContentTypeRuntimeTests
         using var client = CreateClient(app);
         using var pdf = await client.GetAsync("/pdf-file", cancellationToken);
         pdf.EnsureSuccessStatusCode();
-        await Assert
-            .That(pdf.Content.Headers.ContentType?.MediaType)
-            .IsEqualTo("application/pdf");
+        await Assert.That(pdf.Content.Headers.ContentType?.MediaType).IsEqualTo("application/pdf");
 
         using var reqPdf = await client.GetAsync(
             "/pdf-request-file?name=invoice",
@@ -84,6 +83,45 @@ public sealed class FileContentTypeRuntimeTests
             .IsEqualTo("application/pdf");
 
         using var overridden = await client.GetAsync("/pdf-override", cancellationToken);
+        overridden.EnsureSuccessStatusCode();
+        await Assert
+            .That(overridden.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("text/plain");
+    }
+
+    [Test]
+    public async Task Generated_file_handler_uses_endpoint_content_type_and_allows_override(
+        CancellationToken cancellationToken = default
+    )
+    {
+        await using var app = await BuildAppAsync(cancellationToken);
+        app.MapGet(
+            "/generated-pdf",
+            async (HttpContext context, PdfFileEndpoint endpoint) =>
+            {
+                var result = await endpoint.HandleAsync(context.RequestAborted);
+                await GeneratedHandlers.WriteFileAsync<PdfFileEndpoint>(context, result);
+            }
+        );
+        app.MapGet(
+            "/generated-pdf-override",
+            async (HttpContext context, PdfOverrideResponseEndpoint endpoint) =>
+            {
+                var result = await endpoint.HandleAsync(context.RequestAborted);
+                await GeneratedHandlers.WriteFileAsync<PdfOverrideResponseEndpoint>(
+                    context,
+                    result
+                );
+            }
+        );
+        await app.StartAsync(cancellationToken);
+
+        using var client = CreateClient(app);
+        using var pdf = await client.GetAsync("/generated-pdf", cancellationToken);
+        pdf.EnsureSuccessStatusCode();
+        await Assert.That(pdf.Content.Headers.ContentType?.MediaType).IsEqualTo("application/pdf");
+
+        using var overridden = await client.GetAsync("/generated-pdf-override", cancellationToken);
         overridden.EnsureSuccessStatusCode();
         await Assert
             .That(overridden.Content.Headers.ContentType?.MediaType)
@@ -110,6 +148,9 @@ public sealed class FileContentTypeRuntimeTests
     [Arguments("/pdf")]
     [Arguments("a/b/c")]
     [Arguments("text/plain; charset=utf-8")]
+    [Arguments("*/*")]
+    [Arguments("application/*")]
+    [Arguments("*/json")]
     public async Task Validate_file_content_type_rejects_invalid_values(string? contentType)
     {
         await Assert

@@ -99,6 +99,9 @@ public sealed class FileContentTypeTests
     [Arguments("\"/pdf\"")]
     [Arguments("\"a/b/c\"")]
     [Arguments("\"text/plain; charset=utf-8\"")]
+    [Arguments("\"*/*\"")]
+    [Arguments("\"application/*\"")]
+    [Arguments("\"*/json\"")]
     [Arguments("null!")]
     public async Task Invalid_content_type_reports_OE0040(string expression)
     {
@@ -108,6 +111,89 @@ public sealed class FileContentTypeTests
         );
         var (_, diagnostics, _) = CompilationHost.Compose(source);
         await Assert.That(diagnostics.Any(static d => d.Id == "OE0040")).IsTrue();
+    }
+
+    [Test]
+    public async Task Non_file_endpoint_with_content_type_member_succeeds_without_OE0040()
+    {
+        var source =
+            Snippets.Usings
+            + "\nusing System.Runtime.Serialization;"
+            + """
+
+                namespace Probe;
+
+                [DataContract]
+                public sealed record PingResponse
+                {
+                    [DataMember]
+                    public required string Value { get; init; }
+                }
+
+                public sealed class Ping : ResponseEndpoint<Ping, PingResponse>, IEndpoint
+                {
+                    public static string Pattern => "/ping";
+                    public static EndpointMethods Method => EndpointMethods.Get;
+                    public static string Name => "Ping";
+                    public static string DisplayName => "Ping";
+                    public static string Description => "Pings.";
+                    public static IReadOnlyCollection<HttpStatusCode> Problems => [];
+                    public static IReadOnlyCollection<Enum>? Roles => null;
+                    public static string ContentType => "application/*";
+                    public override ValueTask<EndpointResult<PingResponse>> HandleAsync(
+                        CancellationToken cancellationToken
+                    ) => throw new NotSupportedException();
+                }
+                """;
+
+        var (json, diagnostics, _) = CompilationHost.Compose(source);
+        await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
+        await OpenApi32ValidationTests.AssertValid(json!);
+    }
+
+    [Test]
+    public async Task Inherited_content_type_from_intermediate_base_is_emitted_and_validated()
+    {
+        var validSource =
+            Snippets.Usings
+            + """
+
+                namespace Probe;
+
+                public abstract class PdfFileEndpointBase<TEndpoint>
+                    : FileResponseEndpoint<TEndpoint>
+                    where TEndpoint : PdfFileEndpointBase<TEndpoint>, IEndpoint
+                {
+                    public static string ContentType => "application/pdf";
+                }
+
+                public sealed class Download : PdfFileEndpointBase<Download>, IEndpoint
+                {
+                    public static string Pattern => "/file";
+                    public static EndpointMethods Method => EndpointMethods.Get;
+                    public static string Name => "Download";
+                    public static string DisplayName => "Download";
+                    public static string Description => "Downloads a file.";
+                    public static IReadOnlyCollection<HttpStatusCode> Problems => [];
+                    public static IReadOnlyCollection<Enum>? Roles => null;
+                    public override ValueTask<EndpointResult<OpenEndpoints.Models.FileResponse>> HandleAsync(
+                        CancellationToken cancellationToken
+                    ) => throw new NotSupportedException();
+                }
+                """;
+
+        var (json, diagnostics, _) = CompilationHost.Compose(validSource);
+        await Assert.That(diagnostics.IsDefaultOrEmpty).IsTrue();
+        await OpenApi32ValidationTests.AssertValid(json!);
+        AssertFileMediaType(json!, "/file", "get", "200", "application/pdf");
+
+        var invalidSource = validSource.Replace(
+            "\"application/pdf\"",
+            "\"application/*\"",
+            StringComparison.Ordinal
+        );
+        var (_, invalidDiagnostics, _) = CompilationHost.Compose(invalidSource);
+        await Assert.That(invalidDiagnostics.Any(static d => d.Id == "OE0040")).IsTrue();
     }
 
     private static Dictionary<string, string> RuntimeProperties()

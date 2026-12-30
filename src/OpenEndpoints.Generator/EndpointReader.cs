@@ -195,12 +195,15 @@ internal static class EndpointReader
             }
         }
 
+        var method = HttpMethodName(methodName);
+        ReadPayload(type, out var request, out var response, out var fileResponse);
+
         var fileContentType = EndpointModel.DEFAULT_FILE_CONTENT_TYPE;
-        if (HasOwnMember(type, "ContentType"))
+        if (fileResponse && FindContentTypeDeclarer(type) is { } contentTypeDeclarer)
         {
             if (
                 !ConstantMetadata.TryString(
-                    type,
+                    contentTypeDeclarer,
                     "ContentType",
                     compilation,
                     out fileContentType,
@@ -225,8 +228,6 @@ internal static class EndpointReader
             return null;
         }
 
-        var method = HttpMethodName(methodName);
-        ReadPayload(type, out var request, out var response, out var fileResponse);
         return new EndpointModel(
             type,
             pattern,
@@ -341,6 +342,31 @@ internal static class EndpointReader
         }
     }
 
+    private static INamedTypeSymbol? FindContentTypeDeclarer(INamedTypeSymbol type)
+    {
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            if (
+                current.SpecialType == SpecialType.System_Object
+                || string.Equals(
+                    current.OriginalDefinition.ToDisplayString(),
+                    EndpointDiscovery.EndpointBase,
+                    StringComparison.Ordinal
+                )
+            )
+            {
+                break;
+            }
+
+            if (HasOwnMember(current, "ContentType"))
+            {
+                return current;
+            }
+        }
+
+        return null;
+    }
+
     private static bool HasOwnMember(INamedTypeSymbol type, string name)
     {
         foreach (var member in type.GetMembers(name))
@@ -410,7 +436,6 @@ internal static class EndpointReader
             or '%'
             or '&'
             or '\''
-            or '*'
             or '+'
             or '-'
             or '.'

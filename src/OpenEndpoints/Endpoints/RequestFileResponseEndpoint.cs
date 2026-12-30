@@ -209,11 +209,7 @@ public abstract partial class RequestFileResponseEndpoint<TEndpoint, TRequest>
             }
         });
 
-        return Results.File(
-            file.Stream,
-            file.ContentType ?? defaultContentType,
-            file.FileName
-        );
+        return Results.File(file.Stream, file.ContentType ?? defaultContentType, file.FileName);
     }
 
     private static partial class Log

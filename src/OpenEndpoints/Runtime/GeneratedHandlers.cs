@@ -492,11 +492,7 @@ public static partial class GeneratedHandlers
                     }
                 });
                 await Results
-                    .File(
-                        file.Stream,
-                        file.ContentType ?? "application/octet-stream",
-                        file.FileName
-                    )
+                    .File(file.Stream, file.ContentType ?? TEndpoint.ContentType, file.FileName)
                     .ExecuteAsync(context);
                 return;
             default:

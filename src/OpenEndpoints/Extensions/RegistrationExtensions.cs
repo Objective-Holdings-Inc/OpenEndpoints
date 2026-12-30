@@ -135,7 +135,6 @@ public static class RegistrationExtensions
             or '%'
             or '&'
             or '\''
-            or '*'
             or '+'
             or '-'
             or '.'
