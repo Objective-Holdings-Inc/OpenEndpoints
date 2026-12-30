@@ -7,7 +7,11 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using OpenEndpoints.Generated;
+using OpenEndpoints.Merge;
+using OpenEndpoints.Merge.Diagnostics;
+using OpenEndpoints.Merge.Documents;
 
 namespace OpenEndpoints.AotSmoke;
 
@@ -148,6 +152,7 @@ internal static class AotSmokeTests
             "/items/{id}",
             static b => Problem(b, "ValidationError", 422, "verbose")
         );
+        CheckCatalogMerge(failures);
         await Check(
             "an integer enum by name is refused: the document says its values",
             Get($"/items/{ItemId}?view=Full"),
@@ -361,5 +366,53 @@ internal static class AotSmokeTests
         }
 
         return null;
+    }
+
+    private static void CheckCatalogMerge(List<string> failures)
+    {
+        var options = new MergeOptions { Title = "AotSmoke", Version = "0.1.0" };
+        var valid = new MergeInput
+        {
+            ServiceId = "smoke",
+            Kind = DocumentKindNames.OpenTransport,
+            Document = JsonNode
+                .Parse(
+                    """
+                    {"format":"1.0","info":{"title":"Smoke","version":"1.0"},"types":[{"name":"Ack","entry":"object","members":[]}],"services":[{"id":"smoke","pattern":"smoke","hubs":[],"operations":[{"name":"Ping","pattern":"ping","shape":"unary","method":"GET","transports":["rest"],"parameters":[],"response":"Ack","problems":[]}]}]}
+                    """
+                )!
+                .AsObject(),
+        };
+        var ok = new MergeEngine(options).Merge([valid]);
+        if (!ok.Succeeded)
+        {
+            failures.Add(
+                $"catalog merge (valid): failed with {string.Join("; ", ok.Report.Diagnostics.Select(static d => $"{d.Code} {d.Message}"))}"
+            );
+        }
+
+        var invalid = new MergeInput
+        {
+            ServiceId = "smoke",
+            Kind = DocumentKindNames.OpenTransport,
+            Document = JsonNode
+                .Parse(
+                    """
+                    {"format":"1.0","info":{"title":"Smoke","version":"1.0"},"types":[{"name":"Item","entry":"object","members":[{"name":"x","type":"Missing","position":0}]}],"services":[]}
+                    """
+                )!
+                .AsObject(),
+        };
+        var refused = new MergeEngine(options).Merge([invalid]);
+        if (
+            refused.Succeeded
+            || !refused.Report.Diagnostics.Any(static d =>
+                d.Code == OemCodes.InvalidCatalog
+                && d.Message.StartsWith("unknown-type:", StringComparison.Ordinal)
+            )
+        )
+        {
+            failures.Add("catalog merge (invalid): expected OEM1120 unknown-type refusal");
+        }
     }
 }

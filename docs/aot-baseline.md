@@ -42,7 +42,7 @@ endpoint. A read that the reader reports as canceled (`ReadResult.IsCanceled`) a
 | `OpenEndpoints` | compatible with annotated remainder | remaining sites A4, A5, A6 |
 | `OpenEndpoints.FluentValidation` | **not compatible** | FluentValidation uses expression trees and reflection (A7). `IsAotCompatible` is false. Implement `IRequestValidator<T>` directly for AOT hosts |
 | `OpenEndpoints.AI` | **not compatible until generated factories** | `AIFunctionFactory.Create` reflects over the delegate (A8). Public surface is annotated `RequiresUnreferencedCode` / `RequiresDynamicCode` |
-| `OpenEndpoints.Merge` | compatible | rewrite on `System.Text.Json.Nodes`; A12–A14 removed |
+| `OpenEndpoints.Merge` | compatible (pending AOT run) | `OpenTransport.Validation` referenced (D4/C7); `OpenEndpoints.AotSmoke` references `OpenEndpoints.Merge` and runs a catalog merge (AOT publish unrun under build hold) |
 | `OpenEndpoints.Generator` | **not compatible** | compiler component (netstandard2.0). Exempt from host AOT; `IsAotCompatible` is false |
 | `OpenEndpoints.Build` | **not compatible** | extract CLI, not a runtime package. `IsAotCompatible` is false |
 

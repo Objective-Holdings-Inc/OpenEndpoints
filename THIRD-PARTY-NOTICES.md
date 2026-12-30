@@ -31,17 +31,36 @@ You may obtain a copy of the License at
 - Test-only package referenced by `tests/OpenEndpoints.Generator.Tests` and
   `tests/OpenEndpoints.Merge.Tests`: `Corvus.Text.Json.Validator` 5.8.14 (depends on
   `Corvus.Text.Json`).
-- The packed tool's exact contents have not yet been inspected during the Ubuntu build hold.
 - Sources: <https://github.com/corvus-dotnet/Corvus.JsonSchema>,
   <https://github.com/corvus-dotnet/Corvus.Regex.Ecma262> and <https://github.com/nodatime/nodatime>
 - Copyright of `Corvus.Text.Json.Validator`, `Corvus.Text.Json` and `Corvus.Regex.Ecma262`: Endjin
   Limited (package metadata: "Copyright (c) Endjin Limited 2023")
-- Copyright of `NodaTime`: its authors (package metadata: Jon Skeet); <https://nodatime.org/>
+- Copyright of `NodaTime`: the Noda Time Authors; <https://nodatime.org/>. Its `NOTICE.txt` (Apache
+  License 2.0, section 4(d)), reproduced verbatim from `OpenTransport/src/THIRD-PARTY-NOTICES.md`:
+
+> This product includes ports of software developed by Joda.org (<http://www.joda.org/>).
+>
+> (Portions of Noda Time were derived from Joda Time 1.6.0; Joda Time 1.6.0 is copyright 2001-2009
+> Stephen Colebourne.)
+
 - Licence of all four packages: Apache License 2.0 (`src/licenses/Apache-2.0.txt`, packed under
   `licenses/`). `Corvus.Text.Json` 5.8.14 carries a `THIRD-PARTY-NOTICES.txt` listing tables under
   the Unicode License V3 and tables derived from regress (MIT or Apache-2.0); those texts are
   copied verbatim into `src/licenses/Corvus.Text.Json-THIRD-PARTY-NOTICES.txt`,
   `src/licenses/Unicode-3.0.txt` and `src/licenses/MIT-regress.txt` and packed under `licenses/`.
+
+## Data embedded in OpenTransport.Validation.dll
+
+- `Schemas/openapi-3.2.schema.json`: official OpenAPI 3.2 JSON Schema at
+  <https://spec.openapis.org/oas/3.2/schema/2025-09-17>, retrieved 2026-12-04. Copyright the
+  OpenAPI Initiative. Apache License 2.0 (`src/licenses/Apache-2.0.txt`, packed under `licenses/`;
+  the licence file appendix names The Linux Foundation).
+- `Spec/free-text-joiners.json` (packed as
+  `OpenTransport.Validation.Spec.free-text-joiners.json`): lists code points of Unicode 17.0.0 (the
+  virama signs: Canonical_Combining_Class 9 of `UnicodeData.txt`; the Joining_Type values of
+  `extracted/DerivedJoiningType.txt`; the Extended_Pictographic values of `emoji/emoji-data.txt`).
+  Copyright (c) 1991-2026 Unicode, Inc. Unicode License V3 (`src/licenses/Unicode-3.0.txt`, packed
+  under `licenses/`).
 
 ## Karpathy guidelines (agent skill)
 

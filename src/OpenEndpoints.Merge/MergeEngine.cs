@@ -390,14 +390,13 @@ public sealed class MergeEngine
                         );
                         if (diagnostics.Count == beforeCatalogCheck)
                         {
-                            var beforeSharedValidator = diagnostics.Count;
                             OpenTransportDocumentKind.ValidateWithSharedValidator(
                                 (JsonObject)JsonTree.Clone(result.Catalog)!,
                                 serviceId,
                                 clampedMaxDepth,
                                 diagnostics
                             );
-                            NormalizeDiagnosticsRange(diagnostics, beforeSharedValidator);
+                            NormalizeDiagnosticsRange(diagnostics, beforeCatalogCheck);
                         }
                     }
                 }

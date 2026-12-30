@@ -879,22 +879,7 @@ public sealed class CatalogRefusalTests
         );
 
         var diagnostics = new List<MergeDiagnostic>();
-        CatalogMerger.Merge(
-            [
-                new NormalizedDocument
-                {
-                    ServiceId = "orders",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = catalog,
-                    Destination = "orders",
-                    MountPrefix = "/orders",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-            ],
-            SampleDocuments.Options(),
-            diagnostics
-        );
+        CatalogMerger.Merge([Doc("orders", catalog)], SampleDocuments.Options(), diagnostics);
 
         await Assert.That(diagnostics.Any(static d => d.Code == OemCodes.DuplicateMount)).IsTrue();
     }
@@ -1104,28 +1089,7 @@ public sealed class CatalogRefusalTests
 
         var distinctDiagnostics = new List<MergeDiagnostic>();
         CatalogMerger.Merge(
-            [
-                new NormalizedDocument
-                {
-                    ServiceId = "first",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = first,
-                    Destination = "first",
-                    MountPrefix = "/first",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-                new NormalizedDocument
-                {
-                    ServiceId = "second",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = second,
-                    Destination = "second",
-                    MountPrefix = "/second",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-            ],
+            [Doc("first", first), Doc("second", second)],
             SampleDocuments.Options(),
             distinctDiagnostics
         );
@@ -1137,18 +1101,7 @@ public sealed class CatalogRefusalTests
         manyBraces["services"]![0]!["id"] = "braces";
         var braceDiagnostics = new List<MergeDiagnostic>();
         var linear = CatalogMerger.Merge(
-            [
-                new NormalizedDocument
-                {
-                    ServiceId = "braces",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = manyBraces,
-                    Destination = "braces",
-                    MountPrefix = "/braces",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-            ],
+            [Doc("braces", manyBraces)],
             SampleDocuments.Options(),
             braceDiagnostics
         );
@@ -1225,28 +1178,7 @@ public sealed class CatalogRefusalTests
 
         var diagnostics = new List<MergeDiagnostic>();
         CatalogMerger.Merge(
-            [
-                new NormalizedDocument
-                {
-                    ServiceId = "first",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = first,
-                    Destination = "first",
-                    MountPrefix = "/first",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-                new NormalizedDocument
-                {
-                    ServiceId = "second",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = second,
-                    Destination = "second",
-                    MountPrefix = "/second",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-            ],
+            [Doc("first", first), Doc("second", second)],
             SampleDocuments.Options(),
             diagnostics
         );
@@ -1425,28 +1357,7 @@ public sealed class CatalogRefusalTests
 
         var typeDiagnostics = new List<MergeDiagnostic>();
         CatalogMerger.Merge(
-            [
-                new NormalizedDocument
-                {
-                    ServiceId = "first",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = first,
-                    Destination = "first",
-                    MountPrefix = "/first",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-                new NormalizedDocument
-                {
-                    ServiceId = "second",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = second,
-                    Destination = "second",
-                    MountPrefix = "/second",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-            ],
+            [Doc("first", first), Doc("second", second)],
             SampleDocuments.Options(),
             typeDiagnostics
         );
@@ -1870,22 +1781,7 @@ public sealed class CatalogRefusalTests
         await Assert.That(okDiags.Count).IsEqualTo(0);
 
         var okMergeDiags = new List<MergeDiagnostic>();
-        var okMerged = CatalogMerger.Merge(
-            [
-                new NormalizedDocument
-                {
-                    ServiceId = "orders",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = okCatalog,
-                    Destination = "orders",
-                    MountPrefix = "/orders",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-            ],
-            options,
-            okMergeDiags
-        );
+        var okMerged = CatalogMerger.Merge([Doc("orders", okCatalog)], options, okMergeDiags);
         await Assert.That(okMerged).IsNotNull();
         await Assert.That(okMergeDiags.Count).IsEqualTo(0);
 
@@ -1983,28 +1879,7 @@ public sealed class CatalogRefusalTests
 
         var slashConflictDiags = new List<MergeDiagnostic>();
         CatalogMerger.Merge(
-            [
-                new NormalizedDocument
-                {
-                    ServiceId = "svc-a",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = trailingSvc,
-                    Destination = "svc-a",
-                    MountPrefix = "/svc-a",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-                new NormalizedDocument
-                {
-                    ServiceId = "svc-b",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = leadingOp,
-                    Destination = "svc-b",
-                    MountPrefix = "/svc-b",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-            ],
+            [Doc("svc-a", trailingSvc), Doc("svc-b", leadingOp)],
             SampleDocuments.Options(),
             slashConflictDiags
         );
@@ -2014,28 +1889,7 @@ public sealed class CatalogRefusalTests
 
         var slashDistinctDiags = new List<MergeDiagnostic>();
         CatalogMerger.Merge(
-            [
-                new NormalizedDocument
-                {
-                    ServiceId = "svc-a",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = trailingSvc,
-                    Destination = "svc-a",
-                    MountPrefix = "/svc-a",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-                new NormalizedDocument
-                {
-                    ServiceId = "svc-c",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = plain,
-                    Destination = "svc-c",
-                    MountPrefix = "/svc-c",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-            ],
+            [Doc("svc-a", trailingSvc), Doc("svc-c", plain)],
             SampleDocuments.Options(),
             slashDistinctDiags
         );
@@ -2050,28 +1904,7 @@ public sealed class CatalogRefusalTests
         doubleLeadingOp["services"]![0]!["id"] = "svc-dbl";
         var rootSlashDiags = new List<MergeDiagnostic>();
         CatalogMerger.Merge(
-            [
-                new NormalizedDocument
-                {
-                    ServiceId = "svc-root",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = rootSlashSvc,
-                    Destination = "svc-root",
-                    MountPrefix = "/svc-root",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-                new NormalizedDocument
-                {
-                    ServiceId = "svc-dbl",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = doubleLeadingOp,
-                    Destination = "svc-dbl",
-                    MountPrefix = "/svc-dbl",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-            ],
+            [Doc("svc-root", rootSlashSvc), Doc("svc-dbl", doubleLeadingOp)],
             SampleDocuments.Options(),
             rootSlashDiags
         );
@@ -2114,16 +1947,7 @@ public sealed class CatalogRefusalTests
                 ["operations"] = ops,
             }
         );
-        var bigDoc = new NormalizedDocument
-        {
-            ServiceId = "big",
-            Kind = DocumentKindNames.OpenTransport,
-            Catalog = bigCatalog,
-            Destination = "big",
-            MountPrefix = "/big",
-            Mounts = [],
-            Diagnostics = [],
-        };
+        var bigDoc = Doc("big", bigCatalog);
         var bigDiags = new List<MergeDiagnostic>();
 
         var beforeBytes = GC.GetAllocatedBytesForCurrentThread();
@@ -2236,38 +2060,7 @@ public sealed class CatalogRefusalTests
         var conflictDiags = new List<MergeDiagnostic>();
         var beforeBytes = GC.GetAllocatedBytesForCurrentThread();
         CatalogMerger.Merge(
-            [
-                new NormalizedDocument
-                {
-                    ServiceId = "a",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = catalogA,
-                    Destination = "a",
-                    MountPrefix = "/a",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-                new NormalizedDocument
-                {
-                    ServiceId = "b",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = catalogB,
-                    Destination = "b",
-                    MountPrefix = "/b",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-                new NormalizedDocument
-                {
-                    ServiceId = "c",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = catalogC,
-                    Destination = "c",
-                    MountPrefix = "/c",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-            ],
+            [Doc("a", catalogA), Doc("b", catalogB), Doc("c", catalogC)],
             SampleDocuments.Options(),
             conflictDiags
         );
@@ -2324,22 +2117,7 @@ public sealed class CatalogRefusalTests
         catalog["types"] = types;
 
         var caseDiags = new List<MergeDiagnostic>();
-        CatalogMerger.Merge(
-            [
-                new NormalizedDocument
-                {
-                    ServiceId = "orders",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = catalog,
-                    Destination = "orders",
-                    MountPrefix = "/orders",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-            ],
-            SampleDocuments.Options(),
-            caseDiags
-        );
+        CatalogMerger.Merge([Doc("orders", catalog)], SampleDocuments.Options(), caseDiags);
 
         var caseConflicts = caseDiags.Where(static d => d.Code == OemCodes.IdGrammar).ToArray();
         await Assert.That(caseConflicts.Length).IsEqualTo(101);
@@ -2527,28 +2305,7 @@ public sealed class CatalogRefusalTests
         emptyThenSlash["services"]![0]!["id"] = "svc-es";
         var slashEmptyDiags = new List<MergeDiagnostic>();
         CatalogMerger.Merge(
-            [
-                new NormalizedDocument
-                {
-                    ServiceId = "svc-se",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = slashThenEmpty,
-                    Destination = "svc-se",
-                    MountPrefix = "/svc-se",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-                new NormalizedDocument
-                {
-                    ServiceId = "svc-es",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = emptyThenSlash,
-                    Destination = "svc-es",
-                    MountPrefix = "/svc-es",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-            ],
+            [Doc("svc-se", slashThenEmpty), Doc("svc-es", emptyThenSlash)],
             SampleDocuments.Options(),
             slashEmptyDiags
         );
@@ -2583,18 +2340,7 @@ public sealed class CatalogRefusalTests
 
         var beforeBytes = GC.GetAllocatedBytesForCurrentThread();
         var mergedSlash = CatalogMerger.Merge(
-            [
-                new NormalizedDocument
-                {
-                    ServiceId = "slash-svc",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = slashCatalog,
-                    Destination = "slash-svc",
-                    MountPrefix = "/slash-svc",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-            ],
+            [Doc("slash-svc", slashCatalog)],
             SampleDocuments.Options(),
             slashDiags
         );
@@ -2668,18 +2414,7 @@ public sealed class CatalogRefusalTests
         };
         var dupMountDiags = new List<MergeDiagnostic>();
         CatalogMerger.Merge(
-            [
-                new NormalizedDocument
-                {
-                    ServiceId = "orders",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = dupMountCatalog,
-                    Destination = "orders",
-                    MountPrefix = "/orders",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-            ],
+            [Doc("orders", dupMountCatalog)],
             SampleDocuments.Options(),
             dupMountDiags
         );
@@ -2885,28 +2620,7 @@ public sealed class CatalogRefusalTests
 
         var order1Diags = new List<MergeDiagnostic>();
         CatalogMerger.Merge(
-            [
-                new NormalizedDocument
-                {
-                    ServiceId = "svc-trailing",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = trailingA,
-                    Destination = "svc-trailing",
-                    MountPrefix = "/svc-trailing",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-                new NormalizedDocument
-                {
-                    ServiceId = "svc-plain",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = plainA,
-                    Destination = "svc-plain",
-                    MountPrefix = "/svc-plain",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-            ],
+            [Doc("svc-trailing", trailingA), Doc("svc-plain", plainA)],
             SampleDocuments.Options(),
             order1Diags
         );
@@ -2914,28 +2628,7 @@ public sealed class CatalogRefusalTests
 
         var order2Diags = new List<MergeDiagnostic>();
         CatalogMerger.Merge(
-            [
-                new NormalizedDocument
-                {
-                    ServiceId = "svc-plain",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = plainA,
-                    Destination = "svc-plain",
-                    MountPrefix = "/svc-plain",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-                new NormalizedDocument
-                {
-                    ServiceId = "svc-trailing",
-                    Kind = DocumentKindNames.OpenTransport,
-                    Catalog = trailingA,
-                    Destination = "svc-trailing",
-                    MountPrefix = "/svc-trailing",
-                    Mounts = [],
-                    Diagnostics = [],
-                },
-            ],
+            [Doc("svc-plain", plainA), Doc("svc-trailing", trailingA)],
             SampleDocuments.Options(),
             order2Diags
         );
@@ -3030,6 +2723,18 @@ public sealed class CatalogRefusalTests
 
     // One service with no operations, so the catalog is valid for the merge unless a test spoils
     // one member.
+    private static NormalizedDocument Doc(string serviceId, JsonObject catalog) =>
+        new()
+        {
+            ServiceId = serviceId,
+            Kind = DocumentKindNames.OpenTransport,
+            Catalog = catalog,
+            Destination = serviceId,
+            MountPrefix = "/" + serviceId,
+            Mounts = [],
+            Diagnostics = [],
+        };
+
     private static JsonObject Catalog(string service, string? mount)
     {
         var entry = new JsonObject
@@ -3328,6 +3033,61 @@ public sealed class CatalogRefusalTests
         await Assert
             .That(result.Report.Diagnostics.Count(static d => d.Code == OemCodes.DuplicateMount))
             .IsEqualTo(101);
+    }
+
+    [Test]
+    public async Task Custom_kind_catalog_with_only_validator_errors_is_refused_with_escaped_location()
+    {
+        var engine = new MergeEngine(
+            SampleDocuments.Options(),
+            extraKinds: [new BareCatalogKind()]
+        );
+
+        var unknownType = engine.Merge([
+            new MergeInput
+            {
+                ServiceId = "plug",
+                Kind = BareCatalogKind.Name,
+                Document = JsonNode
+                    .Parse(
+                        """
+                        {"format":"1.0","info":{"title":"Plug","version":"1.0"},"types":[{"name":"Item","entry":"object","members":[{"name":"x","type":"Missing","position":0}]}],"services":[]}
+                        """
+                    )!
+                    .AsObject(),
+            },
+        ]);
+        await Assert.That(unknownType.Succeeded).IsFalse();
+        var typeRefusal = unknownType.Report.Diagnostics.Single(static d =>
+            d.Code == OemCodes.InvalidCatalog
+        );
+        await Assert.That(typeRefusal.Location).IsEqualTo("/types/0/members/0/type");
+        await Assert
+            .That(typeRefusal.Message.StartsWith("unknown-type:", StringComparison.Ordinal))
+            .IsTrue();
+
+        var controlKey = engine.Merge([
+            new MergeInput
+            {
+                ServiceId = "plug",
+                Kind = BareCatalogKind.Name,
+                Document = JsonNode
+                    .Parse(
+                        """
+                        {"format":"1.0","info":{"title":"Plug","version":"1.0","a\nb\u202Ec":1},"types":[],"services":[]}
+                        """
+                    )!
+                    .AsObject(),
+            },
+        ]);
+        await Assert.That(controlKey.Succeeded).IsFalse();
+        var keyRefusal = controlKey.Report.Diagnostics.Single(static d =>
+            d.Code == OemCodes.InvalidCatalog
+        );
+        await Assert.That(keyRefusal.Location.Contains('\n', StringComparison.Ordinal)).IsFalse();
+        await Assert
+            .That(keyRefusal.Location.Contains('\u202E', StringComparison.Ordinal))
+            .IsFalse();
     }
 }
 

@@ -25,6 +25,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/OpenEndpoints/OpenEndpoints.csproj" />
+    <ProjectReference Include="../../src/OpenEndpoints.Merge/OpenEndpoints.Merge.csproj" />
     <ProjectReference
       Include="../../src/OpenEndpoints.Generator/OpenEndpoints.Generator.csproj"
       OutputItemType="Analyzer"

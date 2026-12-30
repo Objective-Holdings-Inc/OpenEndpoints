@@ -48,6 +48,46 @@ public sealed class MergeToolPackageTests
             await Assert
                 .That(command.Attribute("EntryPoint")!.Value)
                 .IsEqualTo("openendpoints-merge.dll");
+
+            var entryNames = archive.Entries.Select(static e => e.FullName).ToArray();
+            foreach (
+                var required in new[]
+                {
+                    "THIRD-PARTY-NOTICES.md",
+                    "licenses/Apache-2.0.txt",
+                    "licenses/Corvus.Text.Json-THIRD-PARTY-NOTICES.txt",
+                    "licenses/MIT-regress.txt",
+                    "licenses/Unicode-3.0.txt",
+                }
+            )
+            {
+                await Assert
+                    .That(
+                        entryNames.Any(name =>
+                            string.Equals(name, required, StringComparison.Ordinal)
+                        )
+                    )
+                    .IsTrue();
+            }
+
+            foreach (
+                var assembly in new[]
+                {
+                    "/OpenTransport.Validation.dll",
+                    "/Corvus.Text.Json.dll",
+                    "/Corvus.Regex.Ecma262.dll",
+                    "/NodaTime.dll",
+                }
+            )
+            {
+                await Assert
+                    .That(
+                        entryNames.Any(name =>
+                            name.EndsWith(assembly, StringComparison.OrdinalIgnoreCase)
+                        )
+                    )
+                    .IsTrue();
+            }
         }
         finally
         {

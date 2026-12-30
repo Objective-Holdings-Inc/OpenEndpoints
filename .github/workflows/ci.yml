@@ -12,10 +12,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 # The generator compiles the OpenTransport.NET generator core; the runtime references OpenTransport.Serialization
-# as an exact local package packed from the checked-out OpenTransport.NET before build; the tests read the
-# OpenTransport spec repository. Both siblings are checked out beside this repository at the commits pinned in
-# the repository variables OPENTRANSPORT_SPEC_REF and OPENTRANSPORT_NET_REF (never a branch), and found through
-# OPENTRANSPORT_SPEC and OPENTRANSPORT_NET.
+# and OpenEndpoints.Merge references OpenTransport.Validation (with OpenTransport.Validation.Testing in generator
+# tests) as exact local packages packed from the checked-out OpenTransport.NET and OpenTransport repos before build;
+# the tests also read conformance fixtures from OpenTransport. Both siblings are checked out beside this repository
+# at the commits pinned in the repository variables OPENTRANSPORT_SPEC_REF and OPENTRANSPORT_NET_REF (never a branch),
+# and found through OPENTRANSPORT_SPEC and OPENTRANSPORT_NET.
 env:
   OPENTRANSPORT_SPEC: ${{ github.workspace }}/OpenTransport
   OPENTRANSPORT_NET: ${{ github.workspace }}/OpenTransport.NET

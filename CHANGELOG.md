@@ -5,10 +5,6 @@ release train of OpenTransport.NET.
 
 ## Unreleased
 
-### Added
-
-- `OpenEndpoints.Merge` runs `OpenTransport.Validation` on every catalog source (including custom document kinds), capping diagnostic pointers at 256 characters (`DESIGN-LOCK.md` D4 amended 2026-12-29 for OpenEndpoints#30). Also packs `OpenTransport.Validation` in `.github/workflows/ci.yml`.
-
 ### Changed (license)
 
 - The repository is licensed under the Objective Holdings Source-Available License 1.0 (`LICENSE.md`); it replaces the
@@ -19,6 +15,7 @@ release train of OpenTransport.NET.
 
 ### Added
 
+- `OpenEndpoints.Merge` runs `OpenTransport.Validation` on every catalog source (including custom document kinds), capping diagnostic pointers at 256 characters (`DESIGN-LOCK.md` D4 amended 2026-12-29, `C7`, for OpenEndpoints#30). **Breaking:** catalogs that previously merged are now refused if `OpenTransport.Validation` reports errors; a mount equal to an operation path in the same source is now `OEM1120` (`duplicate-mount:`) instead of `OEM1119`. Adds transitive runtime dependencies `Corvus.Text.Json`, `Corvus.Regex.Ecma262` and `NodaTime`, and packs `THIRD-PARTY-NOTICES.md` and `licenses/*.txt` in `OpenEndpoints.Merge` and `OpenEndpoints.Merge.Tool`. Also packs `OpenTransport.Validation` and `OpenTransport.Validation.Testing` in `.github/workflows/ci.yml`.
 - `OpenEndpoints.Merge` validates format `1.1` `file-download` and `file-upload` catalog operations (OT-CAT-065..069, design lock D22, `OEM1120`) and refuses file shapes / `file` keys in format `1.0` or non-file shapes (OpenEndpoints#87).
 - `OpenEndpoints.Merge` accepts catalog format `1.1` explicit type namespaces (OT-CAT-097): requires valid `namespace` (<= 256 chars) and dot-free `name` in format `1.1`, refuses `namespace` in format `1.0`, rejects mixed formats across fragments (`OEM1106`), merges identical `(namespace, name)` types ordered ascending by namespace then name, checks namespace prefix / same-namespace name / type-vs-namespace / cross-fragment `parameter-shadows-type` collisions (`OEM1109`), and links OpenAPI component schemas by qualified name in `EntityLinker` (OpenEndpoints#86).
 - `samples/Sample.Connectors`, a sample catalog producer (format 1.0: one service, one hub, one `duplex`
