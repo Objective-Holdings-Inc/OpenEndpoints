@@ -90,31 +90,23 @@ public static class WireGenerator
 
         var entries = new List<NameResolver.Entry>();
         entries.AddRange(
-            walker.Objects.Select(o => new NameResolver.Entry(
-                o.Identity,
-                o.CodecName,
-                name => o.CodecName = name
+            walker.Objects.Select(o => new NameResolver.Entry(o.Identity, o.CodecName, name =>
+                o.CodecName = name
             ))
         );
         entries.AddRange(
-            walker.Unions.Select(u => new NameResolver.Entry(
-                u.Identity,
-                u.CodecName,
-                name => u.CodecName = name
+            walker.Unions.Select(u => new NameResolver.Entry(u.Identity, u.CodecName, name =>
+                u.CodecName = name
             ))
         );
         entries.AddRange(
-            walker.Enums.Select(e => new NameResolver.Entry(
-                e.Identity,
-                e.CodecName,
-                name => e.CodecName = name
+            walker.Enums.Select(e => new NameResolver.Entry(e.Identity, e.CodecName, name =>
+                e.CodecName = name
             ))
         );
         entries.AddRange(
-            rootClasses.Select(r => new NameResolver.Entry(
-                r.Key,
-                r.Value.Name,
-                name => r.Value.Name = name
+            rootClasses.Select(r => new NameResolver.Entry(r.Key, r.Value.Name, name =>
+                r.Value.Name = name
             ))
         );
         var clashes = NameResolver.Resolve(entries);
