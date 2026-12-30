@@ -12,7 +12,7 @@ namespace OpenEndpoints.Generator.Serialization;
 /// <summary>
 /// The one walk over the contract types: classifies every type it meets into a slot kind of <c>spec/slots.json</c>,
 /// applies the attribute policy and the immutability rule, ranks the members (OT-WIRE-523), and reports every refusal
-/// as an <c>OTS</c> diagnostic. Objects, unions and enums are cached by symbol, which is also what lets a recursive
+/// as an <c>OES</c> diagnostic. Objects, unions and enums are cached by symbol, which is also what lets a recursive
 /// type terminate.
 /// </summary>
 internal sealed class TypeWalker

@@ -50,3 +50,104 @@ cannot lower or suppress them in an editorconfig or a pragma.
 | OES0026 | invalid-map-key | A map key is not a `string` or `System.Guid` |
 | OES0027 | internal-error | Internal generator failure; nothing emitted |
 | OES0028 | generic-too-deep | A closed generic nests too deeply or exceeds the closure limit |
+
+## Serializer diagnostics
+
+Each `OES` diagnostic links directly to its heading below (`#oes0001`–`#oes0028`). Ids `0005`,
+`0007`, `0009`, and `0021` are retired and never reused.
+
+### OES0001
+
+`contract-missing` — A reachable type has no `[DataContract]`.
+
+### OES0002
+
+`contract-argument` — `[DataContract]` carries an argument.
+
+### OES0003
+
+`member-unmarked` — A public property has neither `[DataMember]` nor `[IgnoreDataMember]`.
+
+### OES0004
+
+`member-name` — `[DataMember(Name = ...)]` is refused.
+
+### OES0006
+
+`member-argument` — `[DataMember]` sets an argument other than `Order`.
+
+### OES0008
+
+`known-type` — A union (`[KnownType]` or abstract contract) is declared wrongly.
+
+### OES0010
+
+`enum-member-value` — `[EnumMember(Value = ...)]` is refused.
+
+### OES0011
+
+`collection-contract` — `[CollectionDataContract]` is refused.
+
+### OES0012
+
+`foreign-attribute` — An attribute of another serializer is refused.
+
+### OES0013
+
+`no-slot` — A type has no wire kind.
+
+### OES0014
+
+`duplicate-type-name` — Two contract types share the same simple name.
+
+### OES0015
+
+`not-sealed` — A contract record is not sealed.
+
+### OES0016
+
+`duplicate-order` — Two members at one inheritance level declare the same `Order`.
+
+### OES0017
+
+`negative-order` — A member declares a negative `Order`.
+
+### OES0018
+
+`duplicate-member-name` — A wire name occurs twice in a hierarchy.
+
+### OES0019
+
+`invalid-member-name` — A wire name does not match `^[a-z][A-Za-z0-9]*$`.
+
+### OES0020
+
+`invalid-case-id` — A union case id does not match `^[a-z][A-Za-z0-9]*$`.
+
+### OES0022
+
+`not-immutable-member` — A contract member is not an init-only property.
+
+### OES0023
+
+`mutable-collection` — A contract uses a mutable collection.
+
+### OES0024
+
+`not-a-record` — A contract type is not a record.
+
+### OES0025
+
+`not-constructible` — A contract cannot be constructed by the generated code.
+
+### OES0026
+
+`invalid-map-key` — A map key is not a `string` or `System.Guid`.
+
+### OES0027
+
+`internal-error` — Internal generator failure; nothing emitted.
+
+### OES0028
+
+`generic-too-deep` — A closed generic nests too deeply or exceeds the closure limit.

@@ -11,6 +11,5 @@
 | `$schema` | `https://json-schema.org/draft/2020-12/schema` |
 | Licence | Apache License 2.0 (OpenAPI Initiative) |
 
-The schema describes OpenAPI v3.2.x documents without Schema Object validation. A later slice
-swaps this harness for the shared OpenTransport validator once that library is merged.
+The schema describes OpenAPI v3.2.x documents without Schema Object validation.
 See `THIRD-PARTY-NOTICES.md`.

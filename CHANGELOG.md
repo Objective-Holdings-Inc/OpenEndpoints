@@ -1,7 +1,6 @@
 # Changelog
 
-All notable changes to this repository. Nothing is published yet; the packages are released by the
-release train of OpenTransport.NET.
+All notable changes to this repository. Nothing is published yet.
 
 ## Unreleased
 

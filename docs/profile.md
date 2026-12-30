@@ -18,7 +18,7 @@ The JSON Schema is `src/OpenEndpoints.Generator/profile.schema.json`.
 | `info.title` / `info.version` | Override MSBuild title and version when set |
 | `info.description` | `info.description` on the document |
 | `servers` | OpenAPI 3.2 servers. Omitted when absent. Never a baked host or port |
-| `genericNaming` | `Underscore` (`Name_Arg_Arg`, default; the only accepted value, OT-CAT-096) |
+| `genericNaming` | `Underscore` (`Name_Arg_Arg`, default; the only accepted value) |
 | `propertyNaming` | `camelCase` (default), `PascalCase`, or `asDeclared` |
 | `dataContract` | When true, types with `[DataContract]` emit only `[DataMember]` properties |
 | `legacyNullableExtension` | Also emit `nullable: true` next to `type: [T, "null"]` |

@@ -104,35 +104,35 @@ public static class OesDiagnostics
     public static readonly DiagnosticDescriptor DuplicateOrder = Create(
         "OES0016",
         "Two members of one level have the same order",
-        "duplicate-order: members {1} of '{0}' declare the same Order {2} at inheritance level {3}; a tie is never broken (OT-WIRE-523)"
+        "duplicate-order: members {1} of '{0}' declare the same Order {2} at inheritance level {3}; a tie is never broken"
     );
 
     /// <summary>A member has a negative order.</summary>
     public static readonly DiagnosticDescriptor NegativeOrder = Create(
         "OES0017",
         "A member has a negative order",
-        "negative-order: member '{1}' of '{0}' declares Order {2}; an order is 0 or more (OT-WIRE-523)"
+        "negative-order: member '{1}' of '{0}' declares Order {2}; an order is 0 or more"
     );
 
     /// <summary>A wire name occurs twice in a chain.</summary>
     public static readonly DiagnosticDescriptor DuplicateMemberName = Create(
         "OES0018",
         "A wire name occurs twice in a hierarchy",
-        "duplicate-member-name: wire name '{1}' occurs twice in the chain of '{0}' ({2}); hiding a base member and names that differ only in the first letter's case are included (OT-WIRE-523)"
+        "duplicate-member-name: wire name '{1}' occurs twice in the chain of '{0}' ({2}); hiding a base member and names that differ only in the first letter's case are included"
     );
 
     /// <summary>A wire name that is not a wire name.</summary>
     public static readonly DiagnosticDescriptor InvalidMemberName = Create(
         "OES0019",
         "A wire name is not valid",
-        "invalid-member-name: wire name '{1}' of '{0}' does not match ^[a-z][A-Za-z0-9]*$ (OT-WIRE-527)"
+        "invalid-member-name: wire name '{1}' of '{0}' does not match ^[a-z][A-Za-z0-9]*$"
     );
 
     /// <summary>A case id that is not a wire name.</summary>
     public static readonly DiagnosticDescriptor InvalidCaseId = Create(
         "OES0020",
         "A union case id is not valid",
-        "invalid-case-id: case id '{1}' of union '{0}' does not match ^[a-z][A-Za-z0-9]*$ (OT-WIRE-527)"
+        "invalid-case-id: case id '{1}' of union '{0}' does not match ^[a-z][A-Za-z0-9]*$"
     );
 
     /// <summary>A data member that is not an init-only property.</summary>
@@ -167,7 +167,7 @@ public static class OesDiagnostics
     public static readonly DiagnosticDescriptor InvalidMapKey = Create(
         "OES0026",
         "A map key is not a string or a uuid",
-        "invalid-map-key: map key '{0}' at {1} is refused; a map key is a string or a uuid, System.Guid (OT-WIRE-514)"
+        "invalid-map-key: map key '{0}' at {1} is refused; a map key is a string or a uuid, System.Guid"
     );
 
     /// <summary>A defect of the generator itself.</summary>

@@ -23,10 +23,7 @@ public static class WireGenerator
     /// <param name="compilation">The compilation the symbols belong to; it decides what generated code may access.</param>
     /// <param name="roots">The types to generate for: contract types, collections of them, enums or scalars.</param>
     /// <returns>One <see cref="RootWalk"/> per distinct root in the order given, the sources (none when an error was reported) and the diagnostics.</returns>
-    public static GenerationResult Generate(
-        Compilation compilation,
-        IEnumerable<ITypeSymbol> roots
-    )
+    public static GenerationResult Generate(Compilation compilation, IEnumerable<ITypeSymbol> roots)
     {
         if (compilation is null)
         {

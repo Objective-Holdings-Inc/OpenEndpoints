@@ -268,38 +268,6 @@ public static class MemberOrdering
         return problems;
     }
 
-    /// <summary>Judges the positions a catalog states for the members it lists against the ranks of those members (OT-WIRE-524).</summary>
-    /// <param name="ranked">The result of <see cref="Rank"/> for the same members.</param>
-    /// <param name="statedPositions">The stated position of each member, in the order the members were given to <see cref="Rank"/>.</param>
-    /// <returns><see langword="true"/> when every stated position equals the rank of its member.</returns>
-    public static bool PositionsAgree(OrderingResult ranked, IReadOnlyList<int> statedPositions)
-    {
-        if (ranked is null)
-        {
-            throw new ArgumentNullException(nameof(ranked));
-        }
-
-        if (statedPositions is null)
-        {
-            throw new ArgumentNullException(nameof(statedPositions));
-        }
-
-        if (statedPositions.Count != ranked.Sequence.Count)
-        {
-            return false;
-        }
-
-        for (var position = 0; position < ranked.Sequence.Count; position++)
-        {
-            if (statedPositions[ranked.Sequence[position]] != position)
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
     /// <summary>Whether <paramref name="name"/> matches <c>^[a-z][A-Za-z0-9]*$</c> (OT-WIRE-527).</summary>
     /// <param name="name">The candidate wire name or case id.</param>
     /// <returns><see langword="true"/> for a valid wire name.</returns>

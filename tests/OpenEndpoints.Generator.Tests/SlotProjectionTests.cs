@@ -131,7 +131,9 @@ public sealed class SlotProjectionTests
             await Assert
                 .That(Same(properties.GetProperty(member), SlotProjection(kind)))
                 .IsTrue()
-                .Because(member + " is the " + kind + " projection of tests/Golden/scalar-schemas.json");
+                .Because(
+                    member + " is the " + kind + " projection of tests/Golden/scalar-schemas.json"
+                );
         }
     }
 
@@ -191,9 +193,7 @@ public sealed class SlotProjectionTests
     {
         var path = Path.Combine(RepoRoot.Path, "tests", "Golden", "scalar-schemas.json");
         using var golden = JsonDocument.Parse(File.ReadAllText(path));
-        if (
-            golden.RootElement.GetProperty("schemas"u8).TryGetProperty(kind, out var schema)
-        )
+        if (golden.RootElement.GetProperty("schemas"u8).TryGetProperty(kind, out var schema))
         {
             return schema.Clone();
         }

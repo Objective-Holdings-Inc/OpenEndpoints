@@ -18,7 +18,7 @@ Hubs (`IHub`, `IHubOperation`, `IRecordHub`) and their `IsAnonymous` marker have
 This library registers no authentication handler and no middleware. The host adds authentication
 (`AddAuthentication`, `UseAuthentication`, `UseAuthorization`) and owns the validation of the token.
 On an anonymous endpoint the library judges the form of the header and honours a failed
-authentication (below). The spec's rule (OT-SES-830) is:
+authentication (below). The rule is:
 
 - No `Authorization` header: the request is anonymous. An anonymous operation is served; any other
   operation answers 401 `unauthenticated` with `WWW-Authenticate: Bearer`. The library supplies the
@@ -58,7 +58,7 @@ host that serves anonymous operations has to be its bearer scheme. An endpoint w
 token, and a refused one, to the host's challenge (`AnonymousRestSecurityTests`).
 
 The gate is part of the endpoint, so whatever answers before the endpoint answers before the gate
-judges the credentials, where OT-SES-803 judges them before the roles and the body. The two that matter
+judges the credentials, before checking roles and the body. The two that matter
 here are the host's authorization middleware (a request to an endpoint with roles that has both a header
 the spec refuses and too few roles is answered 403, not 401) and anything the host puts in front of the
 endpoint (a rate limiter's 429, a cache that serves a stored answer for a request with an `Authorization`

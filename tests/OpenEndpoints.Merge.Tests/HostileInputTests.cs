@@ -2654,7 +2654,7 @@ public sealed class HostileInputTests
     }
 
     // R26 Quality Should #2: Null ServiceId on MergeInput / SourceDocument (across OEM1012, invalid tree,
-    // built-in openapi, built-in opentransport) and null ServiceId / Kind returned by a custom IApiDocumentKind
+    // built-in openapi) and null ServiceId / Kind returned by a custom IApiDocumentKind
     // complete cleanly without throwing ArgumentNullException or NullReferenceException.
     [Test]
     public async Task Round26_null_service_id_and_null_plugin_result_fields_complete_without_throwing()

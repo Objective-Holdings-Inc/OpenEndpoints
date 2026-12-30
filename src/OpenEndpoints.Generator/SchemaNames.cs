@@ -9,8 +9,7 @@ using Microsoft.CodeAnalysis;
 namespace OpenEndpoints.Generator;
 
 /// <summary>
-/// Shared component naming. Closed generics follow the OpenTransport rule <c>Name_Arg_Arg</c>
-/// (OT-CAT-096).
+/// Shared component naming. Closed generics follow the rule <c>Name_Arg_Arg</c>.
 /// </summary>
 internal static class SchemaNames
 {
