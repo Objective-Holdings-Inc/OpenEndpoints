@@ -84,7 +84,7 @@ public static class RegistrationExtensions
         if (contentType is null || !IsValidMediaType(contentType))
         {
             throw new ArgumentException(
-                "File endpoint ContentType must be a valid media type in 'type/subtype' form with no whitespace or control characters.",
+                "File endpoint ContentType must be a valid media type in 'type/subtype' form with no wildcards, whitespace, or control characters.",
                 nameof(contentType)
             );
         }

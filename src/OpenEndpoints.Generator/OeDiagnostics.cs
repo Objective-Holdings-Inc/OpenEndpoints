@@ -147,7 +147,7 @@ internal static class OeDiagnostics
     internal static readonly DiagnosticDescriptor InvalidContentType = Create(
         "OE0040",
         "Endpoint ContentType is not a constant valid media type",
-        "invalid-content-type: '{0}' ContentType must be a constant media type in 'type/subtype' form with no whitespace or control characters"
+        "invalid-content-type: '{0}' ContentType must be a constant media type in 'type/subtype' form with no wildcards, whitespace, or control characters"
     );
 
     internal static readonly DiagnosticDescriptor AnonymousOnPush = Create(
