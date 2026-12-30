@@ -59,7 +59,7 @@ openendpoints-merge --config samples/Sample.Gateway/merge.json --out wwwroot
 
 `OpenEndpoints` pins `OpenTransport.Serialization` (`OPENTRANSPORT_NET` commit
 `54d78aeed80d68ba11e957d8f602b39653840141`) and `OpenTransport.Validation` (`OPENTRANSPORT_SPEC`
-commit `6e02294752766475c5490d1d0fd0b4c97d57b2de`) as exact `PackageReference`s sourced from the
+commit `03b8c53d40ad497347080221f46456309175f362`) as exact `PackageReference`s sourced from the
 local folder `../opentransport-packages-54d78aeed80d` (`nuget.config` maps `OpenTransport`,
 `OpenTransport.*`, `OpenEndpoints`, `OpenEndpoints.*`, `OpenSerializers`, and `OpenSerializers.*`
 exclusively to that source so none of these prefixes can fall through to `nuget.org`). Populate it
@@ -67,7 +67,7 @@ locally with `dotnet Scripts/PackAll.cs` from `OpenTransport.NET` at commit
 `54d78aeed80d68ba11e957d8f602b39653840141` (with `OPENTRANSPORT_QUIC` and `OPENTRANSPORT_SPEC`
 exported, and `--output <parent-of-OpenEndpoints>/opentransport-packages-54d78aeed80d`), and pack `$OPENTRANSPORT_SPEC/src/OpenTransport.Validation/OpenTransport.Validation.csproj` and
 `$OPENTRANSPORT_SPEC/src/OpenTransport.Validation.Testing/OpenTransport.Validation.Testing.csproj`
-at version `0.0.0-local.6e0229475276` into the same folder.
+at version `0.0.0-local.03b8c53d40ad` into the same folder.
 `OpenEndpoints.Generator` and the tests still read `OPENTRANSPORT_NET` and `OPENTRANSPORT_SPEC`
 (or sibling checkouts), and the generator build verifies that `OPENTRANSPORT_NET` is checked out
 at the pinned commit `54d78aeed80d`.
