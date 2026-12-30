@@ -20,8 +20,6 @@ cannot lower or suppress them in an editorconfig or a pragma.
 | OE0021 | profile-invalid | `openendpoints.profile.json` or configured `OpenEndpointsProfile` is missing, blank, unreadable, not JSON, has a bad field, or holds surrounding whitespace, `;`, `#`, CR, or LF; or `OpenEndpointsGenericNaming` is not `Underscore` |
 | OE0022 | merged-document-not-single | More than one `AdditionalFiles` item carries `OpenEndpointsMerged`, or the marked item cannot be read; exactly one readable merged document can be embedded |
 | OE0023 | invalid-schema-name | An `[OpenApiSchemaName]` value is empty or contains a character outside `[a-zA-Z0-9.\-_]` |
-| OE0038 | route-collision | Retained descriptor (no longer emitted after removal of hubs and `ICatalogService`) |
-| OE0039 | invalid-parameter-type | Retained descriptor (no longer emitted after removal of hubs and `ICatalogService`) |
 | OE0101 | unsafe-output | `OpenEndpointsDocumentOutput` is absolute, escapes the project, is a folder, is a symbolic link, or has a symbolic link in a folder between it and the project folder |
 | OE0102 | no-document | The assembly has no `OpenEndpointsDocument.Json` |
 | OE0103 | not-an-assembly | The extract path is not a readable managed assembly |

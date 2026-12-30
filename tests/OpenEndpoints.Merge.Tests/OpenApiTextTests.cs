@@ -2390,8 +2390,8 @@ public sealed class OpenApiTextTests
 
     // R11 Should #1, Should #5 & Nit #4 (updated R12 Security Nit #5): Remaining 7 OpenApiMerger
     // diagnostic sites are capped with accurate Warning/Error summary severity, UnknownKind bounds
-    // untrusted ids/kinds, empty/whitespace servers are refused, non-lowercase HTTP methods emit
-    // IdGrammar, and x-openendpoints-entities is skipped by MergeRootExtensions.
+    // untrusted ids/kinds, empty/whitespace servers are refused, and non-lowercase HTTP methods
+    // emit IdGrammar.
     [Test]
     public async Task OpenApiMerger_caps_remaining_diagnostics_bounds_unknown_kind_and_handles_edge_cases()
     {
@@ -2409,7 +2409,6 @@ public sealed class OpenApiTextTests
             ["info"] = new JsonObject { ["title"] = "a", ["version"] = "1.0.0" },
             ["x-same"] = new JsonObject { ["a"] = 1, ["b"] = 2 },
             ["x-only-a"] = "only-a",
-            ["x-openendpoints-entities"] = new JsonArray("ignored"),
         };
         var rootB = new JsonObject
         {
@@ -2510,13 +2509,6 @@ public sealed class OpenApiTextTests
             .ToArray();
         await Assert.That(extDiags.Length).IsEqualTo(101);
         await Assert.That(extDiags[^1].Severity).IsEqualTo(MergeSeverity.Warning);
-        await Assert
-            .That(
-                extDiags.Any(static d =>
-                    d.Message.Contains("x-openendpoints-entities", StringComparison.Ordinal)
-                )
-            )
-            .IsFalse();
         await Assert
             .That(extDiags.Any(static d => d.Message.Contains("x-same", StringComparison.Ordinal)))
             .IsFalse();

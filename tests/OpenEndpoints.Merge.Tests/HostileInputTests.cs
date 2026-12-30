@@ -1641,7 +1641,7 @@ public sealed class HostileInputTests
     // symlinked parent, symlink loop, 41-hop chain -> OEM0001), atomic output write (no .tmp left,
     // symlink refused with OEM0005), control/interior-whitespace URL rejection + trimming + query/frag
     // redaction + SourceA==null on OEM1117, OEM1006 prototype pollution on MergeInput and custom
-    // IApiDocumentKind Catalog, and whitespace Destination normalization for custom kinds.
+    // IApiDocumentKind document, and whitespace Destination normalization for custom kinds.
     [Test]
     public async Task Round19_realpath_symlinks_atomic_write_controls_proto_and_custom_kind()
     {
@@ -1870,7 +1870,7 @@ public sealed class HostileInputTests
             )
             .IsEqualTo("https://api.example.test/v1?api_key=topsecret#frag");
 
-        // S6: Prototype pollution key __proto__ rejected on direct MergeInput and custom IApiDocumentKind Catalog.
+        // S6: Prototype pollution key __proto__ rejected on direct MergeInput and custom IApiDocumentKind document.
         var protoDoc = new System.Text.Json.Nodes.JsonObject
         {
             ["openapi"] = "3.2.0",
@@ -2111,7 +2111,7 @@ public sealed class HostileInputTests
     }
 
     [Test]
-    public async Task Round21_direct_kinds_unmasked_catalog_proto_and_custom_kind_mutations()
+    public async Task Round21_direct_kinds_unmasked_document_proto_and_custom_kind_mutations()
     {
         // N2: Direct OpenApiDocumentKind.Normalize rejects ServiceId / Destination matching prototype-pollution keys.
         var validOa = new System.Text.Json.Nodes.JsonObject

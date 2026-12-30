@@ -12,7 +12,7 @@ namespace OpenEndpoints.Merge.Tests;
 public sealed class GoldenMergeTests
 {
     [Test]
-    public async Task TwoServiceMerge_MatchesGoldenBytes()
+    public async Task SingleServiceMerge_MatchesGoldenBytes()
     {
         var openApi = SampleDocuments.OpenApi(
             "orders",

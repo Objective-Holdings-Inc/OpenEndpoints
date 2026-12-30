@@ -71,7 +71,7 @@ public sealed class DocumentKindPluginTests
             .Throws<ArgumentException>();
     }
 
-    /// <summary>A stand-in for a transport catalog kind: one path per room and one session mount.</summary>
+    /// <summary>A stand-in document kind: one path per room and one session mount.</summary>
     private sealed class FakeTransportKind : IApiDocumentKind
     {
         internal const string Name = "fake-transport";
