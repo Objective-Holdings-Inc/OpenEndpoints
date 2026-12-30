@@ -1948,7 +1948,7 @@ public sealed class HostileInputTests
 
     private sealed class CustomOpenApiPlugin(
         System.Text.Json.Nodes.JsonObject openApi,
-        string destination
+        string? destination = null
     ) : IApiDocumentKind
     {
         public string Kind => "custom-oa";
@@ -1960,7 +1960,7 @@ public sealed class HostileInputTests
                 Kind = Kind,
                 OpenApi = openApi,
                 MountPrefix = "/" + source.ServiceId,
-                Destination = destination,
+                Destination = destination ?? source.ServiceId,
                 StripPrefix = true,
                 Diagnostics = [],
             };
@@ -2795,7 +2795,7 @@ public sealed class HostileInputTests
         await Assert.That(allocated).IsLessThan(10_000_000L);
     }
 
-    // R27 Security Nit #2: Custom IApiDocumentKind returning null MountPrefix, Mounts, and Diagnostics
+    // R27 Security Nit #2: Custom IApiDocumentKind returning null MountPrefix and Diagnostics
     // (including two documents sharing ServiceId so RouteTableBuilder.MergeService runs) completes cleanly.
     [Test]
     public async Task Round27_null_mount_prefix_mounts_and_diagnostics_from_plugin_complete_without_throwing()
@@ -2972,7 +2972,6 @@ public sealed class HostileInputTests
                 MountPrefix = null!,
                 Destination = source.ServiceId,
                 StripPrefix = true,
-                Mounts = null!,
                 Diagnostics = null!,
             };
     }
@@ -3185,24 +3184,6 @@ public sealed class HostileInputTests
             MergeOptions options,
             ICollection<MergeDiagnostic> diagnostics
         ) => docs;
-    }
-
-    private sealed class CustomOpenApiPlugin(System.Text.Json.Nodes.JsonObject openApi)
-        : IApiDocumentKind
-    {
-        public string Kind => "custom-oa";
-
-        public NormalizedDocument Normalize(SourceDocument source, MergeOptions options) =>
-            new()
-            {
-                ServiceId = source.ServiceId,
-                Kind = Kind,
-                OpenApi = openApi,
-                MountPrefix = "/" + source.ServiceId,
-                Destination = source.ServiceId,
-                StripPrefix = true,
-                Diagnostics = [],
-            };
     }
 
     private sealed class NonSeekableRepeatingStream(int totalBytes) : Stream

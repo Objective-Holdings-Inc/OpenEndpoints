@@ -242,9 +242,10 @@ public sealed class MergeEngine
                     {
                         ServiceId = serviceId,
                         Kind = rawKind,
-                        Root = kind is OpenApiDocumentKind
-                            ? document.Root
-                            : JsonTree.Clone(document.Root)!,
+                        Root =
+                            kind is OpenApiDocumentKind
+                                ? document.Root
+                                : JsonTree.Clone(document.Root)!,
                         Path = document.Path,
                         MountPrefix = document.MountPrefix,
                         Destination = document.Destination,

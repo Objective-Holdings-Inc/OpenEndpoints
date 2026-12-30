@@ -3,6 +3,7 @@
 // Source-available, not open source. Use is subject to LICENSE.md in the repository root.
 using System.Text.Json.Nodes;
 using OpenEndpoints.Merge.Diagnostics;
+using OpenEndpoints.Merge.Routing;
 
 namespace OpenEndpoints.Merge.Documents;
 
