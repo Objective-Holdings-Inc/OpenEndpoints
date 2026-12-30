@@ -73,9 +73,8 @@ clean-ups nobody requested, never the fixing of a finding.
 10. **Public API visibility.** `PublicAPI.Shipped.txt` / `PublicAPI.Unshipped.txt` change in the
    same PR as the code that changes the surface.
 11. **Naming.** Microsoft C# naming: PascalCase types, members and `static readonly`; camelCase
-    locals; `_camelCase` private instance fields; SCREAMING_SNAKE only for `const`. Public `const`
-    members (for example `Outcome.StatusCode`, `OemCodes.*`) stay PascalCase: they are public API
-    and CA1707 refuses underscores in public names.
+    locals; `_camelCase` private instance fields; `SCREAMING_SNAKE` only for `const` (including
+    public `const` members; `CA1707` is disabled in `.editorconfig`, owner ruling 2026-12-29, `#47`).
 12. **Formatting.** CSharpier (pinned in `.config/dotnet-tools.json`), then `dotnet build` with
     warnings as errors.
 13. **No product, tenant or personal names** in files, tests or commit messages
@@ -113,9 +112,10 @@ first consuming application pin TUnit 1.76.45 and csharpier 1.3.0 and use centra
 
 Reason: the suites are written and run against TUnit 1.90.0 and the tree is formatted by csharpier 1.4.2; both are
 downgrades if aligned, which would reformat the tree and retarget the suites for no gain. The consuming application moves up
-instead. Not part of this decision, still open on issue OpenEndpoints-archive#9: `.editorconfig`, `Directory.Build.props` (this repository sets
-`AnalysisLevel` `latest-all` and `TreatWarningsAsErrors`, which rule 12 and the AOT rule depend on) and renaming the
-non-public `const` fields that are not yet SCREAMING_SNAKE (rule 11).
+instead. `.editorconfig` is aligned with the consuming application's full `.editorconfig` (owner
+decision, 2026-12-29, issue `#47`; `const` renames and newly flagged diagnostics wait on build
+enablement). Still differing on issue `#47`: `Directory.Build.props` (this repository sets
+`AnalysisLevel` `latest-all` and `TreatWarningsAsErrors`, which rule 12 and the AOT rule depend on).
 
 ## Sibling repositories
 
