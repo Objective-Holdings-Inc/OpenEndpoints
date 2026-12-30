@@ -77,8 +77,12 @@ public abstract partial class FileResponseEndpoint<TEndpoint> : EndpointBase, IE
     [RequiresDynamicCode(
         "Generic MapMethods uses RequestDelegateFactory. Generated handlers replace this in a later slice. See docs/aot-baseline.md."
     )]
-    private static RouteHandlerBuilder MapMethod(IEndpointRouteBuilder builder) =>
-        builder
+    private static RouteHandlerBuilder MapMethod(IEndpointRouteBuilder builder)
+    {
+        var defaultContentType = RegistrationExtensions.ValidateFileContentType(
+            TEndpoint.ContentType
+        );
+        return builder
             .MapMethods(
                 TEndpoint.Pattern,
                 [TEndpoint.Method.ToHttpMethod().Method],
@@ -119,12 +123,13 @@ public abstract partial class FileResponseEndpoint<TEndpoint> : EndpointBase, IE
 
                     return Results.File(
                         file.Stream,
-                        file.ContentType ?? "application/octet-stream",
+                        file.ContentType ?? defaultContentType,
                         file.FileName
                     );
                 }
             )
-            .ApplyFileProduces();
+            .ApplyFileProduces(defaultContentType);
+    }
 
     private static partial class Log
     {

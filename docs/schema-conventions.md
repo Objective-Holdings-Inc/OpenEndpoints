@@ -119,7 +119,8 @@ refers to another by `$id` that document from memory. JsonSchema.Net, JsonPointe
   the 3.2 addition).
 - C# union types → `oneOf` with `x-union: true`.
 - `EndpointResult<T>` never appears; it maps to the success schema plus problem responses.
-- `FormPost` → `multipart/form-data`. `FileResponse` → `application/octet-stream` `string/binary`.
+- `FormPost` → `multipart/form-data`. `FileResponse` → `string/binary` with the endpoint's
+  `ContentType` (default `application/octet-stream`).
   `Stream` and `IFormFile` → `string/binary`.
 - `ProblemDetails` and `ValidationProblemDetails` are components. Operations list declared
   `Problems` plus implicit 422 and 500. `x-problem-types` lists outcome type names.

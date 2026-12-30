@@ -83,6 +83,9 @@ public abstract partial class RequestFileResponseEndpoint<TEndpoint, TRequest>
     )]
     private static RouteHandlerBuilder MapMethod(IEndpointRouteBuilder builder)
     {
+        var defaultContentType = RegistrationExtensions.ValidateFileContentType(
+            TEndpoint.ContentType
+        );
         var handler = TEndpoint.Method.ToRequestLocation() switch
         {
             RequestLocations.Parameters => builder.MapMethods(
@@ -102,6 +105,7 @@ public abstract partial class RequestFileResponseEndpoint<TEndpoint, TRequest>
                         validator,
                         httpContextAccessor,
                         logger,
+                        defaultContentType,
                         cancellationToken
                     )
             ),
@@ -123,6 +127,7 @@ public abstract partial class RequestFileResponseEndpoint<TEndpoint, TRequest>
                             validator,
                             httpContextAccessor,
                             logger,
+                            defaultContentType,
                             cancellationToken
                         )
                 )
@@ -146,6 +151,7 @@ public abstract partial class RequestFileResponseEndpoint<TEndpoint, TRequest>
                             validator,
                             httpContextAccessor,
                             logger,
+                            defaultContentType,
                             cancellationToken
                         )
                 )
@@ -153,7 +159,7 @@ public abstract partial class RequestFileResponseEndpoint<TEndpoint, TRequest>
             _ => throw new NotSupportedException(),
         };
 
-        handler.ApplyFileProduces();
+        handler.ApplyFileProduces(defaultContentType);
         return handler;
     }
 
@@ -163,6 +169,7 @@ public abstract partial class RequestFileResponseEndpoint<TEndpoint, TRequest>
         IRequestValidator<TRequest>? validator,
         IHttpContextAccessor httpContextAccessor,
         ILogger<TEndpoint> logger,
+        string defaultContentType,
         CancellationToken cancellationToken
     )
     {
@@ -204,7 +211,7 @@ public abstract partial class RequestFileResponseEndpoint<TEndpoint, TRequest>
 
         return Results.File(
             file.Stream,
-            file.ContentType ?? "application/octet-stream",
+            file.ContentType ?? defaultContentType,
             file.FileName
         );
     }

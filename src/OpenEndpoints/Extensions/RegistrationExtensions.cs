@@ -69,13 +69,81 @@ public static class RegistrationExtensions
             }
         }
 
-        internal RouteHandlerBuilder ApplyFileProduces()
+        internal RouteHandlerBuilder ApplyFileProduces(string contentType)
         {
             builder.Produces<byte[]>(
                 StatusCodes.Status200OK,
-                contentType: "application/octet-stream"
+                contentType: ValidateFileContentType(contentType)
             );
             return builder;
         }
     }
+
+    internal static string ValidateFileContentType(string? contentType)
+    {
+        if (contentType is null || !IsValidMediaType(contentType))
+        {
+            throw new ArgumentException(
+                "File endpoint ContentType must be a valid media type in 'type/subtype' form with no whitespace or control characters.",
+                nameof(contentType)
+            );
+        }
+
+        return contentType;
+    }
+
+    private static bool IsValidMediaType(string value)
+    {
+        if (value.Length == 0)
+        {
+            return false;
+        }
+
+        var slash = -1;
+        for (var i = 0; i < value.Length; i++)
+        {
+            var c = value[i];
+            if (c == '/')
+            {
+                if (slash >= 0)
+                {
+                    return false;
+                }
+
+                slash = i;
+                continue;
+            }
+
+            if (!IsTokenChar(c))
+            {
+                return false;
+            }
+        }
+
+        return slash > 0 && slash < value.Length - 1;
+    }
+
+    private static bool IsTokenChar(char c) =>
+        c switch
+        {
+            >= 'a' and <= 'z' => true,
+            >= 'A' and <= 'Z' => true,
+            >= '0' and <= '9' => true,
+            '!'
+            or '#'
+            or '$'
+            or '%'
+            or '&'
+            or '\''
+            or '*'
+            or '+'
+            or '-'
+            or '.'
+            or '^'
+            or '_'
+            or '`'
+            or '|'
+            or '~' => true,
+            _ => false,
+        };
 }

@@ -144,6 +144,12 @@ internal static class OeDiagnostics
         "invalid-parameter-type: '{0}' path parameter '{1}' is of type {2}; OT-CAT-062: a path parameter is a boolean, string, uuid, date, time, datetime, an integer kind or an enum, never nullable"
     );
 
+    internal static readonly DiagnosticDescriptor InvalidContentType = Create(
+        "OE0040",
+        "Endpoint ContentType is not a constant valid media type",
+        "invalid-content-type: '{0}' ContentType must be a constant media type in 'type/subtype' form with no whitespace or control characters"
+    );
+
     internal static readonly DiagnosticDescriptor AnonymousOnPush = Create(
         "OE0035",
         "A push operation is marked anonymous",
