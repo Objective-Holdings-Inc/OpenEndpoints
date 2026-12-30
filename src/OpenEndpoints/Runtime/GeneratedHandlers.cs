@@ -103,10 +103,9 @@ public static partial class GeneratedHandlers
     }
 
     /// <summary>
-    /// Maps <paramref name="pattern"/>, the composed path of a hub operation that lists no
-    /// <c>rest</c> (OT-CAT-061), for every method to the 405 <c>not-allowed</c> problem of OT-SES-800.
-    /// The route allows anonymous callers, so the answer comes before any credential is judged
-    /// (OT-SES-803), and it is left out of the host's own API description.
+    /// Maps <paramref name="pattern"/> for every method to the 405 <c>not-allowed</c> problem
+    /// (OT-SES-800). The route allows anonymous callers, so the answer comes before any credential
+    /// is judged (OT-SES-803), and it is left out of the host's own API description.
     /// </summary>
     public static IEndpointConventionBuilder MapNotAllowed(
         IEndpointRouteBuilder builder,

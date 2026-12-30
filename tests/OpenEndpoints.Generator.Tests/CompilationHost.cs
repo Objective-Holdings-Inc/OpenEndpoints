@@ -83,14 +83,8 @@ internal static class CompilationHost
     ) ComposeCatalog(DocumentOptions options, params string[] sources)
     {
         var compilation = Compile(sources);
-        var diagnostics = new List<Diagnostic>();
-        var services = CatalogComposer.Read(
-            compilation,
-            DiscoverCatalogServices(compilation),
-            diagnostics
-        );
-        var (json, composeDiagnostics) = CatalogComposer.Compose(compilation, services, options);
-        return (json, [.. diagnostics, .. composeDiagnostics], compilation);
+        var (json, composeDiagnostics) = CatalogComposer.Compose(compilation, options);
+        return (json, composeDiagnostics, compilation);
     }
 
     internal static (
@@ -216,24 +210,6 @@ internal static class CompilationHost
                 !type.IsAbstract
                 && !type.IsGenericType
                 && EndpointDiscovery.Implements(type, EndpointDiscovery.EndpointInterface)
-            )
-            {
-                list.Add(type);
-            }
-        }
-
-        return list.ToImmutableArray();
-    }
-
-    private static ImmutableArray<INamedTypeSymbol> DiscoverCatalogServices(Compilation compilation)
-    {
-        var list = new List<INamedTypeSymbol>();
-        foreach (var type in DeclaredTypes(compilation))
-        {
-            if (
-                !type.IsAbstract
-                && !type.IsGenericType
-                && EndpointDiscovery.Implements(type, EndpointDiscovery.CatalogServiceInterface)
             )
             {
                 list.Add(type);

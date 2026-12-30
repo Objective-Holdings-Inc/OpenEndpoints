@@ -273,6 +273,15 @@ release train of OpenTransport.NET.
 
 ### Removed
 
+- Hubs (`Hub<TSelf>`, `IHub`, `IHubOperation`, `IHubOperation<,>`, `IHubOperation<,,>`, `IRecordHub<,>`),
+  `OperationShapes`, `ICatalogService`, hub/service generator discovery/readers/writers (`HubGraph`,
+  `HubModel`, `HubReader`, `CatalogServicesWriter`), catalog `services` output, hub session-only 405
+  route emission from `RuntimeComposer`, hub/service-only diagnostics (`OE0030`–`OE0037`),
+  `samples/Sample.Chat`, `samples/Sample.Connectors`, `docs/readiness-first-hubs.md`, and the
+  hub/service generator tests and golden (`tests/Golden/chat.catalog.json`). `OpenEndpoints` does not
+  fill catalog `services` from endpoints. `OpenEndpoints.Merge`, the remaining non-service catalog
+  output skeleton (`format`, `info`, `types`, optional `closedUses`), and the
+  `OpenTransport.Serialization` dependency remain intact pending separate owner decisions.
 - The `OfAnd` closed-generic naming profile (`SchemaNames.OfAnd`, profile `genericNaming: "OfAnd"` and
   MSBuild `OpenEndpointsGenericNaming=OfAnd`); `Underscore` (`Name_Arg_Arg`, OT-CAT-096) is the only
   accepted value, and any other value is refused with `OE0021` (OpenEndpoints#73). Under OT-CAT-096,

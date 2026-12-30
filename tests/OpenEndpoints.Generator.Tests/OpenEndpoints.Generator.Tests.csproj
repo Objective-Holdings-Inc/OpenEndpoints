@@ -26,14 +26,6 @@
       Include="../../samples/Sample.Orders/Sample.Orders.csproj"
       ReferenceOutputAssembly="false"
     />
-    <ProjectReference
-      Include="../../samples/Sample.Chat/Sample.Chat.csproj"
-      ReferenceOutputAssembly="false"
-    />
-    <ProjectReference
-      Include="../../samples/Sample.Connectors/Sample.Connectors.csproj"
-      ReferenceOutputAssembly="false"
-    />
     <ProjectReference Include="../../samples/Sample.Gateway/Sample.Gateway.csproj" />
   </ItemGroup>
   <PropertyGroup>

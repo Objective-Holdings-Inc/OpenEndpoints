@@ -1,6 +1,6 @@
 ---
-lockVersion: 6
-date: 2026-12-13
+lockVersion: 7
+date: 2026-12-29
 owner: the owner
 built: false
 ---
@@ -152,3 +152,12 @@ exactly that name.
 - Owner instruction: owner decision, 2026-12-13, verbatim: "Update all of our OSS licensing so that copy left (ie forking into new libraries or personal use is expressly forbidden and all use by any company over $30 million in gross revenue requires a license. Everyone else is free to use until that point. Contributions welcome." and "Push everything. The quitclaim can come later."
 - Change: D7 now names the Objective Holdings Source-Available License 1.0 (`LICENSE.md`) instead of MIT; its owner words stay as the record of the earlier decision. Releases and revisions before the effective date of the new licence stay available under MIT for those releases and revisions (LICENSE.md, Section 14.2). `lockVersion` 5 to 6: this change edits the text of a decision, so it does not wait for the publication bump.
 - Evidence: none to run: no test pins `lockVersion`, and the guard of D7 (`Scripts/BannedTerms.cs::exists`) is unchanged apart from its file header.
+
+### C7. Removal of hubs, `ICatalogService`, and catalog `services` output
+
+- Date: 2026-12-29
+- Owner instruction:
+  - Owner (2026-12-29): "OpenEndpoints doesn't have hubs. It only has endpoints. ... All concrete endpoints MUST fill in a value including null."
+  - Owner (2026-12-29): "Open transport has absolutely nothing to do with open endpoints. It shouldn't matter one whit"
+- Change: `lockVersion` 6 to 7. Removes hubs (`Hub`, `IHub`, `IHubOperation`, `IRecordHub`), `OperationShapes`, `ICatalogService`, hub/service generator readers and writers (`HubGraph`, `HubModel`, `HubReader`, `CatalogServicesWriter`), catalog `services` output, hub/service-only diagnostics (`OE0030`–`OE0037`), hub samples (`Sample.Chat`, `Sample.Connectors`), and hub/service tests. `OpenEndpoints` does not fill catalog `services` from endpoints. Kept untouched pending separate owner decisions: the rest of the non-service catalog output (`CatalogComposer` skeleton, `CatalogDocumentEmitter`, `DocumentOptions`, generator props/targets, `OpenEndpoints.Build`), the `OpenTransport.Serialization` dependency and generator core compile include, and `OpenEndpoints.Merge` (including `Sample.Gateway` and `OpenEndpoints.Merge.Tests`).
+- Evidence: pending next build-enabled environment; no build, test, restore, or analyze was run for this change.
