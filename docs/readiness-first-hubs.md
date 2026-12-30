@@ -26,8 +26,9 @@ OpenTransport.NET `391b9f5`; the `uri` rows were added on 2026-12-08 against the
 The connector hub is not in the consumer checkout that was read (its main branch at
 `7b4fdaa`); its shape is the one of the spec fixture `duplex-hub.catalog.json`, which stands in for
 it. `DateOnly` is not in the lookup or stream contracts at that commit but is in other
-contracts of the same service (nullable start and result dates), so the probe includes it. The rows that cite a "one-off measurement" come from a scratch test that was
-deleted after it ran: they were true at that run and nothing in the repository re-checks them.
+contracts of the same service (nullable start and result dates), so the probe includes it. The rows
+that cite `ReadinessFirstHubsProbeTests` were added for issue #19 item 13 to replace the earlier
+one-off scratch measurement; those tests are written and unrun pending builds.
 
 ## What is described today
 
@@ -36,11 +37,11 @@ deleted after it ran: they were true at that run and nothing in the repository r
 | `duplex` operation, union request and response, a `uri` member (`System.Uri`, no suppression) | yes, key-for-key equal to the spec fixture; written by a real build of `samples/Sample.Connectors` and accepted by `SpecAssert` | n/a (session only) | n/a | `DuplexHubFixtureTests`; `ProducerSampleTests` (`docs/catalog-producer.md`) |
 | union of object cases, enums, `uuid`, nullable `uuid`, `list<T>`, `int64` | yes | yes | yes | fixture test; `RuntimeEmissionTests`; AOT smoke |
 | hub `security.roles` | yes, on the hub | n/a | n/a | fixture test |
-| unary, server-stream operations, `uuid` path parameter | yes, when the transports are `rest`, `websocket`, `webtransport` | yes | yes (REST) | one-off measurement, not a kept test: `Get` unary `items/{id}` with `{"name":"id","type":"uuid"}`, `Search`, `Stream` server-stream |
+| unary, server-stream operations, `uuid` path parameter | yes, when the transports are `rest`, `websocket`, `webtransport` | no for `IHubOperation` (only `IEndpoint` types emit OpenAPI paths) | no for `IHubOperation` (only `IEndpoint` types emit REST handlers; hub operations without `rest` get 405 `MapNotAllowed`) | `ReadinessFirstHubsProbeTests` (`Unary_server_stream_and_uuid_path_parameter_emit_in_catalog_1_0`, `Hub_operations_listing_rest_do_not_emit_openapi_paths_or_rest_handlers`; written, unrun pending builds) |
 | unary, server-stream and client-stream operations of a hub that list the session pair only | yes, `transports: ["websocket", "webtransport"]` (OT-CAT-061, spec `b0c1f42`) | not written (no REST route) | 405 `not-allowed` at the composed path | `CatalogServicesTests`, `SessionOnlyHubRuntimeTests`, `NotAllowedRouteTests` |
-| `DateTimeOffset`, nullable | `datetime` | `string`, `date-time` | codec | one-off measurement, not a kept test |
-| `DateOnly`, nullable | `date` | `string`, `date` | codec | one-off measurement, not a kept test |
-| `IReadOnlyList<Guid>` | `list<uuid>` | `array` of `uuid` | codec | one-off measurement, not a kept test |
+| `DateTimeOffset`, nullable | `datetime`, `nullable<datetime>` | `string`, `date-time` | codec (on `IEndpoint`) | `ReadinessFirstHubsProbeTests` (`DateOnly_DateTimeOffset_and_Guid_list_members_emit_their_catalog_kinds`, `DateOnly_DateTimeOffset_and_Guid_list_members_project_to_openapi_32_slot_schemas`, `Rest_endpoint_with_DateOnly_DateTimeOffset_and_Guid_list_members_emits_codecs_and_compiles_clean`; written, unrun pending builds) |
+| `DateOnly`, nullable | `date`, `nullable<date>` | `string`, `date` | codec (on `IEndpoint`) | `ReadinessFirstHubsProbeTests` (`DateOnly_DateTimeOffset_and_Guid_list_members_emit_their_catalog_kinds`, `DateOnly_DateTimeOffset_and_Guid_list_members_project_to_openapi_32_slot_schemas`, `Rest_endpoint_with_DateOnly_DateTimeOffset_and_Guid_list_members_emits_codecs_and_compiles_clean`; written, unrun pending builds) |
+| `IReadOnlyList<Guid>` | `list<uuid>` | `array` of `uuid` | codec (on `IEndpoint`) | `ReadinessFirstHubsProbeTests` (`DateOnly_DateTimeOffset_and_Guid_list_members_emit_their_catalog_kinds`, `DateOnly_DateTimeOffset_and_Guid_list_members_project_to_openapi_32_slot_schemas`, `Rest_endpoint_with_DateOnly_DateTimeOffset_and_Guid_list_members_emits_codecs_and_compiles_clean`; written, unrun pending builds) |
 | `Uri`, nullable, `IReadOnlyList<Uri>` | `uri`, `nullable<uri>`, `list<uri>` (spec OT-WIRE-420 to 422) | `string`, `format: uri`, the pattern of the grammar, `maxLength: 8192` | codec | `UriKindTests`, `SlotProjectionTests`; a `Uri` is never a path parameter (`OE0039`), a map key (`OTS0026`) or a client default (`OTS0036`) |
 
 ## Gaps
@@ -120,7 +121,17 @@ and a catalog produced here is their declarations: they need the `IHub` / `IHubO
 
 ## Reproduction
 
-The probe was a temporary test (`ReadinessProbe`) run once and deleted: it composed the
+The earlier probe was a temporary test (`ReadinessProbe`) run once and deleted: it composed the
 catalog, the OpenAPI document and the generated runtime for the shapes above, once with `decimal`
 and once with `System.Numerics.Decimal128`, and wrote the outputs and diagnostics under
 `artifacts/readiness/`. The `duplex` row is a permanent test (`DuplexHubFixtureTests`).
+
+For issue #19 item 13, `tests/OpenEndpoints.Generator.Tests/ReadinessFirstHubsProbeTests.cs` pins
+the `DateOnly`, `DateTimeOffset`, `IReadOnlyList<Guid>`, unary (`Get` on `items/{id}` with `uuid`
+path parameter, `Search`), and `server-stream` (`Stream`, `StreamSessionOnly`) rows. These tests
+are written and unrun pending builds. Inspection of `src/OpenEndpoints.Generator` showed that
+`DocumentComposer.Route` and `RuntimeComposer.Compose` walk `IEndpoint` and `IGroup` types only:
+hub operations listing `rest` emit into catalog 1.0, not into OpenAPI 3.2 paths or generated REST
+handlers (and `RuntimeComposer` emits 405 `MapNotAllowed` only for hub operations that omit `rest`).
+That discrepancy is pinned by
+`Hub_operations_listing_rest_do_not_emit_openapi_paths_or_rest_handlers`.
