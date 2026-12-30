@@ -118,7 +118,9 @@ public sealed class AnonymousRestSecurityTests
         using var problem = await client.SendAsync(request, cancellationToken);
         using var unauthenticated = await client.GetAsync("/anonymous", cancellationToken);
 
-        await Assert.That((int)problem.StatusCode).IsEqualTo(StatusCodes.Status422UnprocessableEntity);
+        await Assert
+            .That((int)problem.StatusCode)
+            .IsEqualTo(StatusCodes.Status422UnprocessableEntity);
         await Assert.That(problem.Headers.CacheControl?.NoStore).IsTrue();
         await Assert.That(unauthenticated.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(unauthenticated.Headers.CacheControl?.NoStore ?? false).IsFalse();
@@ -543,12 +545,16 @@ file sealed class ProblemEndpoint : ResponseEndpoint<ProblemEndpoint, Pong>, IEn
     public static string Name => nameof(ProblemEndpoint);
     public static string DisplayName => "Problem";
     public static string Description => "Always returns 422.";
-    public static IReadOnlyCollection<HttpStatusCode> Problems => [HttpStatusCode.UnprocessableEntity];
+    public static IReadOnlyCollection<HttpStatusCode> Problems =>
+        [HttpStatusCode.UnprocessableEntity];
     public static IReadOnlyCollection<Enum>? Roles => null;
 
     public override ValueTask<EndpointResult<Pong>> HandleAsync(
         CancellationToken cancellationToken
-    ) => ValueTask.FromResult<EndpointResult<Pong>>(new OpenEndpoints.Abstractions.UnprocessableEntity("bad"));
+    ) =>
+        ValueTask.FromResult<EndpointResult<Pong>>(
+            new OpenEndpoints.Abstractions.UnprocessableEntity("bad")
+        );
 }
 
 file sealed class GatedEndpoint : ResponseEndpoint<GatedEndpoint, Pong>, IEndpoint
