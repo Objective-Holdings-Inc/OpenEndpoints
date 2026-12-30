@@ -30,13 +30,9 @@ before you open a pull request.
    run `dotnet Scripts/BannedTerms.cs`, which checks packages first and then terms (exit 2 when the
    pattern is not set and no package is banned). The gate's own tests are
    `tests/OpenEndpoints.Packaging.Tests/BannedPackagesTests.cs`.
-6. In a test project that references `Corvus.Text.Json` directly (without `OpenTransport.Validation`, whose
-   `buildTransitive` target removes the Corvus analyzers when it flows through `OpenEndpoints.Merge`), write a
-   `System.Text.Json` property name as a UTF-8 literal (`"name"u8`): the analyzer `CTJ001` of that package asks
-   for it, and warnings are errors.
-7. Behaviour shared with the OpenTransport repositories (generic naming, the generic link, route
+6. Behaviour shared with the OpenTransport repositories (generic naming, the generic link, route
    table fields) is agreed there first.
-8. Reviews are done by maintainers and their review agents; there is no automated review bot.
+7. Reviews are done by maintainers and their review agents; there is no automated review bot.
    A change merges after CI is green and the review ledger approves it; findings are fixed in the
    change (`AGENTS.md`, "Findings are fixed, not deferred").
 
