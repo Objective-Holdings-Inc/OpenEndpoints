@@ -85,7 +85,7 @@ internal static class OperationBuilder
         if (endpoint.FileResponse)
         {
             success = SchemaRef.Primitive("string", "binary");
-            successMedia = "application/octet-stream";
+            successMedia = endpoint.FileContentType;
         }
         else if (endpoint.Response is not null)
         {

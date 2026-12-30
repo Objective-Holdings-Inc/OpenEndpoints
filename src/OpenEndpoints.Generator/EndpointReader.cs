@@ -195,13 +195,39 @@ internal static class EndpointReader
             }
         }
 
+        var method = HttpMethodName(methodName);
+        ReadPayload(type, out var request, out var response, out var fileResponse);
+
+        var fileContentType = EndpointModel.DEFAULT_FILE_CONTENT_TYPE;
+        if (fileResponse && FindContentTypeDeclarer(type) is { } contentTypeDeclarer)
+        {
+            if (
+                !ConstantMetadata.TryString(
+                    contentTypeDeclarer,
+                    "ContentType",
+                    compilation,
+                    out fileContentType,
+                    out var contentTypeLocation
+                ) || !IsValidMediaType(fileContentType)
+            )
+            {
+                diagnostics.Add(
+                    OeDiagnostics.Error(
+                        OeDiagnostics.InvalidContentType,
+                        contentTypeLocation,
+                        type.Name
+                    )
+                );
+                failed = true;
+                fileContentType = EndpointModel.DEFAULT_FILE_CONTENT_TYPE;
+            }
+        }
+
         if (failed)
         {
             return null;
         }
 
-        var method = HttpMethodName(methodName);
-        ReadPayload(type, out var request, out var response, out var fileResponse);
         return new EndpointModel(
             type,
             pattern,
@@ -216,6 +242,7 @@ internal static class EndpointReader
             request,
             response,
             fileResponse,
+            fileContentType,
             location
         );
     }
@@ -315,6 +342,31 @@ internal static class EndpointReader
         }
     }
 
+    private static INamedTypeSymbol? FindContentTypeDeclarer(INamedTypeSymbol type)
+    {
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            if (
+                current.SpecialType == SpecialType.System_Object
+                || string.Equals(
+                    current.OriginalDefinition.ToDisplayString(),
+                    EndpointDiscovery.EndpointBase,
+                    StringComparison.Ordinal
+                )
+            )
+            {
+                break;
+            }
+
+            if (HasOwnMember(current, "ContentType"))
+            {
+                return current;
+            }
+        }
+
+        return null;
+    }
+
     private static bool HasOwnMember(INamedTypeSymbol type, string name)
     {
         foreach (var member in type.GetMembers(name))
@@ -340,4 +392,58 @@ internal static class EndpointReader
 
         return false;
     }
+
+    private static bool IsValidMediaType(string value)
+    {
+        if (value.Length == 0)
+        {
+            return false;
+        }
+
+        var slash = -1;
+        for (var i = 0; i < value.Length; i++)
+        {
+            var c = value[i];
+            if (c == '/')
+            {
+                if (slash >= 0)
+                {
+                    return false;
+                }
+
+                slash = i;
+                continue;
+            }
+
+            if (!IsTokenChar(c))
+            {
+                return false;
+            }
+        }
+
+        return slash > 0 && slash < value.Length - 1;
+    }
+
+    private static bool IsTokenChar(char c) =>
+        c switch
+        {
+            >= 'a' and <= 'z' => true,
+            >= 'A' and <= 'Z' => true,
+            >= '0' and <= '9' => true,
+            '!'
+            or '#'
+            or '$'
+            or '%'
+            or '&'
+            or '\''
+            or '+'
+            or '-'
+            or '.'
+            or '^'
+            or '_'
+            or '`'
+            or '|'
+            or '~' => true,
+            _ => false,
+        };
 }

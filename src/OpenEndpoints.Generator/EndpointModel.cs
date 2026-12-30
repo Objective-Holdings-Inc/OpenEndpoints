@@ -9,6 +9,8 @@ namespace OpenEndpoints.Generator;
 
 internal sealed class EndpointModel
 {
+    internal const string DEFAULT_FILE_CONTENT_TYPE = "application/octet-stream";
+
     internal EndpointModel(
         INamedTypeSymbol type,
         string pattern,
@@ -23,6 +25,7 @@ internal sealed class EndpointModel
         ITypeSymbol? request,
         ITypeSymbol? response,
         bool fileResponse,
+        string fileContentType,
         Location location
     )
     {
@@ -39,6 +42,7 @@ internal sealed class EndpointModel
         Request = request;
         Response = response;
         FileResponse = fileResponse;
+        FileContentType = fileContentType;
         Location = location;
     }
 
@@ -67,6 +71,8 @@ internal sealed class EndpointModel
     internal ITypeSymbol? Response { get; }
 
     internal bool FileResponse { get; }
+
+    internal string FileContentType { get; }
 
     internal Location Location { get; }
 

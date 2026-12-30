@@ -15,6 +15,11 @@ release train of OpenTransport.NET.
 
 ### Added
 
+- Settable file-download response content type: `IEndpoint.ContentType` (`static virtual`, default
+  `"application/octet-stream"`) lets `FileResponseEndpoint` and `RequestFileResponseEndpoint`
+  declare their response media type (for example `"application/pdf"`) for OpenAPI 3.2 emission and
+  runtime fallback/metadata while keeping non-GET success status at `202`. Invalid or non-constant
+  values are rejected with `OE0040` in the generator and `ArgumentException` at registration.
 - `samples/Sample.Connectors`, a sample catalog producer (format 1.0: one service, one hub, one `duplex`
   operation `v1/connectors/stream`, a union of six cases) that equals the spec's duplex fixture and passes
   `SpecAssert`; `docs/catalog-producer.md`; `docs/migrating-a-catalog-producer.md` lists what a consuming

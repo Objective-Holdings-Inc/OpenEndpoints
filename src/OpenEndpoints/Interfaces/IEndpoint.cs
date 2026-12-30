@@ -26,4 +26,11 @@ public interface IEndpoint
     public static virtual void Configure(RouteHandlerBuilder builder) { }
 
     public static virtual bool IsObsolete => false;
+
+    /// <summary>
+    /// Media type advertised and used as the fallback response <c>Content-Type</c> for
+    /// file-download endpoints (<c>FileResponseEndpoint</c> and
+    /// <c>RequestFileResponseEndpoint</c>). Defaults to <c>application/octet-stream</c>.
+    /// </summary>
+    public static virtual string ContentType => "application/octet-stream";
 }
