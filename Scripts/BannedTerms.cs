@@ -374,7 +374,10 @@ void FollowImport(string importer, int line, string rawTarget)
 {
     var openProperty = rawTarget.IndexOf("$(", StringComparison.Ordinal);
     var hasExpressionOrWildcard =
-        (openProperty >= 0 && rawTarget.IndexOf(')', openProperty + 2) >= 0)
+        (
+            openProperty >= 0
+            && rawTarget.IndexOf(')', openProperty + 2, StringComparison.Ordinal) >= 0
+        )
         || rawTarget.Contains('*', StringComparison.Ordinal)
         || rawTarget.Contains('?', StringComparison.Ordinal);
 

@@ -859,10 +859,7 @@ public sealed class BannedPackagesTests
             Directory.CreateDirectory(Path.Combine(repo, ".claude"));
             File.CreateSymbolicLink(Path.Combine(repo, "a", "l1"), "..");
             File.CreateSymbolicLink(Path.Combine(repo, "a", "l2"), "..");
-            File.CreateSymbolicLink(
-                Path.Combine(repo, ".claude", "skills"),
-                "../.agents/skills"
-            );
+            File.CreateSymbolicLink(Path.Combine(repo, ".claude", "skills"), "../.agents/skills");
             File.WriteAllText(
                 Path.Combine(repo, "project.assets.json"),
                 "{\n  \"libraries\": {\n    \"TUnit/1.0.0\": { \"type\": \"package\" }\n  }\n}\n"
@@ -1031,8 +1028,7 @@ public sealed class BannedPackagesTests
 
     private static bool IsRoot() =>
         !OperatingSystem.IsWindows()
-        && Run("id", ["-u"], Path.GetTempPath(), pattern: null, ceiling: null).Output.Trim()
-            == "0";
+        && Run("id", ["-u"], Path.GetTempPath(), pattern: null, ceiling: null).Output.Trim() == "0";
 
     private static string Project(string item) =>
         "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <ItemGroup>\n    "
