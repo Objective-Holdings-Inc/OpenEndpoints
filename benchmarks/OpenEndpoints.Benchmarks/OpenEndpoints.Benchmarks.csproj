@@ -9,7 +9,13 @@
     <RootNamespace>OpenEndpoints.Benchmarks</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" Version="0.15.8" />
+    <PackageReference Include="HdrHistogram" Version="2.5.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../src/OpenEndpoints/OpenEndpoints.csproj" />
+    <ProjectReference Include="../../src/OpenEndpoints.Generator/OpenEndpoints.Generator.csproj" />
     <ProjectReference Include="../../src/OpenEndpoints.Merge/OpenEndpoints.Merge.csproj" />
   </ItemGroup>
   <ItemGroup>

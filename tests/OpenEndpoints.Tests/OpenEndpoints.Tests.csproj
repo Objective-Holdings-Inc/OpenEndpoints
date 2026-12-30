@@ -7,6 +7,8 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <RootNamespace>OpenEndpoints.Tests</RootNamespace>
+    <!-- Allocation gates compare calling-thread byte counts across consecutive runs. Disabling tiered compilation prevents background tier-up from shifting allocation counts mid-test. -->
+    <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
@@ -14,5 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/OpenEndpoints/OpenEndpoints.csproj" />
+    <ProjectReference Include="../../src/OpenEndpoints.Merge/OpenEndpoints.Merge.csproj" />
   </ItemGroup>
 </Project>
