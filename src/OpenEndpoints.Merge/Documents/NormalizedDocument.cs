@@ -15,15 +15,11 @@ public sealed class NormalizedDocument
 
     public JsonObject? OpenApi { get; init; }
 
-    public JsonObject? Catalog { get; init; }
-
     public string MountPrefix { get; init; } = "";
 
     public string Destination { get; init; } = "";
 
     public bool StripPrefix { get; init; } = true;
-
-    public IReadOnlyList<MountContribution> Mounts { get; init; } = [];
 
     public RouteHints? RouteHints { get; init; }
 

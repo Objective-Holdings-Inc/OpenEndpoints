@@ -170,12 +170,8 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
         options.TryGetValue("build_property.OpenEndpointsDocumentVersion", out var version);
         options.TryGetValue("build_property.OpenEndpointsGenericNaming", out var naming);
         options.TryGetValue("build_property.OpenEndpointsProfile", out var profilePath);
-        options.TryGetValue("build_property.OpenEndpointsCatalog", out var catalog);
-        options.TryGetValue("build_property.OpenEndpointsCatalogTitle", out var catalogTitle);
-        options.TryGetValue("build_property.OpenEndpointsCatalogVersion", out var catalogVersion);
         options.TryGetValue("build_property.OpenEndpointsRuntime", out var runtime);
         var on = string.Equals(enabled?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
-        var catalogOn = string.Equals(catalog?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
         var documentTitle = string.IsNullOrWhiteSpace(title) ? "API" : title!.Trim();
         return new DocumentOptions(
             on,
@@ -183,9 +179,6 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
             string.IsNullOrWhiteSpace(version) ? "0.1.0" : version!.Trim(),
             string.IsNullOrWhiteSpace(naming) ? null : naming!.Trim(),
             DocumentProfile.Default,
-            catalogOn,
-            string.IsNullOrWhiteSpace(catalogTitle) ? documentTitle : catalogTitle!.Trim(),
-            string.IsNullOrWhiteSpace(catalogVersion) ? "1.0" : catalogVersion!.Trim(),
             string.Equals(runtime?.Trim(), "true", StringComparison.OrdinalIgnoreCase),
             profilePath is { Length: > 0 } ? profilePath : null
         );
@@ -275,9 +268,6 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
             options.Version,
             options.GenericNamingOverride,
             profile,
-            options.CatalogEnabled,
-            options.CatalogTitle,
-            options.CatalogVersion,
             options.RuntimeEnabled,
             options.ProfilePath
         );
@@ -311,19 +301,6 @@ public sealed class OpenApiDocumentGenerator : IIncrementalGenerator
                 {
                     output.AddSource(hintName, source);
                 }
-            }
-        }
-
-        if (options.CatalogEnabled)
-        {
-            var (catalogJson, catalogDiagnostics) = CatalogComposer.Compose(compilation, options);
-            diagnostics.AddRange(catalogDiagnostics);
-            if (catalogJson is not null)
-            {
-                output.AddSource(
-                    CatalogDocumentEmitter.HintName,
-                    CatalogDocumentEmitter.Source(catalogJson)
-                );
             }
         }
 

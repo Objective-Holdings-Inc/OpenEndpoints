@@ -28,7 +28,7 @@ public sealed class AllocationGateTests
         MergeInput[] inputs =
         [
             Input("orders", "openapi", Path.Combine(documents, "orders.openapi.json")),
-            Input("notes", "opentransport", Path.Combine(documents, "notes.catalog.json")),
+            Input("notes", "openapi", Path.Combine(documents, "notes.openapi.json")),
         ];
         var engine = new MergeEngine(
             new MergeOptions { Title = "Platform API", Version = "1.0.0" }

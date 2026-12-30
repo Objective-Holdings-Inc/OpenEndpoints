@@ -17,7 +17,7 @@ Goldens shared with the reader tests of the proxy project live at
 | --- | --- |
 | `version` | `1` |
 | `services[]` | one entry per merged service (plan 2.4) |
-| `routes[]` | one entry per REST path item and each OpenTransport mount |
+| `routes[]` | one entry per REST path item |
 
 ## Service entry
 
@@ -27,8 +27,7 @@ Goldens shared with the reader tests of the proxy project live at
 | `prefix` | path prefix the merged document uses | merge configuration (`/{serviceId}` default) |
 | `stripPrefix` | whether the proxy removes the prefix | merge configuration (default true) |
 | `destination` | logical name, never an address | merge configuration (default: service id) |
-| `protocols` | `http1`, `http2`, `http3` | `x-openendpoints-route` of an OpenAPI document, or configuration (a catalog never carries the key: `OEM1120`) |
-| `mounts[]` | `{ kind: "webtransport" \| "websocket", path }` | document kind |
+| `protocols` | `http1`, `http2`, `http3` | `x-openendpoints-route` of an OpenAPI document, or configuration |
 | `hosts[]` | hostnames for host-based routing | configuration or document |
 | `timeouts.requestMicroseconds` | request timeout | configuration or document |
 | `timeouts.idleMicroseconds` | idle timeout | configuration or document |
@@ -48,10 +47,6 @@ content is `OEM1116`. Identical values are accepted.
 | `methods` | upper-case HTTP methods, ordinal |
 | `operationId` | OpenAPI operation id when present |
 | `roles` | unified roles from OpenAPI `x-roles` across the path item: omitted or JSON `null` is anonymous, `[]` is deny-all, `[r…]` is any-of; if any operation is deny-all the row is deny-all; a non-array or an array with a non-string item is refused (`OEM1004`) |
-| `shape` | `rest`, `opentransport-hub`, `websocket`, or `webtransport` |
+| `shape` | `rest` |
 | `hosts[]` | copied from the service when set |
 | `timeouts` | copied from the service when set |
-
-OpenTransport catalog mounts produce two routes: `<mount>` as `webtransport` with
-method `CONNECT` (extended CONNECT, OT-SES-001) and `<mount>-ws` as `websocket` with
-method `GET` (the HTTP upgrade).

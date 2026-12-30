@@ -38,9 +38,8 @@ bug; killing processes you did not start.
 ## What this repository is
 
 A library of typed ASP.NET endpoints plus a Roslyn generator that writes the service's OpenAPI
-3.2 document at build time, and a merge tool that combines the documents of many services (and,
-through `OpenEndpoints.Merge.OpenTransport`, OpenTransport catalogs) into one document and one
-proxy-neutral route table. Read `DESIGN-LOCK.md` first.
+3.2 document at build time, and a merge tool that combines the documents of many services into
+one document and one proxy-neutral route table. Read `DESIGN-LOCK.md` first.
 
 ## Rules
 

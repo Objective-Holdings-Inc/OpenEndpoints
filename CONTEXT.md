@@ -11,7 +11,7 @@
 - **Generic template**: the open schema of a generic type, using `$dynamicAnchor` and
   `$dynamicRef`; each closed use is an expanded schema that links back to it.
 - **Merge**: combining the documents of many services into one, prefixed per service.
-- **Document kind**: a reader and merger for one input format (`OpenApi`, `OpenTransportApi`).
+- **Document kind**: a reader and merger for one input format (`OpenApi`).
 - **Route table**: the proxy-neutral JSON the merge tool writes for a reverse proxy.
 - **Static serving**: the document is a constant in the assembly (or a file in the output) and
   the host serves bytes; nothing is generated at run time.

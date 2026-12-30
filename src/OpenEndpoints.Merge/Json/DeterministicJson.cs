@@ -7,7 +7,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using OpenEndpoints.Merge.Catalog;
+using OpenEndpoints.Merge.Diagnostics;
 
 namespace OpenEndpoints.Merge.Json;
 
@@ -312,7 +312,7 @@ internal static class DeterministicJson
 
                         break;
                     case JsonValue longLeaf
-                        when CatalogSchema.TryReadLongJsonElementStringPrefix(
+                        when JsonExcerpt.TryReadLongJsonElementStringPrefix(
                             longLeaf,
                             maxChars + 1,
                             out var longLeafPrefix,

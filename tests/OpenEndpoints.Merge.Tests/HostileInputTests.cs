@@ -195,7 +195,7 @@ public sealed class HostileInputTests
     }
 
     [Test]
-    public async Task RefCycle_WithMatchingCatalogType_DoesNotOverflow()
+    public async Task RefCycle_DoesNotOverflow()
     {
         var openApi = new MergeInput
         {
@@ -209,10 +209,8 @@ public sealed class HostileInputTests
                 "orders"
             ),
         };
-        var catalog = SampleDocuments.Catalog("orders", "Item");
         var result = new MergeEngine(new MergeOptions { Title = "t", Version = "1" }).Merge([
             openApi,
-            catalog,
         ]);
         await Assert.That(result.Succeeded).IsFalse();
         await Assert
@@ -1572,7 +1570,7 @@ public sealed class HostileInputTests
             .That(credDiag.Message.Contains("supersecret", StringComparison.Ordinal))
             .IsFalse();
 
-        // S4c: Whitespace MergeInput.Destination normalizes to ServiceId for both OpenAPI and OpenTransport.
+        // S4c: Whitespace MergeInput.Destination normalizes to ServiceId for OpenAPI.
         var oaWs = new MergeInput
         {
             ServiceId = "alpha",
@@ -1587,19 +1585,6 @@ public sealed class HostileInputTests
         await Assert.That(oaWsRes.Succeeded).IsTrue();
         await Assert.That(SchemaFiles.OpenApi32().IsValid(oaWsRes.WriteOpenApiUtf8())).IsTrue();
         await Assert.That(oaWsRes.RouteTable!.Services.Single().Destination).IsEqualTo("alpha");
-
-        var otWs = new MergeInput
-        {
-            ServiceId = "notes",
-            Kind = DocumentKindNames.OpenTransport,
-            Destination = " \t ",
-            Document = SampleDocuments
-                .Catalog("notes", "Note", mount: "notes/.well-known/ot")
-                .Document,
-        };
-        var otWsRes = new MergeEngine(SampleDocuments.Options()).Merge([otWs]);
-        await Assert.That(otWsRes.Succeeded).IsTrue();
-        await Assert.That(otWsRes.RouteTable!.Services.Single().Destination).IsEqualTo("notes");
 
         // S5: Dangling absolute & relative symlinks rejected by PathScope.ResolveDirectory (OEM0001),
         // and pre-existing output-file symlink rejected by MergeSession.Write (OEM0005) without clobbering victim.
@@ -1656,7 +1641,7 @@ public sealed class HostileInputTests
     // symlinked parent, symlink loop, 41-hop chain -> OEM0001), atomic output write (no .tmp left,
     // symlink refused with OEM0005), control/interior-whitespace URL rejection + trimming + query/frag
     // redaction + SourceA==null on OEM1117, OEM1006 prototype pollution on MergeInput and custom
-    // IApiDocumentKind Catalog, and whitespace Destination normalization for custom kinds.
+    // IApiDocumentKind document, and whitespace Destination normalization for custom kinds.
     [Test]
     public async Task Round19_realpath_symlinks_atomic_write_controls_proto_and_custom_kind()
     {
@@ -1885,7 +1870,7 @@ public sealed class HostileInputTests
             )
             .IsEqualTo("https://api.example.test/v1?api_key=topsecret#frag");
 
-        // S6: Prototype pollution key __proto__ rejected on direct MergeInput and custom IApiDocumentKind Catalog.
+        // S6: Prototype pollution key __proto__ rejected on direct MergeInput and custom IApiDocumentKind document.
         var protoDoc = new System.Text.Json.Nodes.JsonObject
         {
             ["openapi"] = "3.2.0",
@@ -1914,21 +1899,19 @@ public sealed class HostileInputTests
             )
             .IsTrue();
 
-        var protoCatalog = (System.Text.Json.Nodes.JsonObject)
-            SampleDocuments
-                .Catalog("notes", "Note", mount: "notes/.well-known/ot")
-                .Document.DeepClone();
-        protoCatalog["info"]!["__proto__"] = "evil";
+        var protoOpenApi = (System.Text.Json.Nodes.JsonObject)
+            SampleDocuments.OpenApi("notes", "/list").Document.DeepClone();
+        protoOpenApi["info"]!["__proto__"] = "evil";
         var customProtoEngine = new MergeEngine(
             SampleDocuments.Options(),
-            extraKinds: [new CustomCatalogPlugin(protoCatalog, destination: "notes")]
+            extraKinds: [new CustomOpenApiPlugin(protoOpenApi, destination: "notes")]
         );
         var customProtoRes = customProtoEngine.Merge(
             new LoadedDocumentSource([
                 new SourceDocument
                 {
                     ServiceId = "notes",
-                    Kind = "custom-cat",
+                    Kind = "custom-oa",
                     Root = new System.Text.Json.Nodes.JsonObject(),
                 },
             ])
@@ -1943,20 +1926,18 @@ public sealed class HostileInputTests
             .IsTrue();
 
         // N3: Custom IApiDocumentKind returning whitespace-only Destination normalizes to ServiceId.
-        var cleanCatalog = (System.Text.Json.Nodes.JsonObject)
-            SampleDocuments
-                .Catalog("notes", "Note", mount: "notes/.well-known/ot")
-                .Document.DeepClone();
+        var cleanOpenApi = (System.Text.Json.Nodes.JsonObject)
+            SampleDocuments.OpenApi("notes", "/list").Document.DeepClone();
         var customWsEngine = new MergeEngine(
             SampleDocuments.Options(),
-            extraKinds: [new CustomCatalogPlugin(cleanCatalog, destination: "   ")]
+            extraKinds: [new CustomOpenApiPlugin(cleanOpenApi, destination: "   ")]
         );
         var customWsRes = customWsEngine.Merge(
             new LoadedDocumentSource([
                 new SourceDocument
                 {
                     ServiceId = "notes",
-                    Kind = "custom-cat",
+                    Kind = "custom-oa",
                     Root = new System.Text.Json.Nodes.JsonObject(),
                 },
             ])
@@ -1965,55 +1946,29 @@ public sealed class HostileInputTests
         await Assert.That(customWsRes.RouteTable!.Services.Single().Destination).IsEqualTo("notes");
     }
 
-    private sealed class CustomCatalogPlugin(
-        System.Text.Json.Nodes.JsonObject catalog,
-        string destination
+    private sealed class CustomOpenApiPlugin(
+        System.Text.Json.Nodes.JsonObject openApi,
+        string? destination = null
     ) : IApiDocumentKind
     {
-        public string Kind => "custom-cat";
+        public string Kind => "custom-oa";
 
         public NormalizedDocument Normalize(SourceDocument source, MergeOptions options) =>
             new()
             {
                 ServiceId = source.ServiceId,
                 Kind = Kind,
-                Catalog = catalog,
+                OpenApi = openApi,
                 MountPrefix = "/" + source.ServiceId,
-                Destination = destination,
+                Destination = destination ?? source.ServiceId,
                 StripPrefix = true,
                 Diagnostics = [],
             };
     }
 
     [Test]
-    public async Task Round20_prototype_pollution_catalog_source_custom_kind_and_yarp()
+    public async Task Round20_prototype_pollution_source_custom_kind_and_yarp()
     {
-        // S3: Direct OpenTransportDocumentKind.Normalize rejects nested __proto__ with OEM1006.
-        var directCat = new OpenEndpoints.Merge.Catalog.OpenTransportDocumentKind().Normalize(
-            new SourceDocument
-            {
-                ServiceId = "alpha",
-                Kind = DocumentKindNames.OpenTransport,
-                Root = new System.Text.Json.Nodes.JsonObject
-                {
-                    ["format"] = "1.0",
-                    ["info"] = new System.Text.Json.Nodes.JsonObject
-                    {
-                        ["title"] = "a",
-                        ["version"] = "1.0.0",
-                        ["__proto__"] = "evil",
-                    },
-                    ["types"] = new System.Text.Json.Nodes.JsonArray(),
-                    ["services"] = new System.Text.Json.Nodes.JsonArray(),
-                },
-            },
-            MergeOptions.Default
-        );
-        await Assert
-            .That(directCat.Diagnostics.Any(static d => d.Code == OemCodes.PrototypePollutionKey))
-            .IsTrue();
-        await Assert.That(directCat.Catalog).IsNull();
-
         // N2: MergeEngine.Merge(IApiDocumentSource) rejects Root containing __proto__ with OEM1006.
         var srcRes = new MergeEngine(SampleDocuments.Options()).Merge(
             new InlineSource([
@@ -2156,7 +2111,7 @@ public sealed class HostileInputTests
     }
 
     [Test]
-    public async Task Round21_direct_kinds_unmasked_catalog_proto_and_custom_kind_mutations()
+    public async Task Round21_direct_kinds_unmasked_document_proto_and_custom_kind_mutations()
     {
         // N2: Direct OpenApiDocumentKind.Normalize rejects ServiceId / Destination matching prototype-pollution keys.
         var validOa = new System.Text.Json.Nodes.JsonObject
@@ -2197,78 +2152,6 @@ public sealed class HostileInputTests
         await Assert.That(oaBadDest.OpenApi).IsNull();
         await Assert
             .That(oaBadDest.Diagnostics.Any(static d => d.Code == OemCodes.PrototypePollutionKey))
-            .IsTrue();
-
-        // N2: Direct OpenTransportDocumentKind.Normalize rejects ServiceId / Destination prototype-pollution keys
-        // AND does not mask OEM1006 when CatalogSchema.Check also emits OEM1120.
-        var validCat = new System.Text.Json.Nodes.JsonObject
-        {
-            ["format"] = "1.0",
-            ["info"] = new System.Text.Json.Nodes.JsonObject
-            {
-                ["title"] = "a",
-                ["version"] = "1.0.0",
-            },
-            ["types"] = new System.Text.Json.Nodes.JsonArray(),
-            ["services"] = new System.Text.Json.Nodes.JsonArray(),
-        };
-        var otKind = new OpenEndpoints.Merge.Catalog.OpenTransportDocumentKind();
-        var otBadSvc = otKind.Normalize(
-            new SourceDocument
-            {
-                ServiceId = "__proto__",
-                Kind = DocumentKindNames.OpenTransport,
-                Root = (System.Text.Json.Nodes.JsonObject)JsonTree.Clone(validCat)!,
-            },
-            MergeOptions.Default
-        );
-        await Assert.That(otBadSvc.Catalog).IsNull();
-        await Assert
-            .That(otBadSvc.Diagnostics.Any(static d => d.Code == OemCodes.PrototypePollutionKey))
-            .IsTrue();
-
-        var otBadDest = otKind.Normalize(
-            new SourceDocument
-            {
-                ServiceId = "alpha",
-                Destination = "prototype",
-                Kind = DocumentKindNames.OpenTransport,
-                Root = (System.Text.Json.Nodes.JsonObject)JsonTree.Clone(validCat)!,
-            },
-            MergeOptions.Default
-        );
-        await Assert.That(otBadDest.Catalog).IsNull();
-        await Assert
-            .That(otBadDest.Diagnostics.Any(static d => d.Code == OemCodes.PrototypePollutionKey))
-            .IsTrue();
-
-        var unmaskedCat = otKind.Normalize(
-            new SourceDocument
-            {
-                ServiceId = "alpha",
-                Kind = DocumentKindNames.OpenTransport,
-                Root = new System.Text.Json.Nodes.JsonObject
-                {
-                    ["format"] = "1.0",
-                    ["unknownTopKey"] = 1,
-                    ["info"] = new System.Text.Json.Nodes.JsonObject
-                    {
-                        ["title"] = "a",
-                        ["version"] = "1.0.0",
-                        ["__proto__"] = "evil",
-                    },
-                    ["types"] = new System.Text.Json.Nodes.JsonArray(),
-                    ["services"] = new System.Text.Json.Nodes.JsonArray(),
-                },
-            },
-            MergeOptions.Default
-        );
-        await Assert.That(unmaskedCat.Catalog).IsNull();
-        await Assert
-            .That(unmaskedCat.Diagnostics.Any(static d => d.Code == OemCodes.InvalidCatalog))
-            .IsTrue();
-        await Assert
-            .That(unmaskedCat.Diagnostics.Any(static d => d.Code == OemCodes.PrototypePollutionKey))
             .IsTrue();
 
         // N3: Custom IApiDocumentKind mutating result.ServiceId or result.Destination to __proto__/constructor -> OEM1006.
@@ -2314,18 +2197,11 @@ public sealed class HostileInputTests
     }
 
     [Test]
-    public async Task Round22_plugin_diagnostics_direct_source_bounds_and_unmasked_catalog_proto()
+    public async Task Round22_plugin_diagnostics_and_direct_source_bounds()
     {
         var hugeSvc = "svc-" + new string('x', 500);
 
-        // Q-S1/S3: Direct CheckFormat (OEM1106), RouteHints (OEM1004), and FileDocumentSource (OEM0002) bound SourceA.
-        var badFmt = OpenEndpoints.Merge.Catalog.OpenTransportDocumentKind.CheckFormat(
-            new System.Text.Json.Nodes.JsonObject { ["format"] = "2.0" },
-            hugeSvc
-        );
-        await Assert.That(badFmt).IsNotNull();
-        await Assert.That(badFmt!.SourceA!.Length).IsLessThanOrEqualTo(259);
-
+        // Q-S1/S3: Direct RouteHints (OEM1004) and FileDocumentSource (OEM0002) bound SourceA.
         var hintDiags = new List<MergeDiagnostic>();
         OpenEndpoints.Merge.Routing.RouteHints.CheckValues(
             new OpenEndpoints.Merge.Routing.RouteHints { RequestMicroseconds = -1 },
@@ -2397,7 +2273,6 @@ public sealed class HostileInputTests
                     evilSource
                 ),
             ],
-            EntityLinks = [],
             PathCounts = new Dictionary<string, int>(StringComparer.Ordinal),
             AppliedPolicies = new Dictionary<string, string>(StringComparer.Ordinal),
         };
@@ -2426,7 +2301,6 @@ public sealed class HostileInputTests
                     boundedSrc258
                 ),
             ],
-            EntityLinks = [],
             PathCounts = new Dictionary<string, int>(StringComparer.Ordinal),
             AppliedPolicies = new Dictionary<string, string>(StringComparer.Ordinal),
         };
@@ -2434,67 +2308,6 @@ public sealed class HostileInputTests
         await Assert.That(preserveObj["location"]!.GetValue<string>()).IsEqualTo(bounded258);
         await Assert.That(preserveObj["sourceA"]!.GetValue<string>()).IsEqualTo(boundedSrc258);
         await Assert.That(preserveObj["sourceB"]!.GetValue<string>()).IsEqualTo(boundedSrc258);
-
-        // N2: Concurrent OEM1106 + OEM1006, and concurrent OEM1120 + double.NaN + OEM1006 in OpenTransportDocumentKind.Normalize.
-        var otKind = new OpenEndpoints.Merge.Catalog.OpenTransportDocumentKind();
-        var badFmtProto = otKind.Normalize(
-            new SourceDocument
-            {
-                ServiceId = "alpha",
-                Kind = DocumentKindNames.OpenTransport,
-                Root = new System.Text.Json.Nodes.JsonObject
-                {
-                    ["format"] = "2.0",
-                    ["info"] = new System.Text.Json.Nodes.JsonObject
-                    {
-                        ["title"] = "a",
-                        ["version"] = "1.0.0",
-                        ["__proto__"] = "evil",
-                    },
-                    ["types"] = new System.Text.Json.Nodes.JsonArray(),
-                    ["services"] = new System.Text.Json.Nodes.JsonArray(),
-                },
-            },
-            MergeOptions.Default
-        );
-        await Assert.That(badFmtProto.Catalog).IsNull();
-        await Assert
-            .That(badFmtProto.Diagnostics.Any(static d => d.Code == OemCodes.CatalogFormat))
-            .IsTrue();
-        await Assert
-            .That(badFmtProto.Diagnostics.Any(static d => d.Code == OemCodes.PrototypePollutionKey))
-            .IsTrue();
-
-        // LIFO stack pops last-added property first, so place double.NaN AFTER info to ensure
-        // NonScalarValue is visited before __proto__ and does NOT mask OEM1006.
-        var nanAndProto = otKind.Normalize(
-            new SourceDocument
-            {
-                ServiceId = "alpha",
-                Kind = DocumentKindNames.OpenTransport,
-                Root = new System.Text.Json.Nodes.JsonObject
-                {
-                    ["format"] = "1.0",
-                    ["info"] = new System.Text.Json.Nodes.JsonObject
-                    {
-                        ["title"] = "a",
-                        ["version"] = "1.0.0",
-                        ["__proto__"] = "evil",
-                    },
-                    ["types"] = new System.Text.Json.Nodes.JsonArray(),
-                    ["services"] = new System.Text.Json.Nodes.JsonArray(),
-                    ["unknownTop"] = System.Text.Json.Nodes.JsonValue.Create(double.NaN),
-                },
-            },
-            MergeOptions.Default
-        );
-        await Assert.That(nanAndProto.Catalog).IsNull();
-        await Assert
-            .That(nanAndProto.Diagnostics.Any(static d => d.Code == OemCodes.InvalidCatalog))
-            .IsTrue();
-        await Assert
-            .That(nanAndProto.Diagnostics.Any(static d => d.Code == OemCodes.PrototypePollutionKey))
-            .IsTrue();
     }
 
     // R23 Security Should #2, Quality Should #1, Security Should #3, Quality Should #2:
@@ -2595,7 +2408,6 @@ public sealed class HostileInputTests
                 ),
                 new MergeDiagnostic("OK", MergeSeverity.Warning, "/", "ok", Diff: evilCtrlDiff),
             ],
-            EntityLinks = [],
             PathCounts = new Dictionary<string, int>(StringComparer.Ordinal),
             AppliedPolicies = new Dictionary<string, string>(StringComparer.Ordinal),
         };
@@ -2925,26 +2737,6 @@ public sealed class HostileInputTests
         );
         await Assert.That(openApiSourceRes.Succeeded).IsTrue();
 
-        var catalogRes = new MergeEngine(SampleDocuments.Options()).Merge([
-            new MergeInput
-            {
-                ServiceId = null!,
-                Kind = DocumentKindNames.OpenTransport,
-                Document = new System.Text.Json.Nodes.JsonObject
-                {
-                    ["format"] = "1.0",
-                    ["info"] = new System.Text.Json.Nodes.JsonObject
-                    {
-                        ["title"] = "c",
-                        ["version"] = "1.0.0",
-                    },
-                    ["types"] = new System.Text.Json.Nodes.JsonArray(),
-                    ["services"] = new System.Text.Json.Nodes.JsonArray(),
-                },
-            },
-        ]);
-        await Assert.That(catalogRes.Succeeded).IsTrue();
-
         var nullPluginRes = new MergeEngine(
             SampleDocuments.Options(),
             extraKinds: [new NullFieldsPluginKind(validOpenApi)]
@@ -3003,7 +2795,7 @@ public sealed class HostileInputTests
         await Assert.That(allocated).IsLessThan(10_000_000L);
     }
 
-    // R27 Security Nit #2: Custom IApiDocumentKind returning null MountPrefix, Mounts, and Diagnostics
+    // R27 Security Nit #2: Custom IApiDocumentKind returning null MountPrefix and Diagnostics
     // (including two documents sharing ServiceId so RouteTableBuilder.MergeService runs) completes cleanly.
     [Test]
     public async Task Round27_null_mount_prefix_mounts_and_diagnostics_from_plugin_complete_without_throwing()
@@ -3180,7 +2972,6 @@ public sealed class HostileInputTests
                 MountPrefix = null!,
                 Destination = source.ServiceId,
                 StripPrefix = true,
-                Mounts = null!,
                 Diagnostics = null!,
             };
     }
@@ -3393,24 +3184,6 @@ public sealed class HostileInputTests
             MergeOptions options,
             ICollection<MergeDiagnostic> diagnostics
         ) => docs;
-    }
-
-    private sealed class CustomOpenApiPlugin(System.Text.Json.Nodes.JsonObject openApi)
-        : IApiDocumentKind
-    {
-        public string Kind => "custom-oa";
-
-        public NormalizedDocument Normalize(SourceDocument source, MergeOptions options) =>
-            new()
-            {
-                ServiceId = source.ServiceId,
-                Kind = Kind,
-                OpenApi = openApi,
-                MountPrefix = "/" + source.ServiceId,
-                Destination = source.ServiceId,
-                StripPrefix = true,
-                Diagnostics = [],
-            };
     }
 
     private sealed class NonSeekableRepeatingStream(int totalBytes) : Stream

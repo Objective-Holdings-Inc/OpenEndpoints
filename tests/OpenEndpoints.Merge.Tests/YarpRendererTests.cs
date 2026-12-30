@@ -18,7 +18,7 @@ public sealed class YarpRendererTests
     {
         var result = new MergeEngine(SampleDocuments.Options()).Merge([
             SampleDocuments.OpenApi("orders", "/items", operationId: "GetItem"),
-            SampleDocuments.Catalog("notes", "Note", mount: "notes/.well-known/ot"),
+            SampleDocuments.OpenApi("notes", "/list", operationId: "GetNote"),
         ]);
         await Assert.That(result.Succeeded).IsTrue();
         var tableJson = Encoding.UTF8.GetString(result.WriteRouteTableUtf8());

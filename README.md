@@ -21,9 +21,9 @@ so a gateway's merged document is also a build product.
 | `src/OpenEndpoints.Abstractions` | the outcome family and `IRequestValidator<T>` |
 | `src/OpenEndpoints` | the endpoint runtime: endpoints, groups, exception handler, static document serving |
 | `src/OpenEndpoints.FluentValidation`, `src/OpenEndpoints.AI` | adapters (not Native AOT compatible) |
-| `src/OpenEndpoints.Generator` | the Roslyn generator and its MSBuild targets: the OpenAPI 3.2 document, the non-service catalog skeleton, and (with `OpenEndpointsRuntime`) the generated handlers and registration |
+| `src/OpenEndpoints.Generator` | the Roslyn generator and its MSBuild targets: the OpenAPI 3.2 document and (with `OpenEndpointsRuntime`) the generated handlers and registration |
 | `src/OpenEndpoints.Build` | the extract CLI that writes the document from a built assembly |
-| `src/OpenEndpoints.Merge` | the merge library, with the OpenAPI and OpenTransport document kinds |
+| `src/OpenEndpoints.Merge` | the merge library, with the OpenAPI document kind |
 | `src/OpenEndpoints.Merge.Tool`, `src/OpenEndpoints.Merge.Build` | the merge CLI and the MSBuild task |
 | `src/OpenEndpoints.Merge.Yarp` | the YARP renderer of the route table |
 | `tests/` | TUnit tests and the AOT publish smoke |
@@ -43,8 +43,7 @@ relative to the project (`OpenEndpointsDocumentOutput`, for example
 `docs/aot-baseline.md`. Schema naming shared with OpenTransport is in
 `docs/schema-conventions.md`. The anonymous operation and the host's part of REST authentication
 are in `docs/rest-authentication.md`. Merge rules are in `docs/merge-rules.md`. The proxy-neutral
-route table is in `docs/route-table.md`. Status of catalog producer and hub removal is in
-`docs/catalog-producer.md` and `docs/migrating-a-catalog-producer.md`. The optional `openendpoints.profile.json` (see
+route table is in `docs/route-table.md`. The optional `openendpoints.profile.json` (see
 `docs/profile.md`) is AdditionalFiles: info, servers, naming, type map, extra schemas and
 security schemes.
 

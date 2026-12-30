@@ -273,6 +273,16 @@ release train of OpenTransport.NET.
 
 ### Removed
 
+- Remaining catalog producer output (`CatalogComposer`, `CatalogDocumentEmitter`,
+  `OpenEndpointsCatalog*` MSBuild properties and targets, `extract-catalog`, the 4-argument
+  `DocumentExtractor.Read` overload, and unused diagnostics `OE0038`–`OE0039`).
+- Catalog and cross-kind linking inputs from `OpenEndpoints.Merge` (`OpenTransportDocumentKind`,
+  `CatalogMerger`, `CatalogSchema`, `EntityLinker`, `MountContribution`, `OEM1106`–`OEM1108`,
+  `OEM1110`, `OEM1118`–`OEM1120`, `OEM1122`, and `catalog.json` / `entityLinks` / `mounts`
+  outputs), `docs/catalog-producer.md`, `docs/migrating-a-catalog-producer.md`, and
+  `samples/Sample.Gateway/documents/notes.catalog.json` (replaced with OpenAPI 3.2
+  `documents/notes.openapi.json`). Shared JSON excerpt and refusal helpers moved to
+  `JsonExcerpt`. `OpenEndpoints.Merge` produces OpenAPI 3.2 and the REST route table only.
 - Hubs (`Hub<TSelf>`, `IHub`, `IHubOperation`, `IHubOperation<,>`, `IHubOperation<,,>`, `IRecordHub<,>`),
   `OperationShapes`, `ICatalogService`, hub/service generator discovery/readers/writers (`HubGraph`,
   `HubModel`, `HubReader`, `CatalogServicesWriter`), catalog `services` output, hub session-only 405

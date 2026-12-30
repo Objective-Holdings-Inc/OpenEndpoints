@@ -1,5 +1,5 @@
 ---
-lockVersion: 7
+lockVersion: 8
 date: 2026-12-29
 owner: the owner
 built: false
@@ -34,18 +34,18 @@ exactly that name.
 
 ### D3. OpenAPI 3.2 is the floor, with full generics
 
-- Decision: documents are OpenAPI 3.2 only, in both directions; there is no down-conversion and no 3.0 or 3.1 input or output. Generic types are emitted as expanded closed schemas plus `$dynamicRef` templates plus a generic link, the same form as the OpenTransport repository.
-- Owner words: "OpenAPI 3.2 is the FLOOR everywhere: nothing below 3.2 is supported" (relayed, 2026-12-01)
-- Date: 2026-12-01
+- Decision: documents are OpenAPI 3.2 only, in both directions; there is no down-conversion and no 3.0 or 3.1 input or output. Generic types are emitted as expanded closed schemas plus `$dynamicRef` templates plus a generic link.
+- Owner words: "OpenAPI 3.2 is the FLOOR everywhere: nothing below 3.2 is supported" (relayed, 2026-12-01); divestment ruling (Owner (2026-12-29)): OpenEndpoints produces and merges OpenAPI 3.2 only, with no catalog producer output.
+- Date: 2026-12-29
 - Ports: none
 - Guard: `tests/OpenEndpoints.Merge.Tests/VersionFloorTests.cs::DocumentsBelow32AreRefused`
 - Status: LOCKED
 
-### D4. The merge tool lives here and takes more than one document kind
+### D4. The merge tool lives here and merges OpenAPI 3.2 documents
 
-- Decision: the tool that merges the documents of many services behind one reverse proxy is hosted here. Its input is a list of sources with a kind (`OpenApi` or `OpenTransportApi`), a path, an optional service prefix and an optional mount. The dependency runs one way: `OpenEndpoints.Merge.OpenTransport` references `OpenTransport.Api`, never the reverse; `OpenEndpoints.Merge` itself references neither.
-- Owner words: "The tooling that MERGES the OpenAPI documents of many services behind one reverse proxy into a single document is hosted in OpenEndpoints" (relayed, 2026-11-30); "the dependency runs ONE way: OpenEndpoints.Merge -> OpenTransport.Api (never the reverse)" (relayed, 2026-12-01)
-- Date: 2026-12-01
+- Decision: the tool that merges the OpenAPI 3.2 documents of many services behind one reverse proxy is hosted here. Its input is a list of sources with a kind (`openapi`, or an explicitly registered custom `IApiDocumentKind`), a path, and an optional service prefix. `OpenEndpoints.Merge` has no catalog kind, no cross-kind entity linker, no mount contributions, and no external transport dependency.
+- Owner words: "The tooling that MERGES the OpenAPI documents of many services behind one reverse proxy into a single document is hosted in OpenEndpoints" (relayed, 2026-11-30); divestment ruling (Owner (2026-12-29)): OpenEndpoints is completely divested from OpenTransport catalog producer and merge inputs.
+- Date: 2026-12-29
 - Ports: none
 - Guard: `tests/OpenEndpoints.Merge.Tests/ArchitectureTests.cs::CoreMergeReferencesNoTransport`
 - Status: LOCKED
@@ -160,4 +160,12 @@ exactly that name.
   - Owner (2026-12-29): "OpenEndpoints doesn't have hubs. It only has endpoints. ... All concrete endpoints MUST fill in a value including null."
   - Owner (2026-12-29): "Open transport has absolutely nothing to do with open endpoints. It shouldn't matter one whit"
 - Change: `lockVersion` 6 to 7. Removes hubs (`Hub`, `IHub`, `IHubOperation`, `IRecordHub`), `OperationShapes`, `ICatalogService`, hub/service generator readers and writers (`HubGraph`, `HubModel`, `HubReader`, `CatalogServicesWriter`), catalog `services` output, hub/service-only diagnostics (`OE0030`–`OE0037`), hub samples (`Sample.Chat`, `Sample.Connectors`), and hub/service tests. `OpenEndpoints` does not fill catalog `services` from endpoints. Kept untouched pending separate owner decisions: the rest of the non-service catalog output (`CatalogComposer` skeleton, `CatalogDocumentEmitter`, `DocumentOptions`, generator props/targets, `OpenEndpoints.Build`), the `OpenTransport.Serialization` dependency and generator core compile include, and `OpenEndpoints.Merge` (including `Sample.Gateway` and `OpenEndpoints.Merge.Tests`).
+- Evidence: pending next build-enabled environment; no build, test, restore, or analyze was run for this change.
+
+### C8. Removal of catalog producer output and merge catalog inputs
+
+- Date: 2026-12-29
+- Owner instruction:
+  - Owner (2026-12-29): OpenEndpoints produces and merges OpenAPI 3.2 only, completely divested from OpenTransport catalog producer and merge inputs.
+- Change: `lockVersion` 7 to 8. Updates D3 and D4 to reflect OpenAPI 3.2 only production and merge. Removes `CatalogComposer`, `CatalogDocumentEmitter`, `OpenEndpointsCatalog*` options/props/targets, `extract-catalog`, the 4-argument `DocumentExtractor.Read` overload, and unused diagnostics `OE0038` and `OE0039`. Extracts shared JSON excerpt and refusal helpers from `CatalogSchema` into `JsonExcerpt`, then removes `Catalog/`, `CrossKind/EntityLinker.cs`, `MountContribution`, and catalog/link/mount handling from `OpenEndpoints.Merge` (including `OEM1106`–`OEM1108`, `OEM1110`, `OEM1118`–`OEM1120`, and `OEM1122`, keeping `OEM1109`). Replaces `Sample.Gateway`'s catalog fixture with OpenAPI 3.2 `documents/notes.openapi.json`. Serialization divestment (`OpenTransport.Serialization`, `RuntimeComposer`, `GeneratedHandlers`) follows in the next stacked branch.
 - Evidence: pending next build-enabled environment; no build, test, restore, or analyze was run for this change.

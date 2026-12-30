@@ -5,8 +5,8 @@ namespace OpenEndpoints.Merge.Documents;
 
 /// <summary>
 /// A reader and normalizer for one document format. Kinds are registered explicitly with
-/// <see cref="MergeEngine"/> (the OpenAPI and OpenTransport kinds always, others through
-/// <c>extraKinds</c>), never found by scanning; a source names its kind.
+/// <see cref="MergeEngine"/> (the OpenAPI kind always, others through <c>extraKinds</c>), never
+/// found by scanning; a source names its kind.
 /// </summary>
 public interface IApiDocumentKind
 {
@@ -14,8 +14,7 @@ public interface IApiDocumentKind
     string Kind { get; }
 
     /// <summary>
-    /// The source as OpenAPI paths and components, catalog services and types, and session mounts,
-    /// with the diagnostics of the reading.
+    /// The source as OpenAPI paths and components, with the diagnostics of the reading.
     /// </summary>
     NormalizedDocument Normalize(SourceDocument source, MergeOptions options);
 }

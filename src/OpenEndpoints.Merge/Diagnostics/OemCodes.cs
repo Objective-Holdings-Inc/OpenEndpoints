@@ -31,19 +31,11 @@ public static class OemCodes
     public const string SecuritySchemeConflict = "OEM1103";
     public const string OperationIdConflict = "OEM1104";
     public const string WebhookConflict = "OEM1105";
-    public const string CatalogFormat = "OEM1106";
-    public const string CatalogTypeConflict = "OEM1107";
-    public const string CatalogServiceConflict = "OEM1108";
     public const string IdGrammar = "OEM1109";
-    public const string EntityShapeConflict = "OEM1110";
     public const string AbsoluteServerKept = "OEM1112";
     public const string TagDescriptionMismatch = "OEM1113";
     public const string RootExtensionDropped = "OEM1114";
     public const string SourceServersDropped = "OEM1115";
     public const string RouteHintConflict = "OEM1116";
     public const string BakedLoopback = "OEM1117";
-    public const string InvalidMount = "OEM1118";
-    public const string DuplicateMount = "OEM1119";
-    public const string InvalidCatalog = "OEM1120";
-    public const string CatalogPathConflict = "OEM1122";
 }

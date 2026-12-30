@@ -11,8 +11,6 @@ public sealed class MergeResult
 {
     public JsonObject? OpenApi { get; init; }
 
-    public JsonObject? Catalog { get; init; }
-
     public RouteTable? RouteTable { get; init; }
 
     public required MergeReport Report { get; init; }
@@ -27,16 +25,6 @@ public sealed class MergeResult
         }
 
         return DeterministicJson.Write(OpenApi, indented: true);
-    }
-
-    public byte[] WriteCatalogUtf8()
-    {
-        if (Catalog is null)
-        {
-            throw new InvalidOperationException("Merge did not produce a catalog.");
-        }
-
-        return DeterministicJson.Write(Catalog, indented: true);
     }
 
     public byte[] WriteRouteTableUtf8()

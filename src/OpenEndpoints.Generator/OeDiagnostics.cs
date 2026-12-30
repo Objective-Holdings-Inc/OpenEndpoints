@@ -100,18 +100,6 @@ internal static class OeDiagnostics
         "invalid-schema-name: [OpenApiSchemaName] must be a non-empty string matching ^[a-zA-Z0-9.\\-_]+$"
     );
 
-    internal static readonly DiagnosticDescriptor RouteCollision = Create(
-        "OE0038",
-        "The route of a session-only hub operation is taken",
-        "route-collision: '{0}' is a hub operation that lists no rest and answers 405 at '{1}', which is also {2}; OT-CAT-061: its composed path is still a route that no other operation may take"
-    );
-
-    internal static readonly DiagnosticDescriptor InvalidParameterType = Create(
-        "OE0039",
-        "A hub operation path parameter is not of a kind with a canonical text in a path",
-        "invalid-parameter-type: '{0}' path parameter '{1}' is of type {2}; OT-CAT-062: a path parameter is a boolean, string, uuid, date, time, datetime, an integer kind or an enum, never nullable"
-    );
-
     internal static readonly DiagnosticDescriptor ParameterNotBindable = Create(
         "OE0301",
         "A request member cannot be bound from a route value, the query, a header or the form",
@@ -135,7 +123,7 @@ internal static class OeDiagnostics
     ) => Diagnostic.Create(descriptor, location, args);
 
     /// <summary>
-    /// A refusal that says why no catalog or document was written is
+    /// A refusal that says why no document was written is
     /// <paramref name="notConfigurable"/>: a project cannot lower or suppress it in an editorconfig
     /// or a pragma (docs/diagnostics.md lists them).
     /// </summary>

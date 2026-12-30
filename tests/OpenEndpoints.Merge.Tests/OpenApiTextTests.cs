@@ -2390,8 +2390,8 @@ public sealed class OpenApiTextTests
 
     // R11 Should #1, Should #5 & Nit #4 (updated R12 Security Nit #5): Remaining 7 OpenApiMerger
     // diagnostic sites are capped with accurate Warning/Error summary severity, UnknownKind bounds
-    // untrusted ids/kinds, empty/whitespace servers are refused, non-lowercase HTTP methods emit
-    // IdGrammar, and x-openendpoints-entities is skipped by MergeRootExtensions.
+    // untrusted ids/kinds, empty/whitespace servers are refused, and non-lowercase HTTP methods
+    // emit IdGrammar.
     [Test]
     public async Task OpenApiMerger_caps_remaining_diagnostics_bounds_unknown_kind_and_handles_edge_cases()
     {
@@ -2409,7 +2409,6 @@ public sealed class OpenApiTextTests
             ["info"] = new JsonObject { ["title"] = "a", ["version"] = "1.0.0" },
             ["x-same"] = new JsonObject { ["a"] = 1, ["b"] = 2 },
             ["x-only-a"] = "only-a",
-            ["x-openendpoints-entities"] = new JsonArray("ignored"),
         };
         var rootB = new JsonObject
         {
@@ -2510,13 +2509,6 @@ public sealed class OpenApiTextTests
             .ToArray();
         await Assert.That(extDiags.Length).IsEqualTo(101);
         await Assert.That(extDiags[^1].Severity).IsEqualTo(MergeSeverity.Warning);
-        await Assert
-            .That(
-                extDiags.Any(static d =>
-                    d.Message.Contains("x-openendpoints-entities", StringComparison.Ordinal)
-                )
-            )
-            .IsFalse();
         await Assert
             .That(extDiags.Any(static d => d.Message.Contains("x-same", StringComparison.Ordinal)))
             .IsFalse();
@@ -4281,11 +4273,10 @@ public sealed class OpenApiTextTests
         }
     }
 
-    // R13 Security Should #2 & Quality Should #1: RefRewriter discriminator state across key maps
-    // (properties.discriminator, properties.properties.discriminator, components.schemas.properties.discriminator)
-    // and direct EntityLinker.Link(assumeAcyclic: true vs false).
+    // R13 Security Should #2: RefRewriter discriminator state across key maps
+    // (properties.discriminator, properties.properties.discriminator, components.schemas.properties.discriminator).
     [Test]
-    public async Task Round13_ref_rewriter_discriminator_nesting_and_entity_linker_assume_acyclic()
+    public async Task Round13_ref_rewriter_discriminator_nesting()
     {
         // 1. properties.discriminator.mapping is a schema property named "discriminator", NOT OAS discriminator -> 0 diags.
         var propDiscDoc = new JsonObject
@@ -4470,74 +4461,6 @@ public sealed class OpenApiTextTests
             )
             .IsEqualTo("#/components/schemas/BetaItem");
         await Assert.That(SchemaFiles.OpenApi32().IsValid(discMerged.WriteOpenApiUtf8())).IsTrue();
-
-        // 4. Direct EntityLinker.Link with assumeAcyclic: false (handles cycle safely) vs true (acyclic).
-        var cyclicOpenApi = new JsonObject
-        {
-            ["openapi"] = "3.2.0",
-            ["info"] = new JsonObject { ["title"] = "c", ["version"] = "1.0.0" },
-            ["paths"] = new JsonObject(),
-            ["components"] = new JsonObject
-            {
-                ["schemas"] = new JsonObject
-                {
-                    ["A"] = new JsonObject { ["$ref"] = "#/components/schemas/B" },
-                    ["B"] = new JsonObject { ["$ref"] = "#/components/schemas/A" },
-                },
-            },
-        };
-        var cyclicCatalog = new JsonObject
-        {
-            ["format"] = "1.0",
-            ["info"] = new JsonObject { ["title"] = "c", ["version"] = "1.0" },
-            ["types"] = new JsonArray(
-                new JsonObject
-                {
-                    ["name"] = "A",
-                    ["entry"] = "object",
-                    ["members"] = new JsonArray(),
-                }
-            ),
-            ["services"] = new JsonArray(),
-        };
-        var cycDiags = new List<MergeDiagnostic>();
-        _ = OpenEndpoints.Merge.CrossKind.EntityLinker.Link(
-            cyclicOpenApi,
-            cyclicCatalog,
-            cycDiags,
-            assumeAcyclic: false
-        );
-        await Assert
-            .That(cycDiags.Any(static d => d.Code == OemCodes.EntityShapeConflict))
-            .IsTrue();
-
-        var acyclicOpenApi = new JsonObject
-        {
-            ["openapi"] = "3.2.0",
-            ["info"] = new JsonObject { ["title"] = "c", ["version"] = "1.0.0" },
-            ["paths"] = new JsonObject(),
-            ["components"] = new JsonObject
-            {
-                ["schemas"] = new JsonObject
-                {
-                    ["A"] = new JsonObject { ["$ref"] = "#/components/schemas/B" },
-                    ["B"] = new JsonObject
-                    {
-                        ["type"] = "object",
-                        ["properties"] = new JsonObject(),
-                    },
-                },
-            },
-        };
-        var acycDiags = new List<MergeDiagnostic>();
-        var acycLinks = OpenEndpoints.Merge.CrossKind.EntityLinker.Link(
-            acyclicOpenApi,
-            cyclicCatalog,
-            acycDiags,
-            assumeAcyclic: true
-        );
-        await Assert.That(acycDiags.Count).IsEqualTo(0);
-        await Assert.That(acycLinks.Count).IsEqualTo(1);
     }
 
     // R14 Security Blocker B1 & Security Should S1: discriminator.mapping["$ref"] is rewritten
@@ -7789,63 +7712,6 @@ public sealed class OpenApiTextTests
             )
             .IsEqualTo(1);
 
-        // B3: RouteTableBuilder enforces MaxDocumentBytes on catalog mounts (with large Hosts/Destination) -> OEM1008.
-        var catMountsAmp = new MergeEngine(
-            new MergeOptions
-            {
-                Title = "t",
-                Version = "1.0.0",
-                MaxDocumentBytes = 400,
-            }
-        ).Merge([
-            new MergeInput
-            {
-                ServiceId = "svc",
-                Kind = DocumentKindNames.OpenTransport,
-                Destination = new string('d', 80),
-                RouteHints = new RouteHints { Hosts = [new string('h', 80) + ".example"] },
-                Document = StrictJsonParser.Parse(
-                    """
-                    {
-                      "format": "1.0",
-                      "info": { "title": "c", "version": "1.0.0" },
-                      "types": [],
-                      "services": [
-                        {
-                          "id": "svc-a",
-                          "mount": "m1",
-                          "hubs": [],
-                          "operations": []
-                        },
-                        {
-                          "id": "svc-b",
-                          "mount": "m2",
-                          "hubs": [],
-                          "operations": []
-                        },
-                        {
-                          "id": "svc-c",
-                          "mount": "m3",
-                          "hubs": [],
-                          "operations": []
-                        }
-                      ]
-                    }
-                    """u8,
-                    MergeOptions.Default,
-                    "svc"
-                ),
-            },
-        ]);
-        await Assert.That(catMountsAmp.Succeeded).IsFalse();
-        await Assert
-            .That(
-                catMountsAmp.Report.Diagnostics.Count(static d =>
-                    d.Code == OemCodes.DocumentTooLarge
-                )
-            )
-            .IsEqualTo(1);
-
         // S1: Singleton & cyclic "{ServiceId}_*" component renames are charged (IsAlreadyUnderscorePrefixed removed),
         // and separator-only ServiceId ("---") does not overcharge.
         var longSvc = new string('p', 60);
@@ -8214,34 +8080,12 @@ public sealed class OpenApiTextTests
             await Assert.That(d.Location.Length).IsLessThanOrEqualTo(259);
             await Assert.That(d.Location.Contains('\u202e', StringComparison.Ordinal)).IsFalse();
         }
-
-        var evilCatKeyRes = new MergeEngine(SampleDocuments.Options()).Merge([
-            new MergeInput
-            {
-                ServiceId = "cat",
-                Kind = DocumentKindNames.OpenTransport,
-                Document = new JsonObject
-                {
-                    ["format"] = "1.0",
-                    ["info"] = new JsonObject { ["title"] = "c", ["version"] = "1.0.0" },
-                    ["types"] = new JsonArray(),
-                    ["services"] = new JsonArray(),
-                    [evilKey] = 1,
-                },
-            },
-        ]);
-        await Assert.That(evilCatKeyRes.Succeeded).IsFalse();
-        foreach (var d in evilCatKeyRes.Report.Diagnostics)
-        {
-            await Assert.That(d.Location.Length).IsLessThanOrEqualTo(259);
-            await Assert.That(d.Location.Contains('\u202e', StringComparison.Ordinal)).IsFalse();
-        }
     }
 
     [Test]
     public async Task Round22_route_overhead_cache_delta_pointer_escapes_and_unified_budget()
     {
-        // B1: Repeated empty-string Hosts on REST paths and catalog mounts charge per-host + base overhead -> OEM1008.
+        // B1: Repeated empty-string Hosts on REST paths charge per-host + base overhead -> OEM1008.
         var emptyHosts = Enumerable.Repeat("", 60).ToArray();
         var b1Rest = new MergeEngine(
             new MergeOptions
@@ -8280,40 +8124,6 @@ public sealed class OpenApiTextTests
         await Assert.That(b1Rest.Succeeded).IsFalse();
         await Assert
             .That(b1Rest.Report.Diagnostics.Count(static d => d.Code == OemCodes.DocumentTooLarge))
-            .IsEqualTo(1);
-
-        var b1Cat = new MergeEngine(
-            new MergeOptions
-            {
-                Title = "t",
-                Version = "1.0.0",
-                MaxDocumentBytes = 500,
-            }
-        ).Merge([
-            new MergeInput
-            {
-                ServiceId = "s",
-                Kind = DocumentKindNames.OpenTransport,
-                RouteHints = new RouteHints { Hosts = emptyHosts },
-                Document = StrictJsonParser.Parse(
-                    """
-                    {
-                      "format": "1.0",
-                      "info": { "title": "c", "version": "1.0.0" },
-                      "types": [],
-                      "services": [
-                        { "id": "svc-a", "mount": "m1", "hubs": [], "operations": [] }
-                      ]
-                    }
-                    """u8,
-                    MergeOptions.Default,
-                    "s"
-                ),
-            },
-        ]);
-        await Assert.That(b1Cat.Succeeded).IsFalse();
-        await Assert
-            .That(b1Cat.Report.Diagnostics.Count(static d => d.Code == OemCodes.DocumentTooLarge))
             .IsEqualTo(1);
 
         // B2: CacheDelta double-clamping cancellation (K=200 full cancellation & K=170 partial clamping -> OEM1008).
@@ -8501,52 +8311,13 @@ public sealed class OpenApiTextTests
     }
 
     // R23 Security Should #1, Security Should #4, Security Nit #1:
-    // - RouteTableBuilder charges exact catalog mount bases (153/146/158), saturating timeouts, and REST
-    //   methods/operationId/roles.
+    // - RouteTableBuilder charges saturating timeouts and REST methods/operationId/roles.
     // - OpenApiMerger charges empty {} operation expansion in PrepareSecurityPush/ExceedsSecurityPushBudget
     //   (12 + 4*depth) and PrefixPathsAndStamp (45/49 + escapedServiceIdBytes).
     // - RecordRename avoids double-charging RewriteBudget for componentOps already rewritten by RefRewriter.
     [Test]
     public async Task Round23_route_table_exact_budget_empty_op_expansion_and_record_rename_no_double_charge()
     {
-        // S1a: Catalog mount base shortfall (1 service -> webtransport + websocket mounts: 314 > 290).
-        var mountShortfall = new MergeEngine(
-            new MergeOptions
-            {
-                Title = "t",
-                Version = "1.0.0",
-                MaxDocumentBytes = 290,
-            }
-        ).Merge([
-            new MergeInput
-            {
-                ServiceId = "s",
-                Kind = DocumentKindNames.OpenTransport,
-                Document = StrictJsonParser.Parse(
-                    """
-                    {
-                      "format": "1.0",
-                      "info": { "title": "c", "version": "1.0.0" },
-                      "types": [],
-                      "services": [
-                        { "id": "svc-a", "mount": "m1", "hubs": [], "operations": [] }
-                      ]
-                    }
-                    """u8,
-                    MergeOptions.Default,
-                    "s"
-                ),
-            },
-        ]);
-        await Assert.That(mountShortfall.Succeeded).IsFalse();
-        await Assert
-            .That(
-                mountShortfall.Report.Diagnostics.Count(static d =>
-                    d.Code == OemCodes.DocumentTooLarge
-                )
-            )
-            .IsEqualTo(1);
-
         // S1b: REST timeouts amplification (100 empty-op routes with max timeouts: old 12590 <= 13000, new 25490 > 13000).
         var timeoutPaths = new JsonObject();
         for (var i = 0; i < 100; i++)
@@ -8812,43 +8583,6 @@ public sealed class OpenApiTextTests
     [Test]
     public async Task Round24_route_table_first_route_array_expansion_and_slash_only_mount_prefix()
     {
-        // N2a: 1-catalog / 1-mount ("m1", ServiceId="s"): websocket GET is 4 bytes shorter than
-        // CONNECT, so 153+146 + first-route 2 + service/destination/path bytes = 314 > 312 -> OEM1008.
-        var catAt316 = new MergeEngine(
-            new MergeOptions
-            {
-                Title = "t",
-                Version = "1.0.0",
-                MaxDocumentBytes = 312,
-            }
-        ).Merge([
-            new MergeInput
-            {
-                ServiceId = "s",
-                Kind = DocumentKindNames.OpenTransport,
-                Document = StrictJsonParser.Parse(
-                    """
-                    {
-                      "format": "1.0",
-                      "info": { "title": "c", "version": "1.0.0" },
-                      "types": [],
-                      "services": [
-                        { "id": "svc-a", "mount": "m1", "hubs": [], "operations": [] }
-                      ]
-                    }
-                    """u8,
-                    MergeOptions.Default,
-                    "s"
-                ),
-            },
-        ]);
-        await Assert.That(catAt316.Succeeded).IsFalse();
-        await Assert
-            .That(
-                catAt316.Report.Diagnostics.Count(static d => d.Code == OemCodes.DocumentTooLarge)
-            )
-            .IsEqualTo(1);
-
         // N2b: Single empty REST path "/a" (ServiceId="s", MountPrefix="/"): 120+1+1+2+2 = 126 > 124 -> OEM1008.
         var restAt124 = new MergeEngine(
             new MergeOptions

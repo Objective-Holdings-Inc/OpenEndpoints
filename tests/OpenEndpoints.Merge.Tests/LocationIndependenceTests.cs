@@ -20,7 +20,6 @@ public sealed class LocationIndependenceTests
     private static readonly string[] OutputFiles =
     [
         MergeSession.OpenApiFileName,
-        MergeSession.CatalogFileName,
         MergeSession.RouteTableFileName,
         MergeSession.ReportFileName,
     ];
@@ -129,7 +128,7 @@ public sealed class LocationIndependenceTests
           "servers": ["https://api.example.test"],
           "documents": [
             { "serviceId": "orders", "kind": "openapi", "path": "documents/orders.openapi.json" },
-            { "serviceId": "notes", "kind": "opentransport", "path": "documents/notes.catalog.json" }
+            { "serviceId": "notes", "kind": "openapi", "path": "documents/notes.openapi.json" }
           ]
         }
         """;
@@ -203,7 +202,7 @@ public sealed class LocationIndependenceTests
         var documents = Path.Combine(checkout, "documents");
         Directory.CreateDirectory(documents);
         var samples = Path.Combine(RepoRoot.Path, "samples", "Sample.Gateway", "documents");
-        foreach (var name in new[] { "orders.openapi.json", "notes.catalog.json" })
+        foreach (var name in new[] { "orders.openapi.json", "notes.openapi.json" })
         {
             File.Copy(Path.Combine(samples, name), Path.Combine(documents, name));
         }

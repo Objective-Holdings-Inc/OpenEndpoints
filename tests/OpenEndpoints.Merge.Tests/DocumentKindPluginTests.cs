@@ -5,7 +5,6 @@ using System.Text.Json.Nodes;
 using OpenEndpoints.Merge;
 using OpenEndpoints.Merge.Diagnostics;
 using OpenEndpoints.Merge.Documents;
-using OpenEndpoints.Merge.Routing;
 using OpenEndpoints.Merge.Tests.Fixtures;
 using TUnit.Assertions;
 using TUnit.Core;
@@ -19,7 +18,7 @@ namespace OpenEndpoints.Merge.Tests;
 public sealed class DocumentKindPluginTests
 {
     [Test]
-    public async Task A_registered_kind_contributes_paths_and_a_session_mount()
+    public async Task A_registered_kind_contributes_paths()
     {
         var input = SampleDocuments.FromJson(
             "chat",
@@ -34,14 +33,6 @@ public sealed class DocumentKindPluginTests
 
         var openApi = SampleDocuments.RequireOpenApi(result);
         await Assert.That(openApi["paths"]!.AsObject().ContainsKey("/chat/rooms/lobby")).IsTrue();
-        var routes = result.RouteTable!.Routes;
-        await Assert
-            .That(
-                routes.Any(static r =>
-                    r.Shape == "webtransport" && r.Path == "/chat/.well-known/chat"
-                )
-            )
-            .IsTrue();
     }
 
     [Test]
@@ -80,7 +71,7 @@ public sealed class DocumentKindPluginTests
             .Throws<ArgumentException>();
     }
 
-    /// <summary>A stand-in for a transport catalog kind: one path per room and one session mount.</summary>
+    /// <summary>A stand-in document kind: one path per room and one session mount.</summary>
     private sealed class FakeTransportKind : IApiDocumentKind
     {
         internal const string Name = "fake-transport";
@@ -118,7 +109,6 @@ public sealed class DocumentKindPluginTests
                 },
                 MountPrefix = "/" + source.ServiceId,
                 Destination = source.ServiceId,
-                Mounts = [new MountContribution("webtransport", "chat/.well-known/chat")],
             };
         }
     }

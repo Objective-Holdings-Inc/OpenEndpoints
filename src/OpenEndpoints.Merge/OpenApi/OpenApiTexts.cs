@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using OpenEndpoints.Merge.Catalog;
 using OpenEndpoints.Merge.Diagnostics;
 using OpenEndpoints.Merge.Json;
 
@@ -30,7 +29,7 @@ internal static class OpenApiTexts
         var found =
             version is not null ? $"'{FormatBoundedVersion(version, versionCut)}'"
             : !hasVersion ? "'<missing>'"
-            : CatalogSchema.Shown(versionNode);
+            : JsonExcerpt.Shown(versionNode);
         return new MergeDiagnostic(
             OemCodes.VersionFloor,
             MergeSeverity.Error,
@@ -48,7 +47,7 @@ internal static class OpenApiTexts
         }
 
         if (
-            CatalogSchema.TryReadLongJsonElementStringPrefix(
+            JsonExcerpt.TryReadLongJsonElementStringPrefix(
                 versionValue,
                 65,
                 out var longPrefix,
@@ -75,7 +74,7 @@ internal static class OpenApiTexts
 
     public static void Check(JsonObject document, string source, List<MergeDiagnostic> diagnostics)
     {
-        var refusals = new CatalogSchema.Refusals(
+        var refusals = new JsonExcerpt.Refusals(
             diagnostics,
             source,
             OemCodes.InvalidJson,
@@ -95,7 +94,7 @@ internal static class OpenApiTexts
             {
                 refusals.Add(
                     "/security",
-                    $"'security' must be an array; found {CatalogSchema.Shown(rootSecurity)}."
+                    $"'security' must be an array; found {JsonExcerpt.Shown(rootSecurity)}."
                 );
             }
         }
@@ -112,7 +111,7 @@ internal static class OpenApiTexts
                 {
                     refusals.Add(
                         "/components",
-                        $"'components' must be an object; found {CatalogSchema.Shown(componentsNode)}."
+                        $"'components' must be an object; found {JsonExcerpt.Shown(componentsNode)}."
                     );
                 }
             }
@@ -132,7 +131,7 @@ internal static class OpenApiTexts
                             {
                                 refusals.Add(
                                     "/components/" + mapName,
-                                    $"'components/{mapName}' must be an object; found {CatalogSchema.Shown(mapNode)}."
+                                    $"'components/{mapName}' must be an object; found {JsonExcerpt.Shown(mapNode)}."
                                 );
                             }
                         }
@@ -220,7 +219,7 @@ internal static class OpenApiTexts
                                             "/components/" + mapName + "/",
                                             entry.Key
                                         ).Format(),
-                                        $"'components/{mapName}/{DiagnosticText.Bounded(entry.Key)}' must be {expected}; found {CatalogSchema.Shown(entry.Value)}."
+                                        $"'components/{mapName}/{DiagnosticText.Bounded(entry.Key)}' must be {expected}; found {JsonExcerpt.Shown(entry.Value)}."
                                     );
                                 }
                             }
@@ -242,7 +241,7 @@ internal static class OpenApiTexts
                 {
                     refusals.Add(
                         "/tags",
-                        $"'tags' must be an array; found {CatalogSchema.Shown(tagsNode)}."
+                        $"'tags' must be an array; found {JsonExcerpt.Shown(tagsNode)}."
                     );
                 }
             }
@@ -258,10 +257,10 @@ internal static class OpenApiTexts
                         }
                         else
                         {
-                            var idx = CatalogSchema.Index(i);
+                            var idx = JsonExcerpt.Index(i);
                             refusals.Add(
                                 "/tags/" + idx,
-                                $"'tags/{idx}' must be an object; found {CatalogSchema.Shown(tags[i])}."
+                                $"'tags/{idx}' must be an object; found {JsonExcerpt.Shown(tags[i])}."
                             );
                         }
 
@@ -286,7 +285,7 @@ internal static class OpenApiTexts
                 {
                     refusals.Add(
                         "/paths",
-                        $"'paths' must be an object; found {CatalogSchema.Shown(pathsNode)}."
+                        $"'paths' must be an object; found {JsonExcerpt.Shown(pathsNode)}."
                     );
                 }
             }
@@ -326,7 +325,7 @@ internal static class OpenApiTexts
                         {
                             refusals.Add(
                                 new JsonTree.PathPointer(null, "/paths/", entry.Key).Format(),
-                                $"'paths/{DiagnosticText.Bounded(entry.Key)}' must be an object; found {CatalogSchema.Shown(entry.Value)}."
+                                $"'paths/{DiagnosticText.Bounded(entry.Key)}' must be an object; found {JsonExcerpt.Shown(entry.Value)}."
                             );
                         }
 
@@ -356,7 +355,7 @@ internal static class OpenApiTexts
                 {
                     refusals.Add(
                         "/webhooks",
-                        $"'webhooks' must be an object; found {CatalogSchema.Shown(webhooksNode)}."
+                        $"'webhooks' must be an object; found {JsonExcerpt.Shown(webhooksNode)}."
                     );
                 }
             }
@@ -374,7 +373,7 @@ internal static class OpenApiTexts
                         {
                             refusals.Add(
                                 new JsonTree.PathPointer(null, "/webhooks/", entry.Key).Format(),
-                                $"'webhooks/{DiagnosticText.Bounded(entry.Key)}' must be an object; found {CatalogSchema.Shown(entry.Value)}."
+                                $"'webhooks/{DiagnosticText.Bounded(entry.Key)}' must be an object; found {JsonExcerpt.Shown(entry.Value)}."
                             );
                         }
 
@@ -408,7 +407,7 @@ internal static class OpenApiTexts
         JsonObject cbObj,
         JsonTree.PathPointer cbPointer,
         string source,
-        CatalogSchema.Refusals refusals,
+        JsonExcerpt.Refusals refusals,
         DiagnosticCap refCap
     )
     {
@@ -427,7 +426,7 @@ internal static class OpenApiTexts
             {
                 refusals.Add(
                     cbPointer.FormatWith("/$ref"),
-                    $"'$ref' must be a string; found {CatalogSchema.Shown(cbRefNode)}."
+                    $"'$ref' must be a string; found {JsonExcerpt.Shown(cbRefNode)}."
                 );
             }
         }
@@ -485,7 +484,7 @@ internal static class OpenApiTexts
                     {
                         refusals.Add(
                             cbPointer.FormatWith("/", sibling.Key),
-                            $"'{sibling.Key}' must be a string; found {CatalogSchema.Shown(sibling.Value)}."
+                            $"'{sibling.Key}' must be a string; found {JsonExcerpt.Shown(sibling.Value)}."
                         );
                     }
                 }
@@ -514,7 +513,7 @@ internal static class OpenApiTexts
         JsonTree.PathPointer callbackPointer,
         Stack<(JsonObject Item, JsonTree.PathPointer Pointer)>? stack,
         string source,
-        CatalogSchema.Refusals refusals,
+        JsonExcerpt.Refusals refusals,
         DiagnosticCap refCap
     )
     {
@@ -536,7 +535,7 @@ internal static class OpenApiTexts
                 {
                     refusals.Add(
                         callbackPointer.FormatWith("/", expr.Key),
-                        $"'{DiagnosticText.Bounded(expr.Key)}' must be an object; found {CatalogSchema.Shown(expr.Value)}."
+                        $"'{DiagnosticText.Bounded(expr.Key)}' must be an object; found {JsonExcerpt.Shown(expr.Value)}."
                     );
                 }
 
@@ -568,7 +567,7 @@ internal static class OpenApiTexts
         JsonObject rootItem,
         JsonTree.PathPointer rootPointer,
         string source,
-        CatalogSchema.Refusals refusals,
+        JsonExcerpt.Refusals refusals,
         DiagnosticCap refCap
     )
     {
@@ -589,7 +588,7 @@ internal static class OpenApiTexts
                     {
                         refusals.Add(
                             itemPointer.FormatWith("/$ref"),
-                            $"'$ref' must be a string; found {CatalogSchema.Shown(refNode)}."
+                            $"'$ref' must be a string; found {JsonExcerpt.Shown(refNode)}."
                         );
                     }
                 }
@@ -639,7 +638,7 @@ internal static class OpenApiTexts
                 {
                     refusals.Add(
                         itemPointer.FormatWith("/servers"),
-                        $"'servers' must be an array; found {CatalogSchema.Shown(pathServers)}."
+                        $"'servers' must be an array; found {JsonExcerpt.Shown(pathServers)}."
                     );
                 }
             }
@@ -661,7 +660,7 @@ internal static class OpenApiTexts
                     {
                         refusals.Add(
                             itemPointer.FormatWith("/" + member.Key),
-                            $"'{member.Key}' must be an object; found {CatalogSchema.Shown(member.Value)}."
+                            $"'{member.Key}' must be an object; found {JsonExcerpt.Shown(member.Value)}."
                         );
                     }
 
@@ -692,7 +691,7 @@ internal static class OpenApiTexts
                     {
                         refusals.Add(
                             itemPointer.FormatWith("/additionalOperations"),
-                            $"'additionalOperations' must be an object; found {CatalogSchema.Shown(additionalNode)}."
+                            $"'additionalOperations' must be an object; found {JsonExcerpt.Shown(additionalNode)}."
                         );
                     }
                 }
@@ -710,7 +709,7 @@ internal static class OpenApiTexts
                             {
                                 refusals.Add(
                                     itemPointer.FormatWith("/additionalOperations/", addEntry.Key),
-                                    $"'additionalOperations/{DiagnosticText.Bounded(addEntry.Key)}' must be an object; found {CatalogSchema.Shown(addEntry.Value)}."
+                                    $"'additionalOperations/{DiagnosticText.Bounded(addEntry.Key)}' must be an object; found {JsonExcerpt.Shown(addEntry.Value)}."
                                 );
                             }
 
@@ -740,7 +739,7 @@ internal static class OpenApiTexts
         JsonObject operation,
         Stack<(JsonObject Item, JsonTree.PathPointer Pointer)> stack,
         string source,
-        CatalogSchema.Refusals refusals,
+        JsonExcerpt.Refusals refusals,
         DiagnosticCap refCap
     )
     {
@@ -759,7 +758,7 @@ internal static class OpenApiTexts
             {
                 refusals.Add(
                     itemPointer.FormatWith(opPrefix, opToken, "/operationId"),
-                    $"'operationId' must be a string; found {CatalogSchema.Shown(opNode)}."
+                    $"'operationId' must be a string; found {JsonExcerpt.Shown(opNode)}."
                 );
             }
         }
@@ -777,7 +776,7 @@ internal static class OpenApiTexts
             {
                 refusals.Add(
                     itemPointer.FormatWith(opPrefix, opToken, "/security"),
-                    $"'security' must be an array; found {CatalogSchema.Shown(opSecurity)}."
+                    $"'security' must be an array; found {JsonExcerpt.Shown(opSecurity)}."
                 );
             }
         }
@@ -795,7 +794,7 @@ internal static class OpenApiTexts
             {
                 refusals.Add(
                     itemPointer.FormatWith(opPrefix, opToken, "/servers"),
-                    $"'servers' must be an array; found {CatalogSchema.Shown(opServers)}."
+                    $"'servers' must be an array; found {JsonExcerpt.Shown(opServers)}."
                 );
             }
         }
@@ -812,7 +811,7 @@ internal static class OpenApiTexts
                 {
                     refusals.Add(
                         itemPointer.FormatWith(opPrefix, opToken, "/callbacks"),
-                        $"'callbacks' must be an object; found {CatalogSchema.Shown(callbacksNode)}."
+                        $"'callbacks' must be an object; found {JsonExcerpt.Shown(callbacksNode)}."
                     );
                 }
             }
@@ -833,7 +832,7 @@ internal static class OpenApiTexts
                         {
                             refusals.Add(
                                 cbPointer.Format(),
-                                $"'callbacks/{DiagnosticText.Bounded(cbEntry.Key)}' must be an object; found {CatalogSchema.Shown(cbEntry.Value)}."
+                                $"'callbacks/{DiagnosticText.Bounded(cbEntry.Key)}' must be an object; found {JsonExcerpt.Shown(cbEntry.Value)}."
                             );
                         }
 
@@ -855,7 +854,7 @@ internal static class OpenApiTexts
         JsonObject owner,
         string name,
         int index,
-        CatalogSchema.Refusals refusals
+        JsonExcerpt.Refusals refusals
     )
     {
         if (owner.TryGetPropertyValue(name, out var node) && !JsonTree.IsStringValue(node))
@@ -867,8 +866,8 @@ internal static class OpenApiTexts
             else
             {
                 refusals.Add(
-                    "/tags/" + CatalogSchema.Index(index) + "/" + name,
-                    $"'{name}' must be a string; found {CatalogSchema.Shown(node)}."
+                    "/tags/" + JsonExcerpt.Index(index) + "/" + name,
+                    $"'{name}' must be a string; found {JsonExcerpt.Shown(node)}."
                 );
             }
         }

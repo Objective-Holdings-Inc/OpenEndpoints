@@ -12,7 +12,7 @@ namespace OpenEndpoints.Merge.Tests;
 public sealed class GoldenMergeTests
 {
     [Test]
-    public async Task TwoServiceMerge_MatchesGoldenBytes()
+    public async Task SingleServiceMerge_MatchesGoldenBytes()
     {
         var openApi = SampleDocuments.OpenApi(
             "orders",
@@ -20,8 +20,7 @@ public sealed class GoldenMergeTests
             schemaName: "Item",
             schemaBody: """{"type":"object","properties":{"id":{"type":"string","format":"uuid"}}}"""
         );
-        var catalog = SampleDocuments.Catalog("notes", "Note", mount: "notes/.well-known/ot");
-        var result = new MergeEngine(SampleDocuments.Options()).Merge([openApi, catalog]);
+        var result = new MergeEngine(SampleDocuments.Options()).Merge([openApi]);
         await Assert.That(result.Succeeded).IsTrue();
         var actual = Encoding
             .UTF8.GetString(result.WriteOpenApiUtf8())

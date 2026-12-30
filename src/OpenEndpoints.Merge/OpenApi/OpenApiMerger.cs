@@ -2696,7 +2696,6 @@ internal static class OpenApiMerger
                 !property.Key.StartsWith("x-", StringComparison.Ordinal)
                 || property.Key.Equals("x-openendpoints-service", StringComparison.Ordinal)
                 || property.Key.Equals("x-openendpoints-route", StringComparison.Ordinal)
-                || property.Key.Equals("x-openendpoints-entities", StringComparison.Ordinal)
                 || property.Value is null
             )
             {
