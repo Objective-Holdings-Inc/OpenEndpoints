@@ -173,14 +173,30 @@ public sealed class StaticDocumentAllocationTests
 
         for (var i = 0; i < WARMUP_REQUESTS; i++)
         {
-            handler(context).GetAwaiter().GetResult();
+            var task = handler(context);
+            if (!task.IsCompleted)
+            {
+                throw new InvalidOperationException(
+                    "Expected synchronous completion while measuring current-thread allocations."
+                );
+            }
+
+            task.GetAwaiter().GetResult();
         }
 
         bodyStream.Reset();
         var before = GC.GetAllocatedBytesForCurrentThread();
         for (var i = 0; i < MEASURED_REQUESTS; i++)
         {
-            handler(context).GetAwaiter().GetResult();
+            var task = handler(context);
+            if (!task.IsCompleted)
+            {
+                throw new InvalidOperationException(
+                    "Expected synchronous completion while measuring current-thread allocations."
+                );
+            }
+
+            task.GetAwaiter().GetResult();
         }
 
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;

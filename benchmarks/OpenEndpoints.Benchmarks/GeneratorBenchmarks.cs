@@ -53,7 +53,12 @@ public class GeneratorBenchmarks
         return VerifyGeneratedSources(run);
     }
 
-    [Benchmark(Description = "Generator incremental non-endpoint edit")]
+    /// <summary>
+    /// Measures a warm driver run after an unrelated syntax-tree edit. Because
+    /// <see cref="OpenApiDocumentGenerator" /> combines <c>CompilationProvider</c>, syntax-node
+    /// caches hit while <c>Generate</c> still re-runs on compilation change.
+    /// </summary>
+    [Benchmark(Description = "Generator warm run (unrelated syntax edit)")]
     public int IncrementalNonEndpointEdit()
     {
         var warmDriver =

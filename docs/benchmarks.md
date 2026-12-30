@@ -122,7 +122,7 @@ Route              Reqs      Fail     RPS      Alloc/req   p50 ms    p95 ms    p
 /endpoint         500000       0     25000        1980.0 B    0.168    0.295    0.475     1.290    5.440
 ```
 
-*(The table above shows the output layout only; real measurements must be captured on a quiet Release host.)*
+> The table above shows the output layout only; real measurements must be captured on a quiet Release host.
 
 ### Raw `.hgrm` files
 
